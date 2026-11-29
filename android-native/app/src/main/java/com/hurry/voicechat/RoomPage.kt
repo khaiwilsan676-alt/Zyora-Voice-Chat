@@ -3380,34 +3380,53 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                         val previousGift = lastLuckyComboPayload
                         val socket = roomSocketRef.value
                         if (previousGift != null) {
-                            if (socket?.connected() != true) {
+                            if (socket == null) {
                                 roomToastText = "Connection unavailable. Please try again."
                             } else {
-                                luckyAnimation.registerComboTap()
-                                val nextTransferId = "combo-$accountId-${System.currentTimeMillis()}-${System.nanoTime()}"
-                                val comboTransfer = JSONObject(previousGift.toString())
-                                    .put("transferId", nextTransferId)
-                                    .put("eventId", nextTransferId)
-                                    .put("comboReplay", true)
-                                    // Repeat the selected quantity (for example 999),
-                                    // but keep the notification strip at ×1.
-                                    .put("quantity", previousGift.optInt("quantity", 1).coerceAtLeast(1))
-                                    .put("multiplier", 1)
-                                    .put("timestamp", System.currentTimeMillis())
-                                // Fire each tap immediately. Keep independent IDs so responses
-                                // can settle out of order without blocking subsequent Combo taps.
-                                pendingLuckyComboTransferIds.add(nextTransferId)
-                                luckyComboClicksPending += 1
-                                showLuckyRewardImmediately(nextTransferId, previousGift.optLong("amount", 0L))
-                                luckyAnimation.optimisticCombo()
-                                val comboRecipientsJson = previousGift.optJSONArray("recipientIds") ?: JSONArray()
-                                val comboRecipients = (0 until comboRecipientsJson.length())
-                                    .map { comboRecipientsJson.optString(it) }
-                                    .filter { it.isNotBlank() }
-                                val comboImage = previousGift.optString("giftImage")
-                                    .ifBlank { previousGift.optString("luckyImage") }
-                                luckyAnimation.launchToRecipients(nextTransferId, comboImage, comboRecipients)
-                                socket.emit("coin_transfer", comboTransfer)
+                                val sendCombo = {
+                                    luckyAnimation.registerComboTap()
+                                    val nextTransferId = "combo-$accountId-${System.currentTimeMillis()}-${System.nanoTime()}"
+                                    val comboTransfer = JSONObject(previousGift.toString())
+                                        .put("transferId", nextTransferId)
+                                        .put("eventId", nextTransferId)
+                                        .put("comboReplay", true)
+                                        // Repeat the selected quantity (for example 999),
+                                        // but keep the notification strip at ×1.
+                                        .put("quantity", previousGift.optInt("quantity", 1).coerceAtLeast(1))
+                                        .put("multiplier", 1)
+                                        .put("timestamp", System.currentTimeMillis())
+                                    // Fire each tap immediately with its own transfer ID.
+                                    pendingLuckyComboTransferIds.add(nextTransferId)
+                                    luckyComboClicksPending += 1
+                                    showLuckyRewardImmediately(nextTransferId, previousGift.optLong("amount", 0L))
+                                    luckyAnimation.optimisticCombo()
+                                    val comboRecipientsJson = previousGift.optJSONArray("recipientIds") ?: JSONArray()
+                                    val comboRecipients = (0 until comboRecipientsJson.length())
+                                        .map { comboRecipientsJson.optString(it) }
+                                        .filter { it.isNotBlank() }
+                                    val comboImage = previousGift.optString("giftImage")
+                                        .ifBlank { previousGift.optString("luckyImage") }
+                                    luckyAnimation.launchToRecipients(nextTransferId, comboImage, comboRecipients)
+                                    socket.emit("coin_transfer", comboTransfer)
+                                }
+                                if (socket.connected()) {
+                                    sendCombo()
+                                } else {
+                                    // Recover a brief Render/network reconnect instead of
+                                    // immediately rejecting the user's Combo tap.
+                                    roomToastText = ""
+                                    socket.connect()
+                                    CoroutineScope(Dispatchers.Main).launch {
+                                        repeat(20) {
+                                            if (socket.connected()) {
+                                                sendCombo()
+                                                return@launch
+                                            }
+                                            delay(100)
+                                        }
+                                        roomToastText = "Connection unavailable. Please try again."
+                                    }
+                                }
                             }
                         }
                     },
