@@ -140,6 +140,7 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 // 1. ROOM SUPPORT PAGE 
 // ==========================================
 @Composable
+// Room Support always loads the signed-in owner's room and refreshes its weekly source data.
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState();var data by remember{mutableStateOf(RoomSupportSnapshot())};var token by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
  LaunchedEffect(Unit){try{token=roomSupportToken();data=parseRoomSupport(roomSupportRequest("GET",token))}catch(e:Exception){onShowPopup(e.message?:"Could not load your room")}finally{loading=false}}
