@@ -2666,12 +2666,14 @@ fun Lucky777(
         }
     }
 
-    LaunchedEffect(muted, gameMusicReady, winnerOpen) {
+    // Keep the looping game music running underneath the winning-card sound.
+    // Only the speaker mute toggle may pause it; winnerOpen must not interrupt it.
+    LaunchedEffect(muted, gameMusicReady) {
         val volume = if (muted) 0f else 1f
         try {
             gameMusicPlayer.setVolume(volume, volume)
             winnerSoundPlayer.setVolume(volume, volume)
-            if (muted || winnerOpen) {
+            if (muted) {
                 if (gameMusicPlayer.isPlaying) gameMusicPlayer.pause()
             } else if (gameMusicReady && !gameMusicPlayer.isPlaying) {
                 gameMusicPlayer.start()
