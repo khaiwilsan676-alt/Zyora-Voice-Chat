@@ -997,13 +997,11 @@ fun RoomPage(
         val track = miniMusicTrack ?: return
         repeatOneEnabled = !repeatOneEnabled
         runCatching {
+            // Toggle repeat on the existing player without seeking or restarting
+            // the current track. MediaPlayer loops this same URI in place.
             appContext.startService(Intent(appContext, RoomMusicService::class.java)
                 .setAction(RoomMusicService.ACTION_REPEAT_ONE)
                 .putExtra(RoomMusicService.EXTRA_REPEAT_ONE, repeatOneEnabled))
-            appContext.startService(Intent(appContext, RoomMusicService::class.java)
-                .setAction(RoomMusicService.ACTION_SEEK)
-                .putExtra(RoomMusicService.EXTRA_POSITION_MS, 0))
-            musicCurrentTime = 0f
             if (!isMusicPlaying) {
                 ContextCompat.startForegroundService(appContext, Intent(appContext, RoomMusicService::class.java)
                     .setAction(RoomMusicService.ACTION_PLAY)
