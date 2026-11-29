@@ -567,24 +567,6 @@ fun RoomPage(
         }
     }
 
-    // Keep the room-chat multiplier and WIN exactly in sync with the visible
-    // Lucky notification. The notification is the authoritative counter.
-    LaunchedEffect(luckyGiftNotice?.id, luckyGiftNotice?.multiplier, luckyGiftNotice?.totalWinAmount) {
-        val notice = luckyGiftNotice ?: return@LaunchedEffect
-        val rowIndex = messages.indexOfLast {
-            it.type == "gift" &&
-                it.senderAccountId == notice.senderId &&
-                it.imageUrl == notice.giftImage
-        }
-        if (rowIndex >= 0) {
-            val row = messages[rowIndex]
-            messages[rowIndex] = row.copy(
-                giftMultiplier = notice.multiplier.coerceAtLeast(1),
-                giftWinAmount = notice.totalWinAmount.coerceAtLeast(0L)
-            )
-        }
-    }
-
     LaunchedEffect(luckyBagExpiresAt) {
         while (luckyBagExpiresAt > 0L) {
             val remaining = ((luckyBagExpiresAt - System.currentTimeMillis() + 999L) / 1000L).coerceAtLeast(0L)
