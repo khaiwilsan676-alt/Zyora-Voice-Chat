@@ -1,7 +1,13 @@
 package com.hurry.voicechat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -55,6 +62,10 @@ private const val FR_TABLE = "https://raw.githubusercontent.com/khaiwilsan676-al
 private const val FR_TRAY = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132200.png"
 private const val FR_COIN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
 private const val FR_CROWN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122234.png"
+private const val FR_RANK_TOP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133324.png"
+private const val FR_RANK_1 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122234.png"
+private const val FR_RANK_2 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122215.png"
+private const val FR_RANK_3 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122154.png"
 private const val FR_HELP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133121.png"
 private const val FR_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133235.png"
 private const val FR_CLOSE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133257.png"
@@ -72,36 +83,64 @@ private data class FrWheelSlot(
     val type: FrSlotType = FrSlotType.FRUIT
 )
 
-// Exact 26-slot clockwise outer track: BIG LUCK (0) + 12 fruits + Super LUCK (13) + 12 fruits
+private data class FrWinnerEntry(
+    val rankIconUrl: String,
+    val nickname: String,
+    val reward: String,
+    val avatarColors: List<Color>
+)
+
+private val FR_DUMMY_TOP3 = listOf(
+    FrWinnerEntry(
+        rankIconUrl = FR_RANK_1,
+        nickname = "flx Ozkan Kaan",
+        reward = "4.40M",
+        avatarColors = listOf(Color(0xFF704531), Color(0xFF331B11))
+    ),
+    FrWinnerEntry(
+        rankIconUrl = FR_RANK_2,
+        nickname = "Rohan King",
+        reward = "1.68M",
+        avatarColors = listOf(Color(0xFF474E78), Color(0xFF1F2238))
+    ),
+    FrWinnerEntry(
+        rankIconUrl = FR_RANK_3,
+        nickname = "A.S.K",
+        reward = "1.11M",
+        avatarColors = listOf(Color(0xFF2D2D33), Color(0xFF0E0E12))
+    )
+)
+
+// Exact 26-slot clockwise outer track (slightly more spaced out & outward)
 private val FR_WHEEL_SLOTS = listOf(
     FrWheelSlot(0.500f, 0.098f, -1, FrSlotType.BIG_LUCK), // 0: BIG LUCK
     // Top-Right -> Right Curve -> Bottom-Right
-    FrWheelSlot(0.602f, 0.104f, 0), // 1: Bell
-    FrWheelSlot(0.688f, 0.104f, 5), // 2: Banana
-    FrWheelSlot(0.772f, 0.118f, 2), // 3: Apple
-    FrWheelSlot(0.844f, 0.176f, 3), // 4: Peach
-    FrWheelSlot(0.905f, 0.282f, 4), // 5: Clown-Grapes
-    FrWheelSlot(0.943f, 0.416f, 6), // 6: Watermelon
-    FrWheelSlot(0.943f, 0.576f, 1), // 7: Orange
-    FrWheelSlot(0.905f, 0.715f, 7), // 8: Grapes
-    FrWheelSlot(0.844f, 0.822f, 0), // 9: Bell
-    FrWheelSlot(0.772f, 0.880f, 5), // 10: Banana
-    FrWheelSlot(0.688f, 0.895f, 2), // 11: Apple
-    FrWheelSlot(0.602f, 0.895f, 3), // 12: Peach
+    FrWheelSlot(0.608f, 0.098f, 0), // 1: Bell
+    FrWheelSlot(0.698f, 0.098f, 5), // 2: Banana
+    FrWheelSlot(0.784f, 0.116f, 2), // 3: Apple
+    FrWheelSlot(0.858f, 0.178f, 3), // 4: Peach
+    FrWheelSlot(0.916f, 0.285f, 4), // 5: Clown-Grapes
+    FrWheelSlot(0.948f, 0.418f, 6), // 6: Watermelon
+    FrWheelSlot(0.948f, 0.580f, 1), // 7: Orange
+    FrWheelSlot(0.916f, 0.715f, 7), // 8: Grapes
+    FrWheelSlot(0.858f, 0.822f, 0), // 9: Bell
+    FrWheelSlot(0.784f, 0.884f, 5), // 10: Banana
+    FrWheelSlot(0.698f, 0.902f, 2), // 11: Apple
+    FrWheelSlot(0.608f, 0.902f, 3), // 12: Peach
     FrWheelSlot(0.500f, 0.902f, -1, FrSlotType.SUPER_LUCK), // 13: Super LUCK
     // Bottom-Left -> Left Curve -> Top-Left
-    FrWheelSlot(0.398f, 0.895f, 4), // 14: Clown-Grapes
-    FrWheelSlot(0.312f, 0.895f, 6), // 15: Watermelon
-    FrWheelSlot(0.228f, 0.880f, 1), // 16: Orange
-    FrWheelSlot(0.156f, 0.822f, 7), // 17: Grapes
-    FrWheelSlot(0.095f, 0.715f, 0), // 18: Bell
-    FrWheelSlot(0.057f, 0.576f, 5), // 19: Banana
-    FrWheelSlot(0.057f, 0.416f, 2), // 20: Apple
-    FrWheelSlot(0.095f, 0.282f, 3), // 21: Peach
-    FrWheelSlot(0.156f, 0.176f, 4), // 22: Clown-Grapes
-    FrWheelSlot(0.228f, 0.118f, 6), // 23: Watermelon
-    FrWheelSlot(0.312f, 0.104f, 1), // 24: Orange
-    FrWheelSlot(0.398f, 0.104f, 7)  // 25: Grapes
+    FrWheelSlot(0.392f, 0.902f, 4), // 14: Clown-Grapes
+    FrWheelSlot(0.302f, 0.902f, 6), // 15: Watermelon
+    FrWheelSlot(0.216f, 0.884f, 1), // 16: Orange
+    FrWheelSlot(0.142f, 0.822f, 7), // 17: Grapes
+    FrWheelSlot(0.084f, 0.715f, 0), // 18: Bell
+    FrWheelSlot(0.052f, 0.580f, 5), // 19: Banana
+    FrWheelSlot(0.052f, 0.418f, 2), // 20: Apple
+    FrWheelSlot(0.084f, 0.285f, 3), // 21: Peach
+    FrWheelSlot(0.142f, 0.178f, 4), // 22: Clown-Grapes
+    FrWheelSlot(0.216f, 0.116f, 6), // 23: Watermelon
+    FrWheelSlot(0.302f, 0.098f, 1), // 24: Orange
+    FrWheelSlot(0.392f, 0.098f, 7)  // 25: Grapes
 )
 
 private fun buildSpinDelays(totalSteps: Int, totalDurationMs: Long): List<Long> {
@@ -147,7 +186,6 @@ private fun FrSpinBubble(
         val bubbleSize = Size(bubbleW, bubbleH)
         val radius = minOf(bubbleW, bubbleH) * 0.5f
 
-        // 1. Soft outer luminous halo glow
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -162,7 +200,6 @@ private fun FrSpinBubble(
             size = size
         )
 
-        // 2. Translucent glass interior (clear center so fruit/badge stays sharp)
         drawOval(
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
@@ -179,7 +216,6 @@ private fun FrSpinBubble(
             size = bubbleSize
         )
 
-        // 3. Upper-right cyan/aqua iridescent crescent shine inside bubble
         drawArc(
             brush = Brush.linearGradient(
                 colors = listOf(
@@ -198,7 +234,6 @@ private fun FrSpinBubble(
             style = Stroke(width = (radius * 0.20f).coerceAtLeast(2.dp.toPx()), cap = StrokeCap.Round)
         )
 
-        // 4. Lower-left soft lavender-white curved reflection
         drawArc(
             brush = Brush.linearGradient(
                 colors = listOf(
@@ -217,7 +252,6 @@ private fun FrSpinBubble(
             style = Stroke(width = (radius * 0.16f).coerceAtLeast(1.8.dp.toPx()), cap = StrokeCap.Round)
         )
 
-        // 5. Iridescent rainbow soap-bubble rim
         drawOval(
             brush = Brush.sweepGradient(
                 colors = listOf(
@@ -233,10 +267,9 @@ private fun FrSpinBubble(
             ),
             topLeft = topLeft,
             size = bubbleSize,
-            style = Stroke(width = (if (isPill) 2.2.dp else 2.0.dp).toPx())
+            style = Stroke(width = (if (isPill) 2.0.dp else 1.9.dp).toPx())
         )
 
-        // 6. Thin bright white specular edge rim
         drawOval(
             color = Color.White.copy(alpha = 0.55f * alpha),
             topLeft = Offset(inset + 1.dp.toPx(), inset + 1.dp.toPx()),
@@ -247,7 +280,6 @@ private fun FrSpinBubble(
             style = Stroke(width = 0.7.dp.toPx())
         )
 
-        // 7. Glossy white highlight patch near top-left + sparkle glint on bottom-right
         drawOval(
             color = Color.White.copy(alpha = 0.82f * alpha),
             topLeft = Offset(inset + bubbleW * 0.20f, inset + bubbleH * 0.14f),
@@ -506,7 +538,7 @@ private fun FrTopHeaderPatti(
                 ),
                 shape = barShape
             )
-            .padding(horizontal = 5.dp, vertical = 3.5.dp)
+            .padding(horizontal = 5.dp, vertical = 3.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -557,7 +589,7 @@ private fun FrTopHeaderPatti(
                 Text(
                     text = "TOP3",
                     color = Color(0xFF3A1900),
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
@@ -572,7 +604,7 @@ private fun FrTopHeaderPatti(
                 Text(
                     text = "TOP3",
                     color = Color(0xFFFFFCEB),
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
@@ -625,15 +657,15 @@ private fun FrTopHeaderPatti(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(10.5.dp)
+                            .height(10.dp)
                             .background(Color.Black.copy(alpha = 0.68f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = score,
                             color = Color.White,
-                            fontSize = 7.5.sp,
-                            lineHeight = 7.5.sp,
+                            fontSize = 7.sp,
+                            lineHeight = 7.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false
@@ -738,7 +770,7 @@ private fun FrTopHeaderPatti(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(10.5.dp)
+                        .height(10.dp)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
@@ -752,8 +784,8 @@ private fun FrTopHeaderPatti(
                     Text(
                         text = onlineCount,
                         color = Color(0xFF472000),
-                        fontSize = 8.sp,
-                        lineHeight = 8.sp,
+                        fontSize = 7.5.sp,
+                        lineHeight = 7.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         softWrap = false
@@ -830,7 +862,7 @@ private fun FrResultPatti(
                     ),
                     shape = outerPill
                 )
-                .padding(horizontal = 4.5.dp, vertical = 2.4.dp)
+                .padding(horizontal = 4.5.dp, vertical = 2.2.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -878,10 +910,10 @@ private fun FrResultPatti(
 
         Canvas(Modifier.fillMaxSize()) {
             val cy = size.height * 0.5f
-            val rX = 3.2.dp.toPx()
-            val rY = 2.4.dp.toPx()
+            val rX = 3.dp.toPx()
+            val rY = 2.2.dp.toPx()
 
-            listOf(3.2.dp.toPx(), size.width - 3.2.dp.toPx()).forEach { cx ->
+            listOf(3.dp.toPx(), size.width - 3.dp.toPx()).forEach { cx ->
                 val diamond = Path().apply {
                     moveTo(cx, cy - rY)
                     lineTo(cx + rX, cy)
@@ -912,7 +944,7 @@ private fun FrResultPatti(
             Text(
                 text = "Result:",
                 color = Color(0xFFFFE9A3),
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -945,7 +977,7 @@ private fun FrResultPatti(
                             model = url,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(18.dp)
+                                .size(17.dp)
                                 .offset(y = if (idx == 0) (-1).dp else 0.dp),
                             contentScale = ContentScale.Fit
                         )
@@ -954,7 +986,7 @@ private fun FrResultPatti(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .offset(y = 2.dp)
+                                    .offset(y = 1.5.dp)
                                     .clip(RoundedCornerShape(50))
                                     .background(
                                         Brush.verticalGradient(
@@ -975,8 +1007,8 @@ private fun FrResultPatti(
                                 Text(
                                     text = "NEW",
                                     color = Color(0xFF2B1600),
-                                    fontSize = 5.5.sp,
-                                    lineHeight = 5.5.sp,
+                                    fontSize = 5.sp,
+                                    lineHeight = 5.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     softWrap = false
@@ -989,7 +1021,7 @@ private fun FrResultPatti(
 
             Spacer(Modifier.width(2.dp))
 
-            Canvas(modifier = Modifier.size(width = 7.dp, height = 10.dp)) {
+            Canvas(modifier = Modifier.size(width = 6.5.dp, height = 9.dp)) {
                 val arrow = Path().apply {
                     moveTo(0f, 0.5.dp.toPx())
                     lineTo(size.width, size.height * 0.5f)
@@ -1027,7 +1059,7 @@ private fun FrLuckBadge(
             .clip(pillShape)
             .background(Brush.verticalGradient(fillColors))
             .border(
-                width = 1.dp,
+                width = 0.9.dp,
                 brush = Brush.verticalGradient(borderColors),
                 shape = pillShape
             ),
@@ -1057,8 +1089,8 @@ private fun FrLuckBadge(
             Text(
                 text = topLine,
                 color = Color.White,
-                fontSize = 7.2.sp,
-                lineHeight = 7.2.sp,
+                fontSize = 6.2.sp,
+                lineHeight = 6.2.sp,
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1066,16 +1098,16 @@ private fun FrLuckBadge(
                 style = TextStyle(
                     shadow = Shadow(
                         color = Color.Black.copy(alpha = 0.55f),
-                        offset = Offset(0f, 1f),
-                        blurRadius = 1.8f
+                        offset = Offset(0f, 0.8f),
+                        blurRadius = 1.5f
                     )
                 )
             )
             Text(
                 text = bottomLine,
                 color = Color.White,
-                fontSize = 7.2.sp,
-                lineHeight = 7.2.sp,
+                fontSize = 6.2.sp,
+                lineHeight = 6.2.sp,
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1083,8 +1115,8 @@ private fun FrLuckBadge(
                 style = TextStyle(
                     shadow = Shadow(
                         color = Color.Black.copy(alpha = 0.55f),
-                        offset = Offset(0f, 1f),
-                        blurRadius = 1.8f
+                        offset = Offset(0f, 0.8f),
+                        blurRadius = 1.5f
                     )
                 )
             )
@@ -1219,12 +1251,12 @@ private fun FrTimerBanner(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(bottom = 1.dp)
         ) {
-            FrAlarmClockIcon(Modifier.size(11.dp))
+            FrAlarmClockIcon(Modifier.size(10.5.dp))
             Spacer(Modifier.width(4.dp))
             Text(
                 text = formatted,
                 color = Color(0xFFFFF4E6),
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.4.sp,
                 style = TextStyle(
@@ -1248,11 +1280,11 @@ private fun FrMultiplierText(
         Text(
             text = text,
             color = Color(0xFF120A00),
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Black,
             style = TextStyle(
                 drawStyle = Stroke(
-                    width = 4.2f,
+                    width = 4.0f,
                     join = StrokeJoin.Round
                 )
             )
@@ -1260,7 +1292,7 @@ private fun FrMultiplierText(
         Text(
             text = text,
             color = Color(0xFFFFE552),
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Black
         )
     }
@@ -1278,7 +1310,7 @@ private fun FrZeroRow(modifier: Modifier = Modifier) {
         Text(
             text = "0",
             color = Color(0xFFF5F5F5),
-            fontSize = 9.5.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.SemiBold,
             style = TextStyle(
                 shadow = Shadow(
@@ -1291,7 +1323,7 @@ private fun FrZeroRow(modifier: Modifier = Modifier) {
         Text(
             text = "0",
             color = Color(0xFFDCEB8C),
-            fontSize = 9.5.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             style = TextStyle(
                 shadow = Shadow(
@@ -1388,7 +1420,7 @@ private fun FrRepeatButton(
             Text(
                 text = "Repeat",
                 color = Color(0xFF45494F),
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
                 softWrap = false,
@@ -1402,7 +1434,7 @@ private fun FrRepeatButton(
             Text(
                 text = "Repeat",
                 color = Color.White,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
                 softWrap = false,
@@ -1489,14 +1521,14 @@ private fun FrBottomDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 1.dp),
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Total: $totalBet",
                 color = Color(0xFFF6E3B8),
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 style = TextStyle(
                     shadow = Shadow(
@@ -1509,7 +1541,7 @@ private fun FrBottomDock(
             Text(
                 text = "Mine: $mineBet",
                 color = Color(0xFFF6E3B8),
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 style = TextStyle(
                     shadow = Shadow(
@@ -1524,7 +1556,7 @@ private fun FrBottomDock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(45.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             AsyncImage(
@@ -1553,21 +1585,21 @@ private fun FrBottomDock(
                         val isSelected = idx == selectedChipIndex
                         Box(
                             modifier = Modifier
-                                .size(43.dp)
+                                .size(42.dp)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
                                 ) { onSelectChip(idx) },
                             contentAlignment = Alignment.Center
                         ) {
+                            // Golden Glow + Crisp Golden Border on selected chip
                             if (isSelected) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                Color(0xFFFFF87A).copy(alpha = 0.95f),
-                                                Color(0xFFFFD92E).copy(alpha = 0.70f),
-                                                Color(0xFFFFB700).copy(alpha = 0.25f),
+                                                Color(0xFFFFF87A).copy(alpha = 0.85f),
+                                                Color(0xFFFFD428).copy(alpha = 0.55f),
                                                 Color.Transparent
                                             )
                                         ),
@@ -1576,12 +1608,39 @@ private fun FrBottomDock(
                                 }
                             }
 
-                            AsyncImage(
-                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$chip",
-                                contentDescription = "Bet chip",
-                                modifier = Modifier.size(if (isSelected) 39.dp else 37.dp),
-                                contentScale = ContentScale.Fit
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isSelected) 38.dp else 35.dp)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .border(
+                                                    width = 2.4.dp,
+                                                    brush = Brush.verticalGradient(
+                                                        colors = listOf(
+                                                            Color(0xFFFFFBC2),
+                                                            Color(0xFFFFD83B),
+                                                            Color(0xFFD98700),
+                                                            Color(0xFFFFEC75)
+                                                        )
+                                                    ),
+                                                    shape = CircleShape
+                                                )
+                                                .padding(1.5.dp)
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$chip",
+                                    contentDescription = "Bet chip",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                         }
                     }
                 }
@@ -1591,8 +1650,8 @@ private fun FrBottomDock(
                 FrRepeatButton(
                     onClick = onRepeatClick,
                     modifier = Modifier
-                        .width(76.dp)
-                        .height(33.dp)
+                        .width(74.dp)
+                        .height(31.dp)
                 )
             }
         }
@@ -1609,13 +1668,13 @@ private fun FrBottomDock(
                         )
                     )
                 )
-                .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(27.dp),
+                    .height(25.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1634,17 +1693,17 @@ private fun FrBottomDock(
                         Text(
                             text = userCoins.toString(),
                             color = Color(0xFFFFF3D4),
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(start = 25.dp, end = 8.dp)
+                            modifier = Modifier.padding(start = 24.dp, end = 8.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(25.dp)
+                            .size(23.dp)
                             .align(Alignment.CenterStart)
                     ) {
                         AsyncImage(
@@ -1655,7 +1714,7 @@ private fun FrBottomDock(
                         )
                         Canvas(
                             modifier = Modifier
-                                .size(10.dp)
+                                .size(9.5.dp)
                                 .align(Alignment.BottomEnd)
                                 .offset(x = 1.dp, y = 1.dp)
                         ) {
@@ -1666,28 +1725,28 @@ private fun FrBottomDock(
                                 color = Color(0xFF471E02),
                                 start = Offset(cx - arm, cy),
                                 end = Offset(cx + arm, cy),
-                                strokeWidth = 3.8.dp.toPx(),
+                                strokeWidth = 3.5.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                             drawLine(
                                 color = Color(0xFF471E02),
                                 start = Offset(cx, cy - arm),
                                 end = Offset(cx, cy + arm),
-                                strokeWidth = 3.8.dp.toPx(),
+                                strokeWidth = 3.5.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                             drawLine(
                                 color = Color(0xFFFFE574),
                                 start = Offset(cx - arm, cy),
                                 end = Offset(cx + arm, cy),
-                                strokeWidth = 1.8.dp.toPx(),
+                                strokeWidth = 1.7.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                             drawLine(
                                 color = Color(0xFFFFE574),
                                 start = Offset(cx, cy - arm),
                                 end = Offset(cx, cy + arm),
-                                strokeWidth = 1.8.dp.toPx(),
+                                strokeWidth = 1.7.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                         }
@@ -1709,7 +1768,7 @@ private fun FrBottomDock(
                         Text(
                             text = "Today's profit:",
                             color = Color(0xFFF3DEC0),
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
@@ -1718,14 +1777,14 @@ private fun FrBottomDock(
                         AsyncImage(
                             model = FR_COIN,
                             contentDescription = "Coins",
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                             contentScale = ContentScale.Fit
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = todayProfit.toString(),
                             color = Color(0xFFFFF3D4),
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -1737,7 +1796,7 @@ private fun FrBottomDock(
             FrGoldenBottomPill(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(27.dp),
+                    .height(25.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Row(
@@ -1749,7 +1808,7 @@ private fun FrBottomDock(
                     Text(
                         text = "Big Winner",
                         color = Color(0xFFF3DEC0),
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false
@@ -1760,7 +1819,7 @@ private fun FrBottomDock(
                     Box(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(13.dp)
+                            .height(12.dp)
                             .background(Color(0xFFC99D63).copy(alpha = 0.7f))
                     )
 
@@ -1769,7 +1828,7 @@ private fun FrBottomDock(
                     AsyncImage(
                         model = FR_CROWN,
                         contentDescription = "Crown",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                         contentScale = ContentScale.Fit
                     )
 
@@ -1777,7 +1836,7 @@ private fun FrBottomDock(
 
                     Box(
                         modifier = Modifier
-                            .size(19.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
@@ -1810,7 +1869,7 @@ private fun FrBottomDock(
                     Text(
                         text = bigWinnerName,
                         color = Color(0xFFF3DEC0),
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1822,7 +1881,7 @@ private fun FrBottomDock(
                     AsyncImage(
                         model = FR_COIN,
                         contentDescription = "Coins",
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(15.dp),
                         contentScale = ContentScale.Fit
                     )
 
@@ -1831,7 +1890,7 @@ private fun FrBottomDock(
                     Text(
                         text = bigWinnerAmount,
                         color = Color(0xFFFFD84D),
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -1839,7 +1898,7 @@ private fun FrBottomDock(
 
                     Spacer(Modifier.width(8.dp))
 
-                    Canvas(modifier = Modifier.size(width = 6.dp, height = 10.dp)) {
+                    Canvas(modifier = Modifier.size(width = 6.dp, height = 9.dp)) {
                         val path = Path().apply {
                             moveTo(1.dp.toPx(), 1.dp.toPx())
                             lineTo(size.width - 1.dp.toPx(), size.height * 0.5f)
@@ -1857,6 +1916,339 @@ private fun FrBottomDock(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FrWinnerDialog(
+    winners: List<FrWinnerEntry> = FR_DUMMY_TOP3,
+    modifier: Modifier = Modifier
+) {
+    val cardShape = RoundedCornerShape(16.dp)
+    val rowPillShape = RoundedCornerShape(50)
+    val infiniteTransition = rememberInfiniteTransition(label = "winner-rays")
+    val rayAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "winner-rays-angle"
+    )
+
+    // Dim backdrop (no cross icon — auto closes after 5s)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .wrapContentHeight(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            // Rotating Golden Sunburst Shining Rays behind Top Rank PNG
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-24).dp)
+                    .size(168.dp)
+            ) {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.5f
+                val r = size.minDimension * 0.5f
+
+                // Warm radial shining halo
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFFFF9C4).copy(alpha = 0.90f),
+                            Color(0xFFFFD54F).copy(alpha = 0.52f),
+                            Color(0xFFFFA000).copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, cy),
+                        radius = r
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy)
+                )
+
+                // Sunburst light beams
+                rotate(degrees = rayAngle, pivot = Offset(cx, cy)) {
+                    val rayCount = 12
+                    val angleStep = 360f / rayCount
+                    for (i in 0 until rayCount) {
+                        rotate(degrees = i * angleStep, pivot = Offset(cx, cy)) {
+                            val rayPath = Path().apply {
+                                moveTo(cx, cy)
+                                lineTo(cx - r * 0.10f, cy - r)
+                                lineTo(cx + r * 0.10f, cy - r)
+                                close()
+                            }
+                            drawPath(
+                                path = rayPath,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color(0xFFFFEE9C).copy(alpha = 0.42f),
+                                        Color(0xFFFFFBE0).copy(alpha = 0.78f)
+                                    ),
+                                    startY = cy - r,
+                                    endY = cy
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Main Golden-Bordered Winner Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 42.dp)
+                    .shadow(elevation = 12.dp, shape = cardShape, clip = false)
+                    .clip(cardShape)
+                    .background(Color(0xFF3A1A06))
+                    .border(
+                        width = 2.6.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFFF7B8),
+                                Color(0xFFFFD449),
+                                Color(0xFFA8630B),
+                                Color(0xFFFFE578)
+                            )
+                        ),
+                        shape = cardShape
+                    )
+            ) {
+                // Dimmed main FR_BG inside card
+                AsyncImage(
+                    model = FR_BG,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF4A2107).copy(alpha = 0.80f),
+                                    Color(0xFF391704).copy(alpha = 0.85f),
+                                    Color(0xFF2B1002).copy(alpha = 0.90f)
+                                )
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 10.dp, top = 22.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Column Headers Pill Row: Ranking | Photo | Nickname | Reward
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(26.dp)
+                            .clip(rowPillShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7B3E0F).copy(alpha = 0.82f),
+                                        Color(0xFF562806).copy(alpha = 0.88f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFE796),
+                                        Color(0xFFB56E15)
+                                    )
+                                ),
+                                shape = rowPillShape
+                            )
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Ranking",
+                            color = Color(0xFFFFE68A),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(0.22f)
+                        )
+                        Text(
+                            text = "Photo",
+                            color = Color(0xFFFFE68A),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(0.18f)
+                        )
+                        Text(
+                            text = "Nickname",
+                            color = Color(0xFFFFE68A),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .weight(0.35f)
+                                .padding(start = 4.dp)
+                        )
+                        Text(
+                            text = "Reward",
+                            color = Color(0xFFFFE68A),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .weight(0.25f)
+                                .padding(end = 4.dp)
+                        )
+                    }
+
+                    // Only Top 3 Winner Rows
+                    winners.take(3).forEach { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .clip(rowPillShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color(0xFF7E4212).copy(alpha = 0.88f),
+                                            Color(0xFF582A08).copy(alpha = 0.92f),
+                                            Color(0xFF471F04).copy(alpha = 0.94f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color(0xFFFFEA9E),
+                                            Color(0xFFAF6B16),
+                                            Color(0xFFE3A73C)
+                                        )
+                                    ),
+                                    shape = rowPillShape
+                                )
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Col 1: Top 1 / 2 / 3 Rank PNG
+                            Box(
+                                modifier = Modifier.weight(0.22f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = entry.rankIconUrl,
+                                    contentDescription = "Rank",
+                                    modifier = Modifier.size(26.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+
+                            // Col 2: Dummy Circular Avatar Photo
+                            Box(
+                                modifier = Modifier.weight(0.18f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.verticalGradient(entry.avatarColors))
+                                        .border(1.dp, Color(0xFFFFDF85), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Canvas(Modifier.fillMaxSize()) {
+                                        val cx = size.width * 0.5f
+                                        drawCircle(
+                                            color = Color(0xFFEBC8A6),
+                                            radius = size.minDimension * 0.22f,
+                                            center = Offset(cx, size.height * 0.36f)
+                                        )
+                                        drawArc(
+                                            color = Color(0xFFC9A07A),
+                                            startAngle = 180f,
+                                            sweepAngle = 180f,
+                                            useCenter = true,
+                                            topLeft = Offset(cx - size.width * 0.38f, size.height * 0.56f),
+                                            size = Size(size.width * 0.76f, size.height * 0.54f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Col 3: Nickname
+                            Text(
+                                text = entry.nickname,
+                                color = Color(0xFFFFEAB0),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(0.35f)
+                                    .padding(start = 4.dp)
+                            )
+
+                            // Col 4: FR_COIN PNG + Reward Amount
+                            Row(
+                                modifier = Modifier.weight(0.25f),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = FR_COIN,
+                                    contentDescription = "Coins",
+                                    modifier = Modifier.size(16.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = entry.reward,
+                                    color = Color(0xFFFFE16B),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Top Overhanging Rank PNG (public/IMG_20261129_133324.png) over the shining rays
+            AsyncImage(
+                model = FR_RANK_TOP,
+                contentDescription = "Rank",
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .height(66.dp)
+                    .fillMaxWidth(0.76f),
+                contentScale = ContentScale.Fit
+            )
         }
     }
 }
@@ -2006,7 +2398,7 @@ private fun FrSettingSlider(
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, this@BoxWithConstraints.maxWidth))
+                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, maxWidth))
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.verticalGradient(
@@ -2296,7 +2688,7 @@ private fun FrRulesDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
-                .fillMaxHeight(0.62f)
+                .fillMaxHeight(0.64f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -2531,6 +2923,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var selectedChipIndex by remember { mutableIntStateOf(0) }
     var showRules by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWinner by remember { mutableStateOf(false) }
     var soundVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
 
@@ -2545,7 +2938,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     }
 
     val animatedProgress by animateFloatAsState(progress, label = "fruit-rottle-loading")
-    val sheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.60f
+    val sheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.55f
 
     BackHandler {
         when {
@@ -2564,7 +2957,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         loading = false
     }
 
-    // Unified Round Loop: Countdown (25->0) -> 8s Bubble Spin (Faster -> Medium -> Slow) -> BIG/Super LUCK -> Update Result Patti
+    // Unified Round Loop: Countdown (25->0) -> 8s Bubble Spin -> Update Result -> 5s Auto Winner Page
     LaunchedEffect(loading) {
         if (!loading) {
             var lastStopPos = 0
@@ -2572,6 +2965,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
             while (true) {
                 // 1. Betting Countdown
+                showWinner = false
                 activeBubbles = emptyList()
                 trailBubbles = emptyList()
                 for (sec in 25 downTo 0) {
@@ -2607,7 +3001,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 val roundWinningFruitIds = mutableListOf<Int>()
 
                 if (landedSlot.type == FrSlotType.BIG_LUCK || landedSlot.type == FrSlotType.SUPER_LUCK) {
-                    // Brief pause on BIG LUCK / Super LUCK badge
                     delay(850L)
 
                     val pointerCount = if (landedSlot.type == FrSlotType.BIG_LUCK) 2 else 3
@@ -2636,7 +3029,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     roundWinningFruitIds.add(landedSlot.fruitIndex)
                 }
 
-                // 3. Push winning fruit(s) to the front of Result Patti (with NEW badge)
+                // 3. Push winning fruit(s) to Result Patti (with NEW badge)
                 roundWinningFruitIds.forEach { fruitId ->
                     resultHistory.add(0, fruits[fruitId])
                     if (resultHistory.size > 8) {
@@ -2644,8 +3037,13 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     }
                 }
 
-                // Hold bubble on winning slot before next round countdown
-                delay(2400L)
+                // Brief beat so user sees landed winning bubble, then show Winner Page for exact 5 seconds
+                delay(700L)
+                showRules = false
+                showSettings = false
+                showWinner = true
+                delay(5000L)
+                showWinner = false
             }
         }
     }
@@ -2672,7 +3070,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 78.dp, bottom = 128.dp),
+                            .padding(top = 72.dp, bottom = 114.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
@@ -2692,8 +3090,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                 val tableH = maxHeight
 
                                 if (tableW > 0.dp && tableH > 0.dp) {
-                                    // 24 Outer-Ring Fruits & Characters around the stadium track
-                                    val outerIconSize = tableW * 0.056f
+                                    // 24 Outer-Ring Fruits (slightly smaller & more spaced out)
+                                    val outerIconSize = tableW * 0.046f
                                     FR_WHEEL_SLOTS.forEach { slot ->
                                         if (slot.type == FrSlotType.FRUIT) {
                                             AsyncImage(
@@ -2710,7 +3108,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         }
                                     }
 
-                                    // Top Center: Compact BIG LUCK Badge
+                                    // Top Center: Even Shorter BIG LUCK Badge
                                     FrLuckBadge(
                                         topLine = "BIG",
                                         bottomLine = "LUCK",
@@ -2727,9 +3125,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         ),
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
-                                            .padding(top = tableH * 0.052f)
-                                            .width(tableW * 0.120f)
-                                            .height(tableH * 0.092f)
+                                            .padding(top = tableH * 0.062f)
+                                            .width(tableW * 0.110f)
+                                            .height(tableH * 0.072f)
                                     )
 
                                     // Timer Ribbon right above the middle green card
@@ -2737,9 +3135,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         secondsLeft = timerSeconds,
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
-                                            .padding(top = tableH * 0.152f)
-                                            .width(tableW * 0.250f)
-                                            .height(tableH * 0.074f)
+                                            .padding(top = tableH * 0.148f)
+                                            .width(tableW * 0.245f)
+                                            .height(tableH * 0.072f)
                                     )
 
                                     // Middle Fixed Green Grid Overlay (Only Fruit images + Multipliers + 0)
@@ -2824,7 +3222,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         }
                                     }
 
-                                    // Bottom Center: Compact Super LUCK Badge
+                                    // Bottom Center: Even Shorter Super LUCK Badge
                                     FrLuckBadge(
                                         topLine = "Super",
                                         bottomLine = "LUCK",
@@ -2841,17 +3239,17 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         ),
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
-                                            .padding(bottom = tableH * 0.052f)
-                                            .width(tableW * 0.120f)
-                                            .height(tableH * 0.092f)
+                                            .padding(bottom = tableH * 0.062f)
+                                            .width(tableW * 0.110f)
+                                            .height(tableH * 0.072f)
                                     )
 
-                                    // Subtle Motion Trail Bubbles during Faster/Medium spin
+                                    // Motion Trail Bubbles during Faster/Medium spin
                                     trailBubbles.forEachIndexed { trailIdx, slotIdx ->
                                         val slot = FR_WHEEL_SLOTS[slotIdx]
                                         val isLuck = slot.type != FrSlotType.FRUIT
-                                        val bW = if (isLuck) tableW * 0.146f else outerIconSize * 1.48f
-                                        val bH = if (isLuck) tableH * 0.118f else outerIconSize * 1.48f
+                                        val bW = if (isLuck) tableW * 0.136f else outerIconSize * 1.54f
+                                        val bH = if (isLuck) tableH * 0.100f else outerIconSize * 1.54f
                                         FrSpinBubble(
                                             isPill = isLuck,
                                             alpha = if (trailIdx == 0) 0.42f else 0.20f,
@@ -2865,12 +3263,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         )
                                     }
 
-                                    // Active Realistic Iridescent Bubble Pointer(s) over Fruits & BIG/Super LUCK
+                                    // Active Realistic Iridescent Bubble Pointer(s)
                                     activeBubbles.forEach { slotIdx ->
                                         val slot = FR_WHEEL_SLOTS[slotIdx]
                                         val isLuck = slot.type != FrSlotType.FRUIT
-                                        val bW = if (isLuck) tableW * 0.150f else outerIconSize * 1.54f
-                                        val bH = if (isLuck) tableH * 0.122f else outerIconSize * 1.54f
+                                        val bW = if (isLuck) tableW * 0.140f else outerIconSize * 1.62f
+                                        val bH = if (isLuck) tableH * 0.104f else outerIconSize * 1.62f
                                         FrSpinBubble(
                                             isPill = isLuck,
                                             alpha = 1f,
@@ -2901,7 +3299,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         onCloseClick = onClose,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .height(42.dp)
+                            .height(39.dp)
                     )
 
                     // Row 2: Task Left/Right Icons + Live Result Patti in the middle
@@ -2910,8 +3308,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(start = 10.dp, top = 46.dp)
-                            .size(32.dp),
+                            .padding(start = 10.dp, top = 42.dp)
+                            .size(30.dp),
                         contentScale = ContentScale.Fit
                     )
                     FrResultPatti(
@@ -2919,20 +3317,20 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(start = 46.dp, end = 46.dp, top = 47.dp)
-                            .height(30.dp)
+                            .padding(start = 44.dp, end = 44.dp, top = 43.dp)
+                            .height(28.dp)
                     )
                     AsyncImage(
                         model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133209.png",
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 10.dp, top = 46.dp)
-                            .size(32.dp),
+                            .padding(end = 10.dp, top = 42.dp)
+                            .size(30.dp),
                         contentScale = ContentScale.Fit
                     )
 
-                    // Bottom Dock: Total/Mine + Chips & Repeat on FR_TRAY + Balance/Today's Profit + Big Winner
+                    // Bottom Dock: Total/Mine + Chips (Golden Border on Click) & Repeat on FR_TRAY + Balance/Profit/Big Winner
                     FrBottomDock(
                         selectedChipIndex = selectedChipIndex,
                         onSelectChip = { selectedChipIndex = it },
@@ -2955,6 +3353,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                             onMusicVolumeChange = { musicVolume = it },
                             onDismiss = { showSettings = false }
                         )
+                    }
+
+                    // Auto 5-Second Winner Popup (Top 3 dummy users, no Cross icon, shining behind Rank PNG)
+                    if (showWinner) {
+                        FrWinnerDialog()
                     }
                 }
             }
