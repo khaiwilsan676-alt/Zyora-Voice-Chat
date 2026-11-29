@@ -513,8 +513,6 @@ fun LuckyAnimationNotificationSlider(
     var lastRewardedWinEventId by remember { mutableStateOf("") }
     var lastRewardedWinAmount by remember { mutableLongStateOf(0L) }
 
-    // Reward badge state (3 sec ke liye, naya reward aate hi purana hat ke naya upar se aayega)
-    var activeReward by remember { mutableStateOf<LuckyRewardPopupState?>(null) }
     val multiplierPopScale = remember { Animatable(1f) }
 
     LaunchedEffect(
@@ -533,7 +531,6 @@ fun LuckyAnimationNotificationSlider(
             lastRewardedNoticeId = null
             lastRewardedWinEventId = ""
             lastRewardedWinAmount = 0L
-            activeReward = null
             controller.resetComboSyncState()
             return@LaunchedEffect
         }
@@ -593,24 +590,12 @@ fun LuckyAnimationNotificationSlider(
                 lastRewardedNoticeId = notice.id
                 lastRewardedWinEventId = currentWinEventId
                 lastRewardedWinAmount = notice.totalWinAmount
-                activeReward = LuckyRewardPopupState(
-                    id = "${notice.id}_${notice.totalWinAmount}",
-                    winAmount = notice.totalWinAmount,
-                )
+                // Every event is already retained by RoomPage's transfer queue.
             }
 
             lastGiftKey = currentGiftKey
             lastAnimatedNoticeId = notice.id
             lastAnimatedMultiplier = syncedMultiplier
-        }
-    }
-
-    // 3 second auto-hide timer for reward badge (naya reward aate hi reset ho jayega)
-    LaunchedEffect(activeReward?.id) {
-        val currentId = activeReward?.id ?: return@LaunchedEffect
-        delay(3000L)
-        if (activeReward?.id == currentId) {
-            activeReward = null
         }
     }
 
@@ -747,18 +732,18 @@ fun LuckyAnimationNotificationSlider(
                         )
                     }
 
-                    // Win image badge exact 3.dp niche (26.dp -> 29.dp)
-                    activeReward?.let { reward ->
+                    // Render all wins received in the current burst together.
+                    floatingWins.forEachIndexed { index, reward ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = 142.dp, y = 31.dp)
+                                .offset(x = 142.dp, y = 31.dp + index * 76.dp)
                                 .size(0.dp)
                                 .wrapContentSize(align = Alignment.BottomCenter, unbounded = true)
-                                .zIndex(2f),
+                                .zIndex(2f + index),
                         ) {
-                            key(reward.id) {
-                                LuckyRewardTopBadge(winAmount = reward.winAmount)
+                            key(reward.first) {
+                                LuckyRewardTopBadge(winAmount = reward.second)
                             }
                         }
                     }
