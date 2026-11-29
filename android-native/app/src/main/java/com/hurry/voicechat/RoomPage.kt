@@ -1708,14 +1708,12 @@ fun RoomPage(
                     )
                 }
                 if (senderId == accountId) {
-                    // A late acknowledgement for a combo tap that was already
-                    // allowed to expire must not reopen the button or restart a
-                    // fresh five-second sending window.
+                    // A socket acknowledgement is NOT a new user Combo tap.
+                    // The five-second window is renewed only inside optimisticCombo()
+                    // on an actual tap. Late/duplicate acknowledgements must never
+                    // restart the countdown when the user has not clicked.
                     if (showLuckyComboButton && !isStaleInitialOwnAck) {
                         lastLuckyComboPayload = JSONObject(payload.toString())
-                        luckyComboTimeLeft = 5
-                        luckyAnimation.comboExpiresAtMs = System.currentTimeMillis() + 5_000L
-                        luckyComboGeneration++
                     }
                 }
                 if (giftImage.isNotBlank()) {
