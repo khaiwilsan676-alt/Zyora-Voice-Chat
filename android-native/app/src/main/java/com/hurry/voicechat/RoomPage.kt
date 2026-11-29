@@ -1498,19 +1498,31 @@ fun RoomPage(
             val reason = payload.optString("reason")
             mainHandler.post {
                 val failedTransferId = payload.optString("transferId").ifBlank { payload.optString("eventId") }
-                if (pendingLuckyComboTransferIds.remove(failedTransferId)) {
-                    luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
-                } else if (pendingLuckyInitialTransferIds.remove(failedTransferId)) {
-                    luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
-                    // One failed send must not cancel another Lucky send already in flight.
-                    if (!luckyComboPending) {
-                        showLuckyComboButton = false
-                        lastLuckyComboPayload = null
-                        luckyComboTimeLeft = 0
-                        luckyAnimation.clearNotice()
-                        pendingLuckyChatMessages = emptyList()
+                val isPendingLuckyFailure = when {
+                    failedTransferId.isBlank() -> false
+                    pendingLuckyComboTransferIds.remove(failedTransferId) -> {
+                        luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
+                        true
                     }
+                    pendingLuckyInitialTransferIds.remove(failedTransferId) -> {
+                        luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
+                        // One failed send must not cancel another Lucky send already in flight.
+                        if (!luckyComboPending) {
+                            showLuckyComboButton = false
+                            lastLuckyComboPayload = null
+                            luckyComboTimeLeft = 0
+                            luckyAnimation.clearNotice()
+                            pendingLuckyChatMessages = emptyList()
+                        }
+                        true
+                    }
+                    else -> false
                 }
+                // Ignore failures for other users' gifts, normal gifts, and stale
+                // transfer IDs. Only the exact Lucky send that is pending may show
+                // this error card; this prevents unrelated socket failures popping
+                // a black "Gift failed" card over an otherwise successful send.
+                if (!isPendingLuckyFailure) return@post
                 val balance = payload.optLong("balance", -1L)
                 if (balance >= 0L) roomWalletBalance = balance
                 roomToastText = when (reason) {
