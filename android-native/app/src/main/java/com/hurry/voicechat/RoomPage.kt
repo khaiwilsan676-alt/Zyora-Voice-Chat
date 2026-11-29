@@ -527,7 +527,7 @@ fun RoomPage(
             else -> 200
         }
         if (multiplier <= 0) return
-        val reward = spentAmount * multiplier.toLong()
+        val reward = spentAmount * multiplier.toLong() / 100L
         val existing = luckyFloatingWins.indexOfFirst { it.first == transferId }
         if (existing >= 0) luckyFloatingWins[existing] = transferId to reward
         else {
