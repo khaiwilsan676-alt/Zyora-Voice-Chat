@@ -96,6 +96,17 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                 }
                             }
                         }
+                        Row(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, bottom = 76.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("IMG_20261121_102630.png", "IMG_20261121_102707.png", "IMG_20261121_102752.png", "IMG_20261121_102814.png", "IMG_20261121_102835.png").forEach { chip ->
+                                AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$chip", "Bet chip", Modifier.size(42.dp), contentScale = ContentScale.Fit)
+                            }
+                            AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png", "Coins", Modifier.size(30.dp), contentScale = ContentScale.Fit)
+                        }
                         AsyncImage(FR_TRAY, "Chips tray", Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 8.dp), contentScale = ContentScale.FillWidth)
                     }
                 }
