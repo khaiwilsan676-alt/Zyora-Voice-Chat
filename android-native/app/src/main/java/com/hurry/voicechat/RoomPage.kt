@@ -829,6 +829,7 @@ fun RoomPage(
     var dragonBattleMinimized by remember { mutableStateOf(false) }
     var showLucky777 by remember { mutableStateOf(false) }
     var lucky777Minimized by remember { mutableStateOf(false) }
+    var showFruitRottle by remember { mutableStateOf(false) }
     var showSeatSheet by remember{mutableStateOf(false)}
     var selectedChatProfile by remember { mutableStateOf<NativeRoomMessage?>(null) }
 
@@ -3495,7 +3496,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                 roomGiftVideoGreenRemove = false
             }
         }
-        if(showGames) GamesSheet(onClose={showGames=false},onWildParty={showGames=false;showWildParty=true},onDragonBattle={showGames=false;showDragonBattle=true},onLucky777={showGames=false;showLucky777=true})
+        if(showGames) GamesSheet(onClose={showGames=false},onWildParty={showGames=false;showWildParty=true},onDragonBattle={showGames=false;showDragonBattle=true},onLucky777={showGames=false;showLucky777=true},onFruitRottle={showGames=false;showFruitRottle=true})
         if(showRoomTask) Roomtask(roomId=roomId,onBack={showRoomTask=false})
         if (showWildParty || wildPartyMinimized) Wildparty(
             onClose = { showWildParty = false; wildPartyMinimized = false },
@@ -3511,6 +3512,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
             )
         }
         BackHandler(enabled = showLucky777) { showLucky777 = false; lucky777Minimized = false }
+        if (showFruitRottle) FruitRottle(onClose = { showFruitRottle = false })
         if (showLucky777 || lucky777Minimized) {
             Lucky777(
                 onClose = { showLucky777 = false; lucky777Minimized = false },
@@ -4658,7 +4660,7 @@ private val Int.percentHeight: androidx.compose.ui.unit.Dp
     Text(seat.userName,color=Color.White,fontSize=17.sp);if (seat.accountId in setOf("500002", "500003", "500004", "500005", "500005")) { Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) { AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png",contentDescription="Purple ID Badge",contentScale=ContentScale.Fit,modifier=Modifier.height(18.dp).widthIn(max=28.dp)); Text(seat.accountId,color=Color.White.copy(.65f),fontSize=12.sp) } } else Text("ID: "+seat.accountId,color=Color.White.copy(.65f),fontSize=12.sp)
 }
 
-@Composable private fun GamesSheet(onClose:()->Unit,onWildParty:()->Unit,onDragonBattle:()->Unit,onLucky777:()->Unit){
+@Composable private fun GamesSheet(onClose:()->Unit,onWildParty:()->Unit,onDragonBattle:()->Unit,onLucky777:()->Unit,onFruitRottle:()->Unit){
     val wildIconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000009d808211b8ffb7c2183b4ef5.png"
     val lucky777IconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261127_231318.png"
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.30f)).clickable{onClose()},contentAlignment=Alignment.BottomCenter){
@@ -4680,7 +4682,12 @@ private val Int.percentHeight: androidx.compose.ui.unit.Dp
                         Spacer(Modifier.height(2.dp))
                         Text("Lucky 777",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)
                     }
-                    Spacer(Modifier.weight(1f))
+                    // Column 4: Fruit Rottle
+                    Column(Modifier.weight(1f).clickable{onFruitRottle()},horizontalAlignment=Alignment.CenterHorizontally){
+                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_140756.png",contentDescription="Fruit Rottle",modifier=Modifier.size(56.dp),contentScale=ContentScale.Fit)
+                        Spacer(Modifier.height(2.dp))
+                        Text("Fruit Rottle",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)
+                    }
                 }
             }
         }
