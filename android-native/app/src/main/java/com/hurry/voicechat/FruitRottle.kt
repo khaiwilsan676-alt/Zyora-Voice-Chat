@@ -2831,7 +2831,7 @@ private fun FrRulesDialog(
                         )
 
                         Text(
-                            text = "The fruit wheel has 8 betting areas. Place bets on any fruit area. BIG LUCK and SUPER LUCK are decorative only and do not change the winning result.",
+                            text = "The fruit wheel has 8 betting areas. Place bets on any fruit area. Multiple bubbles may appear during the spin, and every fruit area where a bubble stops is a winning area.",
                             color = Color(0xFFF9E076),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -2847,7 +2847,7 @@ private fun FrRulesDialog(
                         )
 
                         Text(
-                            text = "The bubble's final fruit position is the only winning area. BIG LUCK and SUPER LUCK do not trigger bonus spins or extra winning fruits.",
+                            text = "When 2–3 bubbles appear, they stop one by one. Every fruit selected by a stopped bubble wins this round.",
                             color = Color(0xFFF9E076),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -2958,37 +2958,44 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     if (sec > 0) delay(1000L)
                 }
 
-                // 2. 8-Second Outer Ring Bubble Spin (Faster -> Medium -> Slow) including BIG LUCK & Super LUCK
-                // Select only a fruit slot as the final stop; BIG/SUPER LUCK are pass-through decorations.
+                // 2. Multiple bubbles spin and stop one by one; every landed fruit wins.
                 val fruitSlotIndexes = FR_WHEEL_SLOTS.indices.filter {
                     FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT
                 }
-                val targetSlot = fruitSlotIndexes.random()
-                val delta = (targetSlot - lastStopPos + totalSlots) % totalSlots
-                val extraLaps = 3
-                val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
-                val stepDelays = buildSpinDelays(totalSteps = totalSteps, totalDurationMs = 8000L)
+                val bubbleCount = (2..3).random()
+                val roundWinningFruitIds = mutableListOf<Int>()
+                val landedBubbleSlots = mutableListOf<Int>()
+                val bubbleDurationMs = 8000L / bubbleCount
 
-                var currentPos = lastStopPos
-                activeBubbles = listOf(currentPos)
-                for (step in 0 until totalSteps) {
-                    val prev1 = currentPos
-                    val prev2 = (currentPos - 1 + totalSlots) % totalSlots
-                    currentPos = (currentPos + 1) % totalSlots
-                    activeBubbles = listOf(currentPos)
-                    trailBubbles = if (step < (totalSteps * 0.76f).toInt()) {
-                        listOf(prev1, prev2)
-                    } else {
-                        emptyList()
+                repeat(bubbleCount) {
+                    val targetSlot = fruitSlotIndexes.filterNot { it in landedBubbleSlots }.randomOrNull()
+                        ?: fruitSlotIndexes.random()
+                    val delta = (targetSlot - lastStopPos + totalSlots) % totalSlots
+                    val extraLaps = 3
+                    val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
+                    val stepDelays = buildSpinDelays(totalSteps = totalSteps, totalDurationMs = bubbleDurationMs)
+
+                    var currentPos = lastStopPos
+                    activeBubbles = landedBubbleSlots.toList() + currentPos
+                    for (step in 0 until totalSteps) {
+                        val prev1 = currentPos
+                        val prev2 = (currentPos - 1 + totalSlots) % totalSlots
+                        currentPos = (currentPos + 1) % totalSlots
+                        activeBubbles = landedBubbleSlots.toList() + currentPos
+                        trailBubbles = if (step < (totalSteps * 0.76f).toInt()) {
+                            listOf(prev1, prev2)
+                        } else {
+                            emptyList()
+                        }
+                        delay(stepDelays[step])
                     }
-                    delay(stepDelays[step])
+                    trailBubbles = emptyList()
+                    lastStopPos = currentPos
+                    landedBubbleSlots.add(currentPos)
+                    val landedSlot = FR_WHEEL_SLOTS[currentPos]
+                    roundWinningFruitIds.add(landedSlot.fruitIndex)
+                    activeBubbles = landedBubbleSlots.toList()
                 }
-                trailBubbles = emptyList()
-                lastStopPos = currentPos
-
-                val landedSlot = FR_WHEEL_SLOTS[currentPos]
-                // Exactly the fruit under the stopped bubble wins. No BIG/SUPER LUCK bonus logic.
-                val roundWinningFruitIds = listOf(landedSlot.fruitIndex)
 
                 // 3. Push winning fruit(s) to Result Patti (with NEW badge)
                 roundWinningFruitIds.forEach { fruitId ->
