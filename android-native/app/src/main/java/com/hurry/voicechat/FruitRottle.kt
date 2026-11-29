@@ -720,6 +720,16 @@ private fun FrTopHeaderPatti(
                             )
                         }
                     }
+                    Text(
+                        text = winner?.reward?.takeIf { it.isNotBlank() && it != "0" } ?: "-",
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
+                            .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
             }
 
