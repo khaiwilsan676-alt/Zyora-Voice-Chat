@@ -2109,7 +2109,7 @@ fun RoomPage(
                     .clip(RoundedCornerShape(topStart = 100.dp, bottomStart = 100.dp, topEnd = 0.dp, bottomEnd = 0.dp))
                     .background(Color.Black.copy(alpha = 0.30f))
                     .clickable { showRoomCup = true; showRoomCupOnline = true }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
