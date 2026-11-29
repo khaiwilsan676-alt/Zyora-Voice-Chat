@@ -731,15 +731,15 @@ fun LuckyAnimationNotificationSlider(
                         )
                     }
 
-                    // Render all wins received in the current burst together.
-                    floatingWins.forEachIndexed { index, reward ->
+                    // A single fixed WIN slot. A new result replaces the old badge.
+                    floatingWins.lastOrNull()?.let { reward ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = 142.dp, y = 31.dp + 76.dp * index.toFloat())
+                                .offset(x = 142.dp, y = 31.dp)
                                 .size(0.dp)
                                 .wrapContentSize(align = Alignment.BottomCenter, unbounded = true)
-                                .zIndex(2f + index),
+                                .zIndex(2f),
                         ) {
                             key(reward.first) {
                                 LuckyRewardTopBadge(winAmount = reward.second)
@@ -757,9 +757,9 @@ private fun LuckyRewardTopBadge(
     winAmount: Long,
     modifier: Modifier = Modifier,
 ) {
-    val dropY = remember { Animatable(-34f) }
-    val popScale = remember { Animatable(0.55f) }
-    val alphaAnim = remember { Animatable(0f) }
+    val dropY = remember { Animatable(-8f) }
+    val popScale = remember { Animatable(0.88f) }
+    val alphaAnim = remember { Animatable(0.65f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "sunRays")
     val rayRotation by infiniteTransition.animateFloat(
@@ -773,25 +773,10 @@ private fun LuckyRewardTopBadge(
     )
 
     LaunchedEffect(Unit) {
-        launch { alphaAnim.animateTo(1f, tween(110)) }
-        launch {
-            dropY.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
-        launch {
-            popScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
+        // Short, non-bouncy entrance so the latest WIN is readable immediately.
+        launch { alphaAnim.animateTo(1f, tween(45, easing = LinearEasing)) }
+        launch { dropY.animateTo(0f, tween(65, easing = FastOutLinearInEasing)) }
+        launch { popScale.animateTo(1f, tween(65, easing = FastOutLinearInEasing)) }
     }
 
     // Bigger winning image (114.dp), choti shining (84.dp), coins icon & value 5.dp aur upar (-21.dp -> -26.dp)
