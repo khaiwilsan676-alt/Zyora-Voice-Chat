@@ -3280,6 +3280,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .padding(bottom = tableH * 0.062f)
+                                            .offset(y = 2.dp)
                                             .width(tableW * 0.110f)
                                             .height(tableH * 0.072f)
                                     )
