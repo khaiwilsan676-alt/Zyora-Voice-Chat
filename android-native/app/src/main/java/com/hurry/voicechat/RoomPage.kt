@@ -502,6 +502,40 @@ fun RoomPage(
     var luckyComboPending by luckyAnimation::comboPending
     var luckyComboClicksPending by remember(roomId) { mutableIntStateOf(0) }
     var lastLuckyComboPayload by luckyAnimation::lastComboPayload
+
+    // Predict the same transfer-ID-seeded Lucky result as the server so the
+    // winning badge appears on the tap frame, without waiting for MongoDB/socket.
+    // The server remains authoritative for the actual persisted wallet credit.
+    fun showLuckyRewardImmediately(transferId: String, spentAmount: Long) {
+        if (transferId.isBlank() || spentAmount <= 0L) return
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(transferId.toByteArray(Charsets.UTF_8))
+        val unsignedRoll = ((digest[0].toLong() and 0xFFL) shl 24) or
+            ((digest[1].toLong() and 0xFFL) shl 16) or
+            ((digest[2].toLong() and 0xFFL) shl 8) or
+            (digest[3].toLong() and 0xFFL)
+        val roll = unsignedRoll.toDouble() / 4294967295.0 * 100.0
+        val multiplier = when {
+            roll < 10.0 -> 1
+            roll < 18.0 -> 2
+            roll < 26.0 -> 4
+            roll < 30.0 -> 5
+            roll < 33.0 -> 10
+            roll < 35.0 -> 15
+            roll < 37.0 -> 20
+            roll < 37.8 -> 50
+            roll < 38.6 -> 100
+            else -> 0
+        }
+        if (multiplier <= 0) return
+        val reward = spentAmount * multiplier.toLong()
+        val existing = luckyFloatingWins.indexOfFirst { it.first == transferId }
+        if (existing >= 0) luckyFloatingWins[existing] = transferId to reward
+        else {
+            luckyFloatingWins.add(transferId to reward)
+            if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
+        }
+    }
     val seenLuckyGiftTransferIds = remember(roomId) { java.util.Collections.synchronizedSet(mutableSetOf<String>()) }
     val seenRoomGiftTransferIds = remember(roomId) { java.util.Collections.synchronizedSet(mutableSetOf<String>()) }
     var showFloatingLuckyBag by remember { mutableStateOf(false) }
@@ -1599,8 +1633,12 @@ fun RoomPage(
             mainHandler.post {
                 val confirmedLuckyWin = payload.optLong("luckyReturnAmount", 0L)
                 if (confirmedLuckyWin > 0L) {
-                    luckyFloatingWins.add(transferId to confirmedLuckyWin)
-                    if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
+                    val existingWinIndex = luckyFloatingWins.indexOfFirst { it.first == transferId }
+                    if (existingWinIndex >= 0) luckyFloatingWins[existingWinIndex] = transferId to confirmedLuckyWin
+                    else {
+                        luckyFloatingWins.add(transferId to confirmedLuckyWin)
+                        if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
+                    }
                     mainHandler.postDelayed({
                         luckyFloatingWins.removeAll { it.first == transferId }
                     }, 3500L)
@@ -3359,6 +3397,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                                 // can settle out of order without blocking subsequent Combo taps.
                                 pendingLuckyComboTransferIds.add(nextTransferId)
                                 luckyComboClicksPending += 1
+                                showLuckyRewardImmediately(nextTransferId, previousGift.optLong("amount", 0L))
                                 luckyAnimation.optimisticCombo()
                                 val comboRecipientsJson = previousGift.optJSONArray("recipientIds") ?: JSONArray()
                                 val comboRecipients = (0 until comboRecipientsJson.length())
@@ -3405,6 +3444,10 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                     }
                     // This tracks acknowledgements only; it does not queue or delay sends.
                     luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
+                    if (transferId.isNotBlank() && transfer["comboReplay"] != true) {
+                        val spent = (transfer["amount"] as? Number)?.toLong() ?: 0L
+                        showLuckyRewardImmediately(transferId, spent)
+                    }
                     // Open the sender's combo window immediately; do not wait for the server echo.
                     // The acknowledgement still remains authoritative for wallet/win amounts.
                     if (transfer["comboReplay"] != true && transferId.isNotBlank()) {
