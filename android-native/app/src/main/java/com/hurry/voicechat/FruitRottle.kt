@@ -611,7 +611,6 @@ private fun FrTopHeaderPatti(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(tileShape)
-                    .clip(tileShape)
                     .clickable(onClick = onTop3Click)
                     .background(
                         Brush.verticalGradient(
@@ -2972,7 +2971,14 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var myBets by remember { mutableStateOf(List(8) { 0L }) }
     var myRoundBet by remember { mutableLongStateOf(0L) }
     var onlinePlayers by remember { mutableIntStateOf(0) }
-    var todayProfit by remember { mutableLongStateOf(context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE).getLong("profit_$walletUserId", 0L)) }
+    var todayProfit by remember(walletUserId) {
+        val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
+        val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
+        if (stats.getString("day_$walletUserId", "") != dayKey) {
+            stats.edit().putString("day_$walletUserId", dayKey).putLong("profit_$walletUserId", 0L).apply()
+        }
+        mutableLongStateOf(stats.getLong("profit_$walletUserId", 0L))
+    }
     var currentRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var previousRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var manualWinnerOpen by remember { mutableStateOf(false) }
@@ -3058,7 +3064,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         walletSocket?.on("fruitrottle_round_bets", onRoundBets)
         walletSocket?.on("fruitrottle_online_count", onOnlineCount)
         walletSocket?.on("fruitparty_top_winners_v2", onPreviousWinners)
-        if (walletSocket?.connected() == true) registerWallet() else walletSocket?.connect()
+        if (walletSocket?.connected() == true) {
+            registerWallet()
+            walletSocket?.emit("fruitrottle_game_join")
+            walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", latestRound))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound - 1))
+        } else walletSocket?.connect()
         onDispose {
             walletSocket?.off(Socket.EVENT_CONNECT, onConnect)
             walletSocket?.off("wallet_balance_updated", onBalanceUpdated)
@@ -3396,7 +3407,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                             walletBalance = balance
                                             walletPrefs.edit().putLong("balance_$walletUserId", balance).apply()
                                             todayProfit += payout
-                                            context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE).edit().putLong("profit_$walletUserId", todayProfit).apply()
+                                            val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
+                                            val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
+                                            stats.edit().putString("day_$walletUserId", dayKey).putLong("profit_$walletUserId", todayProfit).apply()
                                             walletSocket?.emit("fruitparty_winner_update", JSONObject()
                                                 .put("round", round).put("userId", walletUserId).put("accountId", walletAccountNumber)
                                                 .put("name", playerName).put("avatar", playerAvatar).put("win", payout))
