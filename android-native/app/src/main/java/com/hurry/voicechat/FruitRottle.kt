@@ -1,6 +1,18 @@
 package com.hurry.voicechat
 
 import android.media.MediaPlayer
+import android.content.Context
+import io.socket.client.IO
+import io.socket.client.Socket
+import io.socket.emitter.Emitter
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import java.util.UUID
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -94,7 +106,8 @@ private data class FrWinnerEntry(
     val rankIconUrl: String,
     val nickname: String,
     val reward: String,
-    val avatarColors: List<Color>
+    val avatarColors: List<Color>,
+    val avatarUrl: String = ""
 )
 
 private val FR_DUMMY_TOP3 = listOf(
@@ -1305,18 +1318,26 @@ private fun FrMultiplierText(
     }
 }
 
+private fun frFormatAmount(value: Long): String = when {
+    value >= 1_000_000_000L -> "${"%.1f".format(value / 1_000_000_000.0).removeSuffix(".0")}B"
+    value >= 1_000_000L -> "${"%.1f".format(value / 1_000_000.0).removeSuffix(".0")}M"
+    value >= 1_000L -> "${"%.1f".format(value / 1_000.0).removeSuffix(".0")}K"
+    else -> value.toString()
+}
+
 @Composable
-private fun FrZeroRow(modifier: Modifier = Modifier) {
+private fun FrZeroRow(totalBet: Long = 0L, mineBet: Long = 0L, onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 4.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "0",
-            color = Color(0xFFF5F5F5),
+            text = if (totalBet > 0L) frFormatAmount(totalBet) else "0",
+            color = Color(0xFF7CFF8A),
             fontSize = 9.sp,
             fontWeight = FontWeight.SemiBold,
             style = TextStyle(
@@ -1328,7 +1349,7 @@ private fun FrZeroRow(modifier: Modifier = Modifier) {
             )
         )
         Text(
-            text = "0",
+            text = if (mineBet > 0L) frFormatAmount(mineBet) else "0",
             color = Color(0xFFDCEB8C),
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
@@ -1507,10 +1528,11 @@ private fun FrBottomDock(
     onSelectChip: (Int) -> Unit,
     totalBet: Int = 16300,
     mineBet: Int = 0,
-    userCoins: Int = 13,
-    todayProfit: Int = 0,
+    userCoins: Long = 0L,
+    todayProfit: Long = 0L,
     bigWinnerName: String = "flx Ozkan Kaan",
-    bigWinnerAmount: String = "4.40M",
+    bigWinnerAmount: String = "0",
+    bigWinnerAvatar: String = "",
     onRepeatClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1699,7 +1721,7 @@ private fun FrBottomDock(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
-                            text = userCoins.toString(),
+                            text = frFormatAmount(userCoins),
                             color = Color(0xFFFFF3D4),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1790,7 +1812,7 @@ private fun FrBottomDock(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = todayProfit.toString(),
+                            text = frFormatAmount(todayProfit),
                             color = Color(0xFFFFF3D4),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -2188,7 +2210,8 @@ private fun FrWinnerDialog(
                                         .border(1.dp, Color(0xFFFFDF85), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Canvas(Modifier.fillMaxSize()) {
+                                    if (entry.avatarUrl.isNotBlank()) AsyncImage(entry.avatarUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else Canvas(Modifier.fillMaxSize()) {
                                         val cx = size.width * 0.5f
                                         drawCircle(
                                             color = Color(0xFFEBC8A6),
@@ -2899,6 +2922,50 @@ private fun FrRulesDialog(
 fun FruitRottle(onClose: () -> Unit = {}) {
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
+    val walletPrefs = remember(context) { context.getSharedPreferences("zyora_wallet_cache", Context.MODE_PRIVATE) }
+    val walletUserId = remember(authPrefs) { authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() } ?: authPrefs.getString("accountId", "").orEmpty() }
+    val walletAccountNumber = remember(authPrefs) { authPrefs.getString("accountId", "").orEmpty() }
+    val playerName = remember(authPrefs) { authPrefs.getString("name", authPrefs.getString("displayName", "User")).orEmpty().ifBlank { "User" } }
+    val playerAvatar = remember(authPrefs) {
+        sequenceOf("image", "photo", "avatar").map { authPrefs.getString(it, "").orEmpty() }
+            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
+    }
+    var walletBalance by remember(walletUserId) { mutableLongStateOf(walletPrefs.getLong("balance_$walletUserId", 0L).coerceAtLeast(0L)) }
+    var currentRound by remember { mutableIntStateOf(1) }
+    var fruitTotals by remember { mutableStateOf(List(8) { 0L }) }
+    var roundTotalBet by remember { mutableLongStateOf(0L) }
+    var myBets by remember { mutableStateOf(List(8) { 0L }) }
+    var myRoundBet by remember { mutableLongStateOf(0L) }
+    var onlinePlayers by remember { mutableIntStateOf(0) }
+    var todayProfit by remember { mutableLongStateOf(context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE).getLong("profit_$walletUserId", 0L)) }
+    var currentRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
+    var previousRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
+    var manualWinnerOpen by remember { mutableStateOf(false) }
+    val walletSocket = remember(walletUserId, walletAccountNumber) {
+        runCatching { IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+            transports = arrayOf("websocket"); reconnection = true
+            reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
+        }) }.getOrNull()
+    }
+    suspend fun fruitWalletChange(amount: Long, action: String, transactionId: String): Long = withContext(Dispatchers.IO) {
+        val connection = (URL("https://zyora-server.onrender.com/api/wallet/fruit-rottle").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 12000; readTimeout = 20000; doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val payload = JSONObject().put("userId", walletUserId).put("transactionId", transactionId)
+                .put("amount", amount).put("action", action)
+            connection.outputStream.bufferedWriter().use { it.write(payload.toString()) }
+            val code = connection.responseCode
+            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = JSONObject(body)
+            if (code !in 200..299 || !json.optBoolean("success")) error(json.optString("error", "Wallet transaction failed"))
+            json.optLong("balance", -1L).also { if (it < 0L) error("Invalid wallet balance") }
+        } finally { connection.disconnect() }
+    }
     val chipClickPlayer = remember { MediaPlayer() }
     val backgroundMusicPlayer = remember { MediaPlayer() }
     val winnerSoundPlayer = remember { MediaPlayer() }
@@ -2979,6 +3046,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
     var activeSpinRound by remember { mutableIntStateOf(-1) }
+    var paidRound by remember { mutableIntStateOf(-1) }
     var soundVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
 
@@ -3036,6 +3104,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 val resetAt = calendar.timeInMillis
                 val elapsedMs = (now - resetAt).coerceAtLeast(0L)
                 val round = (elapsedMs / 40_700L).toInt() + 1
+                currentRound = round
                 val cycleMs = elapsedMs % 40_700L
 
                 // The same round produces the same bubble count and winning fruit slots
@@ -3126,6 +3195,27 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
                     cycleMs < 35_000L -> {
                         timerSeconds = 0
+                        if (paidRound != round) {
+                            paidRound = round
+                            val winningFruitIds = roundWinningSlots.mapNotNull { slot -> FR_WHEEL_SLOTS[slot].fruitIndex.takeIf { it in 0..7 } }.distinct()
+                            val multipliers = listOf(24L, 7L, 5L, 3L, 50L, 9L, 14L, 10L)
+                            val payout = winningFruitIds.sumOf { fruitId -> myBets[fruitId] * multipliers[fruitId] }
+                            if (payout > 0L && walletUserId.isNotBlank()) {
+                                scope.launch {
+                                    runCatching { fruitWalletChange(payout, "win", "fruit_rottle_win_${round}_$walletUserId") }
+                                        .onSuccess { balance ->
+                                            walletBalance = balance
+                                            walletPrefs.edit().putLong("balance_$walletUserId", balance).apply()
+                                            todayProfit += payout
+                                            context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE).edit().putLong("profit_$walletUserId", todayProfit).apply()
+                                            walletSocket?.emit("fruitparty_winner_update", JSONObject()
+                                                .put("round", round).put("userId", walletUserId).put("accountId", walletAccountNumber)
+                                                .put("name", playerName).put("avatar", playerAvatar).put("win", payout))
+                                        }
+                                        .onFailure { android.util.Log.e("FruitRottle", "Winner payout failed", it) }
+                                }
+                            }
+                        }
                         activeBubbles = emptyList()
                         trailBubbles = emptyList()
                         winningSlots = roundWinningSlots
