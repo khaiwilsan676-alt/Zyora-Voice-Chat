@@ -2940,21 +2940,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
     }
 
-    LaunchedEffect(showWinner, winnerSoundReady) {
-        if (showWinner && !winnerSoundPlayed && winnerSoundReady) {
-            winnerSoundPlayed = true
-            runCatching {
-                winnerSoundPlayer.seekTo(0)
-                winnerSoundPlayer.start()
-            }
-        } else if (!showWinner) {
-            winnerSoundPlayed = false
-            runCatching {
-                if (winnerSoundPlayer.isPlaying) winnerSoundPlayer.pause()
-                winnerSoundPlayer.seekTo(0)
-            }
-        }
-    }
     val fruits = remember {
         listOf(
             "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132222.png",
@@ -2980,6 +2965,22 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var soundVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
 
+    LaunchedEffect(showWinner, winnerSoundReady) {
+        if (showWinner && !winnerSoundPlayed && winnerSoundReady) {
+            winnerSoundPlayed = true
+            runCatching {
+                winnerSoundPlayer.seekTo(0)
+                winnerSoundPlayer.start()
+            }
+        } else if (!showWinner) {
+            winnerSoundPlayed = false
+            runCatching {
+                if (winnerSoundPlayer.isPlaying) winnerSoundPlayer.pause()
+                winnerSoundPlayer.seekTo(0)
+            }
+        }
+    }
+
     // Spin bubble states
     var activeBubbles by remember { mutableStateOf<List<Int>>(emptyList()) }
     var trailBubbles by remember { mutableStateOf<List<Int>>(emptyList()) }
@@ -3004,7 +3005,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         for (step in 1..100) {
             progress = step / 100f
-            delay(24L)    // Globally aligned daily rounds, following the Wild Party 5:00 AM reset.
+            delay(24L)
+        }
+    }
+
     // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
     // 2s WIN marker + 700ms pause + 5s winner page = 40.7s per round.
     LaunchedEffect(loading) {
