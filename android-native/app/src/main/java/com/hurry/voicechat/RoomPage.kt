@@ -3404,7 +3404,6 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                                 roomToastText = "Connection unavailable. Please try again."
                             } else {
                                 val sendCombo = {
-                                    luckyAnimation.registerComboTap()
                                     val nextTransferId = "combo-$accountId-${System.currentTimeMillis()}-${System.nanoTime()}"
                                     val comboTransfer = JSONObject(previousGift.toString())
                                         .put("transferId", nextTransferId)
