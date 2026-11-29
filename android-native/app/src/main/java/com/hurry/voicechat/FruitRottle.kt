@@ -3416,7 +3416,16 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         }
                     }
 
-                    cycleMs < 35_000L -> {
+                    cycleMs < 34_000L -> {
+                        // Hold the landed winning bubble on its fruit for one full second.
+                        timerSeconds = 0
+                        showWinner = false
+                        winningSlots = emptyList()
+                        activeBubbles = roundWinningSlots
+                        trailBubbles = emptyList()
+                    }
+
+                    cycleMs < 36_000L -> {
                         timerSeconds = 0
                         if (paidRound != round) {
                             paidRound = round
@@ -3445,14 +3454,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         trailBubbles = emptyList()
                         winningSlots = roundWinningSlots
                         showWinner = false
-                    }
-
-                    cycleMs < 35_700L -> {
-                        timerSeconds = 0
-                        winningSlots = emptyList()
-                        showWinner = false
-                        activeBubbles = emptyList()
-                        trailBubbles = emptyList()
                     }
 
                     else -> {
@@ -3609,7 +3610,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                         ) {
                                                             AsyncImage(fruits[index], null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f), contentScale = ContentScale.Fit)
                                                             if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index }) {
-                                                                AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                                AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(35.dp), contentScale = ContentScale.Fit)
                                                             }
                                                         }
                                                         FrZeroRow(totalBet = fruitTotals[index], mineBet = myBets[index], onClick = { placeFruitBet(index) })
