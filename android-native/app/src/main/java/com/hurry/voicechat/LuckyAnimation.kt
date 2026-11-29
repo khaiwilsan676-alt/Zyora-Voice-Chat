@@ -775,8 +775,8 @@ private fun LuckyRewardTopBadge(
     LaunchedEffect(Unit) {
         // Short, non-bouncy entrance so the latest WIN is readable immediately.
         launch { alphaAnim.animateTo(1f, tween(45, easing = LinearEasing)) }
-        launch { dropY.animateTo(0f, tween(65, easing = FastOutLinearInEasing)) }
-        launch { popScale.animateTo(1f, tween(65, easing = FastOutLinearInEasing)) }
+        launch { dropY.animateTo(0f, tween(65, easing = FastOutSlowInEasing)) }
+        launch { popScale.animateTo(1f, tween(65, easing = FastOutSlowInEasing)) }
     }
 
     // Bigger winning image (114.dp), choti shining (84.dp), coins icon & value 5.dp aur upar (-21.dp -> -26.dp)
