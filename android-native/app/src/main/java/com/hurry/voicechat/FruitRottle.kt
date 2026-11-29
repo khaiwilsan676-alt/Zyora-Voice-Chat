@@ -2960,10 +2960,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var showRules by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showWinner by remember { mutableStateOf(false) }
-    var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var activeSpinRound by remember { mutableIntStateOf(-1) }
-    var soundVolume by remember { mutableFloatStateOf(1f) }
-    var musicVolume by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(showWinner, winnerSoundReady) {
         if (showWinner && !winnerSoundPlayed && winnerSoundReady) {
@@ -2980,6 +2976,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
         }
     }
+
+    var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var activeSpinRound by remember { mutableIntStateOf(-1) }
+    var soundVolume by remember { mutableFloatStateOf(1f) }
+    var musicVolume by remember { mutableFloatStateOf(1f) }
+
 
     // Spin bubble states
     var activeBubbles by remember { mutableStateOf<List<Int>>(emptyList()) }
