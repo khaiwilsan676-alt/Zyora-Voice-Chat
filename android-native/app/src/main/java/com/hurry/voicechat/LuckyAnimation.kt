@@ -556,7 +556,9 @@ fun LuckyAnimationNotificationSlider(
             } else if (controller.pendingComboClicks > 0) {
                 controller.pendingComboClicks =
                     (controller.pendingComboClicks - 1).coerceAtLeast(0)
-                maxOf(notice.multiplier, previousMultiplier + 1)
+                // Optimistic Combo taps already advanced the visible count.
+                // Acknowledgements only confirm that count; never increment it again.
+                maxOf(notice.multiplier, previousMultiplier).coerceAtLeast(1)
             } else {
                 maxOf(notice.multiplier, previousMultiplier).coerceAtLeast(1)
             }
