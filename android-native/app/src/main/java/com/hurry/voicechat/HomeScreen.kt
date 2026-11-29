@@ -299,7 +299,8 @@ fun HomeScreen(
     }
 
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != HurryTab.HOME) return@LaunchedEffect
         // Warm Room DB immediately after the first frame; never hold homepage room data
         // behind an artificial delay. The memory/Room snapshot renders as soon as ready.
         withFrameNanos { }
@@ -417,7 +418,8 @@ fun HomeScreen(
         RAW + "IMG-20260818-WA0001.jpg"
     )
     val pager = rememberPagerState(pageCount = { banners.size })
-    LaunchedEffect(pager, banners.size) {
+    LaunchedEffect(pager, banners.size, selectedTab) {
+        if (selectedTab != HurryTab.HOME) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(5_000L)
             pager.animateScrollToPage((pager.currentPage + 1) % banners.size)
