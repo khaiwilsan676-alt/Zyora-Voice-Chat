@@ -2364,6 +2364,7 @@ private fun FrSettingSlider(
         val thumbWidthPx = with(density) { thumbWidth.toPx() }
         val usablePx = (totalWidthPx - thumbWidthPx).coerceAtLeast(1f)
         val thumbOffsetDp = with(density) { (usablePx * clamped).toDp() }
+        val totalTrackWidth = maxWidth
 
         Box(
             modifier = Modifier
@@ -2398,7 +2399,7 @@ private fun FrSettingSlider(
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, maxWidth))
+                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, totalTrackWidth))
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.verticalGradient(
