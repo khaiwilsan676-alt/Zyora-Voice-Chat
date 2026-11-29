@@ -69,6 +69,7 @@ private const val FR_RANK_3 = "https://raw.githubusercontent.com/khaiwilsan676-a
 private const val FR_HELP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133121.png"
 private const val FR_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133235.png"
 private const val FR_CLOSE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133257.png"
+private const val FR_WIN_MARK = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261126_144416.png"
 
 private enum class FrSlotType {
     FRUIT,
@@ -1521,6 +1522,7 @@ private fun FrBottomDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .offset(y = (-4).dp)
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -2909,6 +2911,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var showRules by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showWinner by remember { mutableStateOf(false) }
+    var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
     var soundVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
 
@@ -3005,7 +3008,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     }
                 }
 
-                // Brief beat so user sees landed winning bubble, then show Winner Page for exact 5 seconds
+                // Show the small WIN mark over each winning table fruit for 2 seconds.
+                winningSlots = landedBubbleSlots.toList()
+                delay(2000L)
+                winningSlots = emptyList()
+
+                // Keep the existing Winner Page timing unchanged.
                 delay(700L)
                 showRules = false
                 showSettings = false
@@ -3249,6 +3257,58 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                 .height(bH)
                                         )
                                     }
+
+                                    // Small WIN image with shining rays, centered on each winning fruit.
+                                    winningSlots.forEach { slotIdx ->
+                                        val slot = FR_WHEEL_SLOTS[slotIdx]
+                                        val markSize = (tableW * 0.068f).coerceIn(18.dp, 26.dp)
+                                        val glowSize = markSize * 1.65f
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(
+                                                    x = tableW * slot.xFrac - glowSize / 2,
+                                                    y = tableH * slot.yFrac - glowSize / 2
+                                                )
+                                                .size(glowSize),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Canvas(Modifier.fillMaxSize()) {
+                                                val c = Offset(size.width / 2f, size.height / 2f)
+                                                val radius = size.minDimension * 0.5f
+                                                drawCircle(
+                                                    brush = Brush.radialGradient(
+                                                        colors = listOf(
+                                                            Color(0xFFFFF4A8).copy(alpha = 0.95f),
+                                                            Color(0xFFFFC928).copy(alpha = 0.48f),
+                                                            Color.Transparent
+                                                        ),
+                                                        center = c,
+                                                        radius = radius
+                                                    ),
+                                                    radius = radius,
+                                                    center = c
+                                                )
+                                                for (ray in 0 until 8) {
+                                                    val angle = ray * (Math.PI / 4.0)
+                                                    val inner = radius * 0.48f
+                                                    val outer = radius * 0.95f
+                                                    drawLine(
+                                                        color = Color(0xFFFFE98A).copy(alpha = 0.82f),
+                                                        start = Offset(c.x + kotlin.math.cos(angle).toFloat() * inner, c.y + kotlin.math.sin(angle).toFloat() * inner),
+                                                        end = Offset(c.x + kotlin.math.cos(angle).toFloat() * outer, c.y + kotlin.math.sin(angle).toFloat() * outer),
+                                                        strokeWidth = 1.2.dp.toPx(),
+                                                        cap = StrokeCap.Round
+                                                    )
+                                                }
+                                            }
+                                            AsyncImage(
+                                                model = FR_WIN_MARK,
+                                                contentDescription = "WIN",
+                                                modifier = Modifier.size(markSize),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -3276,7 +3336,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(start = 10.dp, top = 42.dp)
+                            .padding(start = 10.dp, top = 46.dp)
                             .size(30.dp),
                         contentScale = ContentScale.Fit
                     )
@@ -3285,7 +3345,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(start = 44.dp, end = 44.dp, top = 43.dp)
+                            .padding(start = 44.dp, end = 44.dp, top = 47.dp)
                             .height(28.dp)
                     )
                     AsyncImage(
@@ -3293,7 +3353,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 10.dp, top = 42.dp)
+                            .padding(end = 10.dp, top = 46.dp)
                             .size(30.dp),
                         contentScale = ContentScale.Fit
                     )
