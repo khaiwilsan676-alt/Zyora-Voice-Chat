@@ -3017,6 +3017,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             walletSocket?.emit("fruitrottle_game_join")
             walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", latestRound))
             walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound - 1))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound))
         }
         val onBalanceUpdated = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
@@ -3040,7 +3041,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
         val onPreviousWinners = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
-            if (payload.optInt("round", -1) != latestRound - 1) return@Listener
+            val winnerRound = payload.optInt("round", -1)
+            if (winnerRound != latestRound - 1 && winnerRound != latestRound) return@Listener
             val array = payload.optJSONArray("winners") ?: JSONArray()
             val rankUrls = listOf(FR_RANK_1, FR_RANK_2, FR_RANK_3)
             val colors = listOf(
@@ -3048,7 +3050,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 listOf(Color(0xFF474E78), Color(0xFF1F2238)),
                 listOf(Color(0xFF2D2D33), Color(0xFF0E0E12))
             )
-            previousRoundWinners = List(minOf(3, array.length())) { index ->
+            val entries = List(minOf(3, array.length())) { index ->
                 val winner = array.optJSONObject(index) ?: JSONObject()
                 FrWinnerEntry(
                     rankIconUrl = rankUrls[index],
@@ -3058,6 +3060,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     avatarUrl = winner.optString("avatar").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
                 )
             }
+            if (winnerRound == latestRound - 1) previousRoundWinners = entries
+            else currentRoundWinners = entries
         }
         walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
         walletSocket?.on("wallet_balance_updated", onBalanceUpdated)
@@ -3069,6 +3073,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             walletSocket?.emit("fruitrottle_game_join")
             walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", latestRound))
             walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound - 1))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound))
         } else walletSocket?.connect()
         onDispose {
             walletSocket?.off(Socket.EVENT_CONNECT, onConnect)
@@ -3084,6 +3089,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         if (currentRound > 0 && walletSocket?.connected() == true) {
             walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
             walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", currentRound - 1))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", currentRound))
         }
     }
     LaunchedEffect(walletUserId) {
@@ -3796,7 +3802,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     // Auto 5-Second Winner Popup (Top 3 dummy users, no Cross icon, shining behind Rank PNG)
                     if (showWinner || manualWinnerOpen) {
                         FrWinnerDialog(
-                            winners = previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 },
+                            winners = (if (manualWinnerOpen) previousRoundWinners else currentRoundWinners)
+                                .ifEmpty { if (manualWinnerOpen) FR_DUMMY_TOP3 else previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 } },
                             onDismiss = { manualWinnerOpen = false }
                         )
                     }
