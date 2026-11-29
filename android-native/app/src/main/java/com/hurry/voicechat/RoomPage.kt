@@ -487,7 +487,7 @@ fun RoomPage(
     var roomRootSize by luckyAnimation::rootSize
     val luckyGiftFlights = luckyAnimation.flights
     var luckyGiftNotice by luckyAnimation::notice
-    // Keep every confirmed win so bursts never overwrite earlier rewards.
+    // One visible WIN only: every newer result replaces the previous badge.
     val luckyFloatingWins = remember(roomId) { mutableStateListOf<Pair<String, Long>>() }
     var luckyNoticeGeneration by luckyAnimation::noticeGeneration
     var showLuckyComboButton by luckyAnimation::showComboButton
@@ -528,12 +528,9 @@ fun RoomPage(
         }
         if (multiplier <= 0) return
         val reward = spentAmount * multiplier.toLong() / 100L
-        val existing = luckyFloatingWins.indexOfFirst { it.first == transferId }
-        if (existing >= 0) luckyFloatingWins[existing] = transferId to reward
-        else {
-            luckyFloatingWins.add(transferId to reward)
-            if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
-        }
+        // Replace the previous WIN immediately; never stack reward rows.
+        luckyFloatingWins.clear()
+        luckyFloatingWins.add(transferId to reward)
     }
     val seenLuckyGiftTransferIds = remember(roomId) { java.util.Collections.synchronizedSet(mutableSetOf<String>()) }
     val seenRoomGiftTransferIds = remember(roomId) { java.util.Collections.synchronizedSet(mutableSetOf<String>()) }
@@ -1634,10 +1631,14 @@ fun RoomPage(
                 val confirmedLuckyWin = payload.optLong("luckyReturnAmount", 0L)
                 if (confirmedLuckyWin > 0L) {
                     val existingWinIndex = luckyFloatingWins.indexOfFirst { it.first == transferId }
-                    if (existingWinIndex >= 0) luckyFloatingWins[existingWinIndex] = transferId to confirmedLuckyWin
-                    else {
+                    if (existingWinIndex >= 0) {
+                        // Update only this still-visible prediction; a late older ack
+                        // must never replace a newer tap's WIN.
+                        luckyFloatingWins[existingWinIndex] = transferId to confirmedLuckyWin
+                    } else if (senderId != accountId) {
+                        // Other room members have no local prediction: show their latest WIN.
+                        luckyFloatingWins.clear()
                         luckyFloatingWins.add(transferId to confirmedLuckyWin)
-                        if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
                     }
                     mainHandler.postDelayed({
                         luckyFloatingWins.removeAll { it.first == transferId }
