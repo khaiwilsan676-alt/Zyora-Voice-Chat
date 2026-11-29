@@ -1092,7 +1092,6 @@ fun RoomPage(
     LaunchedEffect(roomId, showLuckyComboButton) {
         if (!showLuckyComboButton) {
             luckyComboClicksPending = 0
-            luckyAnimation.clearPendingComboTaps()
         }
     }
 
