@@ -1558,7 +1558,7 @@ private fun FrBottomDock(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Total: $totalBet",
+                text = "Total: ${frFormatAmount(totalBet)}",
                 color = Color(0xFFF6E3B8),
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1571,7 +1571,7 @@ private fun FrBottomDock(
                 )
             )
             Text(
-                text = "Mine: $mineBet",
+                text = "Mine: ${frFormatAmount(mineBet)}",
                 color = Color(0xFFF6E3B8),
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -3006,7 +3006,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
     }
     LaunchedEffect(currentRound, walletSocket) {
-        if (currentRound > 0 && walletSocket?.connected() == true) walletSocket.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
+        if (currentRound > 0 && walletSocket?.connected() == true) walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
     }
     LaunchedEffect(walletUserId) {
         if (walletUserId.isBlank()) return@LaunchedEffect
