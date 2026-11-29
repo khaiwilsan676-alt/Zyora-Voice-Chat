@@ -11,7 +11,8 @@ import org.json.JSONArray
 internal object NativeWalletPending {
     private val preferenceFiles = listOf(
         "wild_party_wallet_pending",
-        "dragon_battle_wallet_pending"
+        "dragon_battle_wallet_pending",
+        "fruit_rottle_wallet_pending"
     )
 
     fun delta(context: Context, userId: String): Long {
