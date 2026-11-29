@@ -2954,6 +2954,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
     val walletPrefs = remember(context) { context.getSharedPreferences("zyora_wallet_cache", Context.MODE_PRIVATE) }
+    val pendingWalletPrefs = remember(context) { context.getSharedPreferences("wild_party_wallet_pending", Context.MODE_PRIVATE) }
+    val walletSyncMutex = remember(walletUserId) { Mutex() }
+    val walletStateMutex = remember(walletUserId) { Mutex() }
     val walletUserId = remember(authPrefs) { authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() } ?: authPrefs.getString("accountId", "").orEmpty() }
     val walletAccountNumber = remember(authPrefs) { authPrefs.getString("accountId", "").orEmpty() }
     val playerName = remember(authPrefs) { authPrefs.getString("name", authPrefs.getString("displayName", "User")).orEmpty().ifBlank { "User" } }
@@ -2962,7 +2965,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
     }
     var walletBalance by remember(walletUserId) { mutableLongStateOf(walletPrefs.getLong("balance_$walletUserId", 0L).coerceAtLeast(0L)) }
-    var pendingFruitBetAmount by remember(walletUserId) { mutableLongStateOf(0L) }
     var currentRound by remember { mutableIntStateOf(1) }
     var fruitTotals by remember { mutableStateOf(List(8) { 0L }) }
     var roundTotalBet by remember { mutableLongStateOf(0L) }
@@ -2983,7 +2985,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var flyingBetCoins by remember { mutableStateOf<List<FrBetCoin>>(emptyList()) }
     var flyingBetCoinId by remember { mutableLongStateOf(0L) }
     var lastBets by remember(walletUserId) { mutableStateOf(List(8) { 0L }) }
-    val fruitBetMutex = remember(walletUserId) { Mutex() }
     val latestRound by rememberUpdatedState(currentRound)
     val walletSocket = remember(walletUserId, walletAccountNumber) {
         runCatching { IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
@@ -2991,23 +2992,109 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
         }) }.getOrNull()
     }
-    suspend fun fruitWalletChange(amount: Long, action: String, transactionId: String): Long = withContext(Dispatchers.IO) {
-        val connection = (URL("https://zyora-server.onrender.com/api/wallet/fruit-rottle").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; connectTimeout = 12000; readTimeout = 20000; doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            setRequestProperty("Accept", "application/json")
+    fun pendingWalletKey() = "queue_$walletUserId"
+    suspend fun syncFruitWalletChanges(): Unit = walletSyncMutex.withLock {
+        if (walletUserId.isBlank()) return@withLock
+        val key = pendingWalletKey()
+        val first = synchronized(pendingWalletPrefs) {
+            runCatching { JSONArray(pendingWalletPrefs.getString(key, "[]") ?: "[]") }.getOrDefault(JSONArray())
         }
-        try {
-            val payload = JSONObject().put("userId", walletUserId).put("transactionId", transactionId)
-                .put("amount", amount).put("action", action)
-            connection.outputStream.bufferedWriter().use { it.write(payload.toString()) }
-            val code = connection.responseCode
-            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = JSONObject(body)
-            if (code !in 200..299 || !json.optBoolean("success")) error(json.optString("error", "Wallet transaction failed"))
-            json.optLong("balance", -1L).also { if (it < 0L) error("Invalid wallet balance") }
-        } finally { connection.disconnect() }
+        if (first.length() == 0) return@withLock
+        delay(70L)
+        val queued = synchronized(pendingWalletPrefs) {
+            runCatching { JSONArray(pendingWalletPrefs.getString(key, "[]") ?: "[]") }.getOrDefault(JSONArray())
+        }
+        val transactions = JSONArray()
+        for (i in 0 until queued.length()) {
+            val item = queued.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            val delta = item.optLong("delta")
+            if (id.isNotBlank() && delta != 0L) transactions.put(
+                JSONObject().put("id", id).put("amount", kotlin.math.abs(delta))
+                    .put("action", if (delta < 0L) "bet" else "win")
+            )
+        }
+        if (transactions.length() == 0) return@withLock
+        val response = withContext(Dispatchers.IO) {
+            val connection = (URL("https://zyora-server.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 12000; readTimeout = 20000; doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
+            }
+            try {
+                connection.outputStream.bufferedWriter().use {
+                    it.write(JSONObject().put("userId", walletUserId).put("game", "fruit-rottle")
+                        .put("transactions", transactions).toString())
+                }
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = JSONObject(body)
+                if (code !in 200..299 || !json.optBoolean("success")) error(json.optString("error", "Wallet batch sync failed"))
+                json
+            } finally { connection.disconnect() }
+        }
+        val processed = response.optJSONArray("processedIds") ?: JSONArray()
+        val rejected = response.optJSONArray("rejectedIds") ?: JSONArray()
+        val completed = mutableSetOf<String>()
+        for (i in 0 until processed.length()) processed.optString(i).takeIf { it.isNotBlank() }?.let(completed::add)
+        for (i in 0 until rejected.length()) rejected.optString(i).takeIf { it.isNotBlank() }?.let(completed::add)
+        if (completed.isEmpty()) error("Wallet batch returned no completed transactions")
+        walletStateMutex.withLock {
+            synchronized(pendingWalletPrefs) {
+                val latest = runCatching { JSONArray(pendingWalletPrefs.getString(key, "[]") ?: "[]") }.getOrDefault(JSONArray())
+                val remaining = JSONArray()
+                for (i in 0 until latest.length()) {
+                    val item = latest.optJSONObject(i) ?: continue
+                    if (item.optString("id") !in completed) remaining.put(item)
+                }
+                check(pendingWalletPrefs.edit().putString(key, remaining.toString()).commit())
+                completed.forEach { NativeWalletPending.acknowledge(context, walletUserId, it) }
+                val canonical = response.optLong("balance", -1L)
+                check(canonical >= 0L) { "Wallet batch returned invalid balance" }
+                walletBalance = (canonical + NativeWalletPending.delta(context, walletUserId)).coerceAtLeast(0L)
+                walletPrefs.edit().putLong("balance_$walletUserId", walletBalance)
+                    .putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+            }
+        }
     }
+    suspend fun fruitWalletChange(delta: Long, title: String) {
+        require(delta != 0L) { "Invalid wallet amount" }
+        val userId = walletUserId.takeIf { it.isNotBlank() } ?: error("Wallet account is unavailable")
+        val amount = kotlin.math.abs(delta)
+        val nowMs = System.currentTimeMillis()
+        val transactionId = "fruit_rottle_${if (delta < 0L) "bet" else "win"}_${nowMs}_${UUID.randomUUID()}"
+        val now = java.util.Calendar.getInstance()
+        val date = String.format("%04d.%02d.%02d %02d:%02d",
+            now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH) + 1,
+            now.get(java.util.Calendar.DAY_OF_MONTH), now.get(java.util.Calendar.HOUR_OF_DAY),
+            now.get(java.util.Calendar.MINUTE))
+        walletStateMutex.withLock {
+            val current = walletBalance
+            if (delta < 0L) check(current >= amount) { "Not enough coins" }
+            synchronized(pendingWalletPrefs) {
+                val key = pendingWalletKey()
+                val queue = runCatching { JSONArray(pendingWalletPrefs.getString(key, "[]") ?: "[]") }.getOrDefault(JSONArray())
+                queue.put(JSONObject().put("id", transactionId).put("delta", delta).put("title", title).put("date", date))
+                pendingWalletPrefs.edit().putString(key, queue.toString()).apply()
+            }
+            walletBalance = (current + delta).coerceAtLeast(0L)
+            walletPrefs.edit().putLong("balance_$userId", walletBalance)
+                .putLong("last_sync_$userId", System.currentTimeMillis()).apply()
+        }
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val dao = WalletDatabase.get(context).walletDao()
+                dao.insertTransaction(TransactionEntity(title = title, amount = delta, date = date, timestamp = nowMs, type = "coin"))
+                NativeIndexDatabase(context).saveWalletTransaction(transactionId, userId, title, delta, date, nowMs, "coin")
+            }.onFailure { android.util.Log.w("FruitRottle", "Local wallet history write deferred", it) }
+        }
+        scope.launch(Dispatchers.IO) {
+            runCatching { syncFruitWalletChanges() }
+                .onFailure { android.util.Log.w("FruitRottle", "Wallet sync queued for retry", it) }
+        }
+    }
+
     DisposableEffect(walletSocket, walletUserId, walletAccountNumber) {
         val registerWallet = { if (walletUserId.isNotBlank()) walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber)) }
         val onConnect = Emitter.Listener {
@@ -3022,8 +3109,19 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             val id = payload.optString("userId")
             val balance = payload.optLong("balance", -1L)
             if (id in setOf(walletUserId, walletAccountNumber) && balance >= 0L) {
-                walletBalance = balance
-                walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+                scope.launch {
+                    walletStateMutex.withLock {
+                        val ids = payload.optJSONArray("transactionIds")
+                        if (ids != null) for (i in 0 until ids.length()) {
+                            ids.optString(i).takeIf { it.isNotBlank() }?.let { NativeWalletPending.acknowledge(context, walletUserId, it) }
+                        } else payload.optString("transactionId").takeIf { it.isNotBlank() }?.let {
+                            NativeWalletPending.acknowledge(context, walletUserId, it)
+                        }
+                        walletBalance = (balance + NativeWalletPending.delta(context, walletUserId)).coerceAtLeast(0L)
+                        walletPrefs.edit().putLong("balance_$walletUserId", walletBalance)
+                            .putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+                    }
+                }
             }
         }
         val onRoundBets = Emitter.Listener { args ->
@@ -3107,9 +3205,14 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 JSONObject(body).optLong("balance", -1L).also { check(it >= 0L) { "Invalid wallet balance" } }
             } finally { connection.disconnect() }
         }.onSuccess { balance ->
-            walletBalance = balance
-            walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+            walletStateMutex.withLock {
+                walletBalance = (balance + NativeWalletPending.delta(context, walletUserId)).coerceAtLeast(0L)
+                walletPrefs.edit().putLong("balance_$walletUserId", walletBalance)
+                    .putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+            }
         }.onFailure { android.util.Log.e("FruitRottle", "Initial wallet refresh failed", it) }
+        runCatching { syncFruitWalletChanges() }
+            .onFailure { android.util.Log.w("FruitRottle", "Pending wallet retry deferred", it) }
     }
     val chipClickPlayer = remember { MediaPlayer() }
     val backgroundMusicPlayer = remember { MediaPlayer() }
@@ -3254,40 +3357,24 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         flyingBetCoins = (flyingBetCoins + spawned).takeLast(24)
     }
     fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
-        if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank() || walletBalance < amount) return
+        if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 ||
+            walletUserId.isBlank() || walletBalance < amount) return
         val betRound = currentRound
-        val transactionId = "fruit_rottle_bet_${betRound}_${walletUserId}_${UUID.randomUUID()}"
-
-        // Instant local response; each tap is processed independently, like Wild Party.
-        walletBalance -= amount
-        pendingFruitBetAmount += amount
-        myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
-        myRoundBet += amount
-        lastBets = lastBets.toMutableList().also { it[fruitIndex] += amount }
-        triggerFruitBetCoins(fruitIndex, amount)
-
         scope.launch {
-            runCatching { fruitWalletChange(amount, "bet", transactionId) }
-                .onSuccess { balance ->
-                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
-                    walletBalance = (balance - pendingFruitBetAmount).coerceAtLeast(0L)
-                    walletPrefs.edit().putLong("balance_$walletUserId", balance)
-                        .putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
-                    // Keep a tap accepted during this round; never erase it just because
-                    // the HTTP wallet response arrived near the round boundary.
-                    walletSocket?.emit("fruitrottle_bet_update", JSONObject()
-                        .put("round", betRound).put("fruitIndex", fruitIndex)
-                        .put("amount", amount).put("userId", walletUserId)
-                        .put("transactionId", transactionId))
-                }
-                .onFailure { error ->
-                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
-                    walletBalance += amount
-                    myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                    myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
-                    lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                    android.util.Log.e("FruitRottle", "Bet debit failed", error)
-                }
+            val debited = runCatching { fruitWalletChange(-amount, "Bet on fruit $fruitIndex in Fruit Rottle") }
+                .onFailure { android.util.Log.e("FruitRottle", "Wallet bet debit failed", it) }.isSuccess
+            if (debited && currentRound == betRound && timerSeconds > 0) {
+                myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
+                myRoundBet += amount
+                lastBets = lastBets.toMutableList().also { it[fruitIndex] += amount }
+                triggerFruitBetCoins(fruitIndex, amount)
+                walletSocket?.emit("fruitrottle_bet_update", JSONObject()
+                    .put("round", betRound).put("fruitIndex", fruitIndex)
+                    .put("amount", amount).put("userId", walletUserId))
+            } else if (debited) {
+                runCatching { fruitWalletChange(amount, "Refund: Fruit Rottle round changed") }
+                    .onFailure { android.util.Log.e("FruitRottle", "Round-change refund failed", it) }
+            }
         }
     }
     fun repeatFruitBets() {
@@ -3429,10 +3516,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                             val payout = winningFruitIds.sumOf { fruitId -> myBets[fruitId] * multipliers[fruitId] }
                             if (payout > 0L && walletUserId.isNotBlank()) {
                                 scope.launch {
-                                    runCatching { fruitWalletChange(payout, "win", "fruit_rottle_win_${round}_$walletUserId") }
-                                        .onSuccess { balance ->
-                                            walletBalance = balance
-                                            walletPrefs.edit().putLong("balance_$walletUserId", balance).apply()
+                                    runCatching { fruitWalletChange(payout, "Won in Fruit Rottle") }
+                                        .onSuccess { _ ->
                                             val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
                                             val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
                                             todayProfit = if (stats.getString("day_$walletUserId", "") == dayKey) todayProfit + payout else payout
