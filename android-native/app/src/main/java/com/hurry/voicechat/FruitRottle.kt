@@ -3412,9 +3412,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         .onSuccess { balance ->
                                             walletBalance = balance
                                             walletPrefs.edit().putLong("balance_$walletUserId", balance).apply()
-                                            todayProfit += payout
                                             val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
                                             val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
+                                            todayProfit = if (stats.getString("day_$walletUserId", "") == dayKey) todayProfit + payout else payout
                                             stats.edit().putString("day_$walletUserId", dayKey).putLong("profit_$walletUserId", todayProfit).apply()
                                             walletSocket?.emit("fruitparty_winner_update", JSONObject()
                                                 .put("round", round).put("userId", walletUserId).put("accountId", walletAccountNumber)
@@ -3799,7 +3799,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         )
                     }
 
-                    // Auto 5-Second Winner Popup (Top 3 dummy users, no Cross icon, shining behind Rank PNG)
+                    // Auto winner page for the completed round; header and Cup keep previous-round winners.
                     if (showWinner || manualWinnerOpen) {
                         FrWinnerDialog(
                             winners = (if (manualWinnerOpen) previousRoundWinners else currentRoundWinners)
