@@ -157,7 +157,7 @@ fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit)
  }
 }
 @Composable
-fun RoomStatsTable(data:RoomSupportSnapshot){
+private fun RoomStatsTable(data:RoomSupportSnapshot){
  val border=Color(0xFF388FC2);val header=Brush.verticalGradient(listOf(Color(0xFFFFF0C5),Color(0xFFFFE0A0)));val bg=Color(0xFF104B7A);val fg=Color(0xFFE2EAF0);val curve=RoundedCornerShape(12.dp)
  Column(Modifier.fillMaxWidth().border(2.dp,border,curve).clip(curve).background(bg)){
   Box(Modifier.fillMaxWidth().background(header).padding(vertical=6.dp),contentAlignment=Alignment.Center){Text(data.roomName.ifBlank{"My Room"},color=Color(0xFF155B91),fontSize=20.sp,fontWeight=FontWeight.Bold)}
@@ -338,7 +338,7 @@ fun TargetRewardTable() {
 data class PartnerData(val id: String, val name: String, val avatarUrl: String)
 
 @Composable
-fun ThisWeekCountdownCard(onShowPopup:(String)->Unit,data:RoomSupportSnapshot,onAddPartner:suspend(String)->Unit){
+private fun ThisWeekCountdownCard(onShowPopup:(String)->Unit,data:RoomSupportSnapshot,onAddPartner:suspend(String)->Unit){
  var remaining by remember{mutableLongStateOf(calculateSecondsUntilNextWednesday())};LaunchedEffect(Unit){while(remaining>0){delay(1000);remaining=calculateSecondsUntilNextWednesday()}}
  val d=remaining/86400;val h=(remaining%86400)/3600;val m=(remaining%3600)/60;val s=remaining%60
  val time=d.toString()+"Day "+h.toString().padStart(2,'0')+":"+m.toString().padStart(2,'0')+":"+s.toString().padStart(2,'0')
