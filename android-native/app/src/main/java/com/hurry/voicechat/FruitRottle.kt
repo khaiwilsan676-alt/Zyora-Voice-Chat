@@ -2952,6 +2952,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
     }
     var walletBalance by remember(walletUserId) { mutableLongStateOf(walletPrefs.getLong("balance_$walletUserId", 0L).coerceAtLeast(0L)) }
+    var pendingFruitBetAmount by remember(walletUserId) { mutableLongStateOf(0L) }
     var currentRound by remember { mutableIntStateOf(1) }
     var fruitTotals by remember { mutableStateOf(List(8) { 0L }) }
     var roundTotalBet by remember { mutableLongStateOf(0L) }
@@ -3243,27 +3244,54 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         flyingBetCoins = (flyingBetCoins + spawned).takeLast(24)
     }
     fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
-        if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank()) return
+        if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank() || walletBalance < amount) return
         val betRound = currentRound
+
+        // Optimistic UI: bet feedback and wallet deduction happen on the tap itself.
+        walletBalance -= amount
+        pendingFruitBetAmount += amount
+        myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
+        myRoundBet += amount
+        lastBets = lastBets.toMutableList().also { it[fruitIndex] += amount }
+        triggerFruitBetCoins(fruitIndex, amount)
+
         scope.launch {
             fruitBetMutex.withLock {
-                if (currentRound != betRound || timerSeconds <= 0 || walletBalance < amount) return@withLock
+                if (currentRound != betRound || timerSeconds <= 0) {
+                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
+                    walletBalance += amount
+                    myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
+                    myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
+                    lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
+                    return@withLock
+                }
                 val transactionId = "fruit_rottle_bet_${betRound}_${walletUserId}_${UUID.randomUUID()}"
                 runCatching { fruitWalletChange(amount, "bet", transactionId) }.onSuccess { balance ->
-                    walletBalance = balance
+                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
+                    walletBalance = (balance - pendingFruitBetAmount).coerceAtLeast(0L)
                     walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
                     if (currentRound != betRound || timerSeconds <= 0) {
+                        myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
+                        myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
+                        lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
                         runCatching { fruitWalletChange(amount, "win", "fr_refund_${UUID.randomUUID()}") }
-                            .onSuccess { refunded -> walletBalance = refunded; walletPrefs.edit().putLong("balance_$walletUserId", refunded).apply() }
+                            .onSuccess { refunded ->
+                                walletBalance = (refunded - pendingFruitBetAmount).coerceAtLeast(0L)
+                                walletPrefs.edit().putLong("balance_$walletUserId", refunded).apply()
+                            }
                             .onFailure { android.util.Log.e("FruitRottle", "Late bet refund failed", it) }
                         return@onSuccess
                     }
-                    myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
-                    myRoundBet += amount
-                    triggerFruitBetCoins(fruitIndex, amount)
                     walletSocket?.emit("fruitrottle_bet_update", JSONObject().put("round", betRound).put("fruitIndex", fruitIndex)
                         .put("amount", amount).put("userId", walletUserId).put("transactionId", transactionId))
-                }.onFailure { android.util.Log.e("FruitRottle", "Bet debit failed", it) }
+                }.onFailure { error ->
+                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
+                    walletBalance += amount
+                    myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
+                    myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
+                    lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
+                    android.util.Log.e("FruitRottle", "Bet debit failed", error)
+                }
             }
         }
     }
@@ -3565,23 +3593,27 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                             end = if (index == 3) 10.dp else 0.dp
                                                         )
                                                     )
-                                                    Box(
+                                                    Column(
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
-                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index) }
-                                                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                                                        contentAlignment = Alignment.Center
+                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index) },
+                                                        horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
-                                                        AsyncImage(fruits[index], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                                        if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index }) {
-                                                            AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 1.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            AsyncImage(fruits[index], null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f), contentScale = ContentScale.Fit)
+                                                            if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index }) {
+                                                                AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                            }
                                                         }
+                                                        FrZeroRow(totalBet = fruitTotals[index], mineBet = myBets[index], onClick = { placeFruitBet(index) })
                                                     }
-                                                    FrZeroRow(
-                                                        totalBet = fruitTotals[index], mineBet = myBets[index],
-                                                        onClick = { placeFruitBet(index) }
-                                                    )
                                                 }
                                             }
                                         }
@@ -3600,21 +3632,25 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                     verticalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    FrZeroRow(
-                                                        totalBet = fruitTotals[index + 4], mineBet = myBets[index + 4],
-                                                        onClick = { placeFruitBet(index + 4) }
-                                                    )
-                                                    Box(
+                                                    Column(
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
-                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index + 4) }
-                                                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                                                        contentAlignment = Alignment.Center
+                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index + 4) },
+                                                        horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
-                                                        AsyncImage(fruits[index + 4], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                                        if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index + 4 }) {
-                                                            AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                        FrZeroRow(totalBet = fruitTotals[index + 4], mineBet = myBets[index + 4], onClick = { placeFruitBet(index + 4) })
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 1.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            AsyncImage(fruits[index + 4], null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f), contentScale = ContentScale.Fit)
+                                                            if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index + 4 }) {
+                                                                AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                            }
                                                         }
                                                     }
                                                     FrMultiplierText(
