@@ -214,7 +214,7 @@ data class RoomPageOwner(val id:String="",val uid:String="",val accountId:String
 data class RoomPageCurrentUser(val id:String="",val uid:String="",val accountId:String="",val name:String="User",val image:String="")
 data class NativeRoomSeat(val number:Int,val occupied:Boolean=false,val locked:Boolean=false,val muted:Boolean=false,val selfMuted:Boolean=false,val speaking:Boolean=false,val userName:String="",val userImage:String="",val accountId:String="",val gifSrc:String="",val gifTimestamp:Long=0L,val gifDurationMs:Long=5000L,val gifScale:Float=0.8f)
 data class NativeMention(val accountId: String, val name: String)
-data class NativeRoomMessage(val id:String,val text:String,val sender:String,val senderImage:String,val senderAccountId:String="",val timestamp:Long=System.currentTimeMillis(),val type:String="message",val mentions: List<NativeMention> = emptyList(),val imageUrl:String="",val giftName:String="",val giftMultiplier:Int=1,val giftWinAmount:Long=0L)
+data class NativeRoomMessage(val id:String,val text:String,val sender:String,val senderImage:String,val senderAccountId:String="",val timestamp:Long=System.currentTimeMillis(),val type:String="message",val mentions: List<NativeMention> = emptyList(),val imageUrl:String="",val giftName:String="",val giftMultiplier:Int=1,val giftWinAmount:Long=-1L)
 data class NativeEntryToast(val id:String,val name:String,val image:String,val vehicleVideo:String="",val accountId:String="",val vehicleItemId:String="")
 data class NativeRoomKickNotice(val id:String,val targetName:String,val targetImage:String,val actorName:String,val actorImage:String,val actorRole:String,val timestamp:Long=System.currentTimeMillis())
 
@@ -564,6 +564,24 @@ fun RoomPage(
                 pendingLuckyChatMessages = emptyList()
             }
             luckyComboWindowWasVisible = false
+        }
+    }
+
+    // Keep the room-chat multiplier and WIN exactly in sync with the visible
+    // Lucky notification. The notification is the authoritative counter.
+    LaunchedEffect(luckyGiftNotice?.id, luckyGiftNotice?.multiplier, luckyGiftNotice?.totalWinAmount) {
+        val notice = luckyGiftNotice ?: return@LaunchedEffect
+        val rowIndex = messages.indexOfLast {
+            it.type == "gift" &&
+                it.senderAccountId == notice.senderId &&
+                it.imageUrl == notice.giftImage
+        }
+        if (rowIndex >= 0) {
+            val row = messages[rowIndex]
+            messages[rowIndex] = row.copy(
+                giftMultiplier = notice.multiplier.coerceAtLeast(1),
+                giftWinAmount = notice.totalWinAmount.coerceAtLeast(0L)
+            )
         }
     }
 
@@ -1589,7 +1607,7 @@ fun RoomPage(
                                 val previous = messages[messageIndex]
                                 messages[messageIndex] = previous.copy(
                                     giftMultiplier = maxOf(previous.giftMultiplier + 1, chatMultiplier),
-                                    giftWinAmount = previous.giftWinAmount + payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L),
+                                    giftWinAmount = payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L),
                                     timestamp = chatTimestamp
                                 )
                             }
@@ -4608,7 +4626,7 @@ private object NativeRoomMessageProfileRefresh {
                                     Text("×${m.giftMultiplier}", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
                                 }
                             }
-                            if (m.giftWinAmount > 0L) {
+                            if (m.giftWinAmount >= 0L) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("Win", color = Color(0xFFFFEB3B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     AsyncImage(
