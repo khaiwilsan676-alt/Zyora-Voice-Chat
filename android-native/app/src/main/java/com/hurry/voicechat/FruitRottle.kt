@@ -2973,7 +2973,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     }
     DisposableEffect(walletSocket, walletUserId, walletAccountNumber) {
         val registerWallet = { if (walletUserId.isNotBlank()) walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber)) }
-        val onConnect = Emitter.Listener { registerWallet() }
+        val onConnect = Emitter.Listener {
+            registerWallet()
+            walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", latestRound))
+        }
         val onBalanceUpdated = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val id = payload.optString("userId")
@@ -3159,7 +3162,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     walletBalance = balance
                     walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
                     if (currentRound != betRound || timerSeconds <= 0) {
-                        runCatching { fruitWalletChange(amount, "win", "fruit_rottle_refund_${transactionId}") }
+                        runCatching { fruitWalletChange(amount, "win", "fr_refund_${UUID.randomUUID()}") }
                             .onSuccess { refunded -> walletBalance = refunded; walletPrefs.edit().putLong("balance_$walletUserId", refunded).apply() }
                             .onFailure { android.util.Log.e("FruitRottle", "Late bet refund failed", it) }
                         return@onSuccess
