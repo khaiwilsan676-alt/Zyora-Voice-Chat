@@ -537,7 +537,6 @@ fun LuckyAnimationNotificationSlider(
 
         if (notice.isExiting) {
             resetOnNextActive = true
-            activeReward = null
             return@LaunchedEffect
         }
 
@@ -737,7 +736,7 @@ fun LuckyAnimationNotificationSlider(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = 142.dp, y = 31.dp + index * 76.dp)
+                                .offset(x = 142.dp, y = 31.dp + 76.dp * index.toFloat())
                                 .size(0.dp)
                                 .wrapContentSize(align = Alignment.BottomCenter, unbounded = true)
                                 .zIndex(2f + index),
