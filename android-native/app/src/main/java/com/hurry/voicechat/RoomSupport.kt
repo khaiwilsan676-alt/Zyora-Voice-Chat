@@ -132,7 +132,7 @@ private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
  val partners=(0 until (a?.length()?:0)).mapNotNull{i->val x=a?.optJSONObject(i)?:return@mapNotNull null;val id=x.optString("accountId").ifBlank{x.optString("uid")};if(id.isBlank())null else PartnerData(id,x.optString("name","User"),x.optString("avatarUrl"))}
  val v=c.optInt("visitors");val coins=c.optLong("roomCoins");val targets=j.optJSONArray("targets")
  val slots=(0 until (targets?.length()?:0)).mapNotNull{targets?.optJSONObject(it)}.filter{v>=it.optInt("visitors")&&coins>=it.optLong("roomCoins")}.maxOfOrNull{it.optInt("partners")}?:1
- return RoomSupportSnapshot(r.optString("id"),r.optString("name","My Room"),v,coins,p.optInt("visitors"),p.optLong("roomCoins"),j.optInt("level"),j.optLong("reward"),slots.coerceIn(1,12),partners)
+ return RoomSupportSnapshot(r.optString("id"),r.optString("name","My Room"),v,coins,p.optInt("visitors"),p.optLong("roomCoins"),j.optInt("level"),j.optLong("reward"),j.optInt("lastLevel"),j.optLong("lastReward"),slots.coerceIn(1,12),partners)
 }
 private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.format(java.util.Locale.US,"%.2fB",v/1_000_000_000.0);v>=1_000_000->String.format(java.util.Locale.US,"%.2fM",v/1_000_000.0);v>=1_000->String.format(java.util.Locale.US,"%.1fK",v/1_000.0);else->v.toString()}
 
