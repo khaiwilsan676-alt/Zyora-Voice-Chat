@@ -986,10 +986,8 @@ private fun RewardItemBox(item: RewardItemData, onClick: (String, String, Boolea
     val imagePadding = if (isMedal) 10.dp else if (isFrame) 12.dp else 0.dp
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally, 
-        modifier = Modifier.width(boxWidth).clickable(enabled = isVehicle || isFrame) { 
-            if (clickUrl.isNotBlank()) onClick(clickUrl, label, item.isWinnerReward, item.type) 
-        }
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(boxWidth)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(if (isTall) 0.45f else 1f).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Color(0xFF8C3A19), Color(0xFF5C1A06))), RoundedCornerShape(12.dp)).border(2.dp, familyGold, RoundedCornerShape(12.dp)).padding(4.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))) {
