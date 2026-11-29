@@ -402,10 +402,7 @@ interface UserRecord {
 
 const fallbackUsers: UserRecord[] = [];
 
-// Short-lived in-memory snapshot avoids duplicate Owner Panel loads in the same tab.
-// Socket updates invalidate it; MongoDB remains the only source of user membership.
-let manageUsersCache: { users: any[]; expiresAt: number } | null = null;
-const MANAGE_USERS_CACHE_TTL_MS = 15_000;
+// User membership is always fetched from MongoDB; never retain a stale user snapshot.
 
 const AVAILABLE_TAGS = [
   { id: 'adminTag', name: 'Admin', emoji: '🛡️' },
@@ -1459,21 +1456,16 @@ export default function StaffPanel() {
         let createdRoomAccountIds = new Set<string>();
 
         try {
-          // MongoDB is the canonical user-profile source. Fetch it directly;
-          // do not wait for an optional Socket.IO event that may not be deployed.
-          if (manageUsersCache && manageUsersCache.expiresAt > Date.now()) {
-            rawUsers = manageUsersCache.users;
-          } else {
-            const response = await fetch(apiUrl('/api/users'), {
-              method: 'GET',
-              cache: 'no-store',
-              headers: { Accept: 'application/json' }
-            });
-            if (!response.ok) throw new Error(`Users API failed: ${response.status}`);
-            const apiData = await response.json();
-            rawUsers = Array.isArray(apiData?.users) ? apiData.users : [];
-            manageUsersCache = { users: rawUsers, expiresAt: Date.now() + MANAGE_USERS_CACHE_TTL_MS };
-          }
+          // MongoDB is the sole source of user membership. Always fetch a fresh
+          // snapshot so a deleted record cannot survive in an in-memory cache.
+          const response = await fetch(apiUrl('/api/users'), {
+            method: 'GET',
+            cache: 'no-store',
+            headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' }
+          });
+          if (!response.ok) throw new Error(`Users API failed: ${response.status}`);
+          const apiData = await response.json();
+          rawUsers = Array.isArray(apiData?.users) ? apiData.users : [];
           fetchedList = rawUsers.map((u: any, index: number) => ({
             id: String(u._id || u.id || u.uid || index + 1),
             name: String(u.name || u.displayName || u.userName || 'User'),
@@ -1681,7 +1673,8 @@ export default function StaffPanel() {
       } catch (error) {
         console.error('Error loading users:', error);
         if (isMounted) {
-          setUsers(fallbackUsers);
+          // Never keep previously rendered users when the canonical source fails.
+          setUsers([]);
         }
       } finally {
         if (isMounted) {
@@ -1693,7 +1686,6 @@ export default function StaffPanel() {
     loadRealUsers();
 
     const handleOwnerUsersChanged = () => {
-      manageUsersCache = null;
       if (isMounted) void loadRealUsers();
     };
     socket.on('owner_users_changed', handleOwnerUsersChanged);
