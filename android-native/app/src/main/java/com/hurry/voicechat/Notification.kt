@@ -232,7 +232,7 @@ fun NotificationController() {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.width(if (isGameNotice) 25.dp else 21.dp))
+                        Spacer(Modifier.width(if (isGameNotice) 32.dp else 27.dp))
                         AsyncImage(
                             model = notice.giftImage,
                             contentDescription = notice.giftName,
