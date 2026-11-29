@@ -1801,7 +1801,7 @@ private fun FrBottomDock(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Today's profit:",
+                            text = "Today Win:",
                             color = Color(0xFFF3DEC0),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -1873,29 +1873,18 @@ private fun FrBottomDock(
                         modifier = Modifier
                             .size(18.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF5D3A29), Color(0xFF2B170F))
-                                )
-                            )
+                            .background(Brush.verticalGradient(listOf(Color(0xFF5D3A29), Color(0xFF2B170F))))
                             .border(1.dp, Color(0xFFFFDF85), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val cx = size.width * 0.5f
-                            drawCircle(
-                                color = Color(0xFFEBC8A6),
-                                radius = size.minDimension * 0.22f,
-                                center = Offset(cx, size.height * 0.36f)
-                            )
-                            drawArc(
-                                color = Color(0xFFC9A07A),
-                                startAngle = 180f,
-                                sweepAngle = 180f,
-                                useCenter = true,
-                                topLeft = Offset(cx - size.width * 0.38f, size.height * 0.56f),
-                                size = Size(size.width * 0.76f, size.height * 0.54f)
-                            )
+                        if (bigWinnerAvatar.isNotBlank()) {
+                            AsyncImage(bigWinnerAvatar, "Big winner avatar", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        } else {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val cx = size.width * 0.5f
+                                drawCircle(Color(0xFFEBC8A6), size.minDimension * 0.22f, Offset(cx, size.height * 0.36f))
+                                drawArc(Color(0xFFC9A07A), 180f, 180f, true, Offset(cx - size.width * 0.38f, size.height * 0.56f), Size(size.width * 0.76f, size.height * 0.54f))
+                            }
                         }
                     }
 
@@ -2979,7 +2968,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         val registerWallet = { if (walletUserId.isNotBlank()) walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber)) }
         val onConnect = Emitter.Listener {
             registerWallet()
+            walletSocket?.emit("fruitrottle_game_join")
             walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", latestRound))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", latestRound - 1))
         }
         val onBalanceUpdated = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
