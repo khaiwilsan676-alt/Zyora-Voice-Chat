@@ -153,20 +153,20 @@ private fun FrBetCoinItem(
 private val FR_DUMMY_TOP3 = listOf(
     FrWinnerEntry(
         rankIconUrl = FR_RANK_1,
-        nickname = "flx Ozkan Kaan",
-        reward = "4.40M",
+        nickname = "Player",
+        reward = "0",
         avatarColors = listOf(Color(0xFF704531), Color(0xFF331B11))
     ),
     FrWinnerEntry(
         rankIconUrl = FR_RANK_2,
-        nickname = "Rohan King",
-        reward = "1.68M",
+        nickname = "Player",
+        reward = "0",
         avatarColors = listOf(Color(0xFF474E78), Color(0xFF1F2238))
     ),
     FrWinnerEntry(
         rankIconUrl = FR_RANK_3,
-        nickname = "A.S.K",
-        reward = "1.11M",
+        nickname = "Player",
+        reward = "0",
         avatarColors = listOf(Color(0xFF2D2D33), Color(0xFF0E0E12))
     )
 )
@@ -558,7 +558,7 @@ private fun FrLoadingPage(
 
 @Composable
 private fun FrTopHeaderPatti(
-    scores: List<String> = listOf("1.6K", "1.5K", "1.0K"),
+    topWinners: List<FrWinnerEntry> = emptyList(),
     onlineCount: String = "0",
     onTop3Click: () -> Unit = {},
     onHelpClick: () -> Unit,
@@ -674,7 +674,8 @@ private fun FrTopHeaderPatti(
                 )
             }
 
-            scores.take(3).forEachIndexed { idx, score ->
+            (0..2).forEach { idx ->
+                val winner = topWinners.getOrNull(idx)
                 val bgColors = when (idx) {
                     0 -> listOf(Color(0xFF5C3E2E), Color(0xFF2D1B12))
                     1 -> listOf(Color(0xFF3E4A36), Color(0xFF1F271A))
@@ -694,44 +695,30 @@ private fun FrTopHeaderPatti(
                             shape = tileShape
                         )
                 ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val cx = size.width * 0.5f
-                        drawCircle(
-                            brush = Brush.verticalGradient(
-                                listOf(Color(0xFFEED3B4), Color(0xFFC69972))
-                            ),
-                            radius = size.minDimension * 0.22f,
-                            center = Offset(cx, size.height * 0.34f)
+                    if (winner?.avatarUrl?.isNotBlank() == true) {
+                        AsyncImage(
+                            model = winner.avatarUrl,
+                            contentDescription = "Top winner",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
                         )
-                        drawArc(
-                            brush = Brush.verticalGradient(
-                                listOf(Color(0xFFD6B99B), Color(0xFF8B6B4F))
-                            ),
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = true,
-                            topLeft = Offset(cx - size.width * 0.38f, size.height * 0.54f),
-                            size = Size(size.width * 0.76f, size.height * 0.56f)
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .background(Color.Black.copy(alpha = 0.68f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = score,
-                            color = Color.White,
-                            fontSize = 7.sp,
-                            lineHeight = 7.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    } else {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val cx = size.width * 0.5f
+                            drawCircle(
+                                brush = Brush.verticalGradient(listOf(Color(0xFFEED3B4), Color(0xFFC69972))),
+                                radius = size.minDimension * 0.22f,
+                                center = Offset(cx, size.height * 0.34f)
+                            )
+                            drawArc(
+                                brush = Brush.verticalGradient(listOf(Color(0xFFD6B99B), Color(0xFF8B6B4F))),
+                                startAngle = 180f,
+                                sweepAngle = 180f,
+                                useCenter = true,
+                                topLeft = Offset(cx - size.width * 0.38f, size.height * 0.54f),
+                                size = Size(size.width * 0.76f, size.height * 0.56f)
+                            )
+                        }
                     }
                 }
             }
@@ -3054,7 +3041,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 val winner = array.optJSONObject(index) ?: JSONObject()
                 FrWinnerEntry(
                     rankIconUrl = rankUrls[index],
-                    nickname = winner.optString("name", "User").ifBlank { "User" },
+                    nickname = winner.optString("name", "Player").ifBlank { "Player" },
                     reward = frFormatAmount(winner.optLong("win", 0L).coerceAtLeast(0L)),
                     avatarColors = colors[index],
                     avatarUrl = winner.optString("avatar").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
@@ -3724,8 +3711,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
                     // Row 1: Single Full-Width Top Header Patti (TOP3 at left + ?, Settings, Close PNGs at right)
                     FrTopHeaderPatti(
-                        scores = (previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 }).take(3).map { it.reward },
-                        onlineCount = "$onlinePlayers · R$currentRound",
+                        topWinners = previousRoundWinners,
+                        onlineCount = "$onlinePlayers",
                         onTop3Click = { manualWinnerOpen = true },
                         onHelpClick = {
                             showSettings = false
@@ -3804,8 +3791,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     // Auto winner page for the completed round; header and Cup keep previous-round winners.
                     if (showWinner || manualWinnerOpen) {
                         FrWinnerDialog(
-                            winners = (if (manualWinnerOpen) previousRoundWinners else currentRoundWinners)
-                                .ifEmpty { if (manualWinnerOpen) FR_DUMMY_TOP3 else previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 } },
+                            winners = ((if (manualWinnerOpen) previousRoundWinners else currentRoundWinners).take(3) +
+                                FR_DUMMY_TOP3.drop((if (manualWinnerOpen) previousRoundWinners else currentRoundWinners).take(3).size)).take(3),
                             onDismiss = { manualWinnerOpen = false }
                         )
                     }
