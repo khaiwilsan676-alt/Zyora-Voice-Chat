@@ -12,6 +12,8 @@ import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
@@ -1526,8 +1528,8 @@ private fun FrGoldenBottomPill(
 private fun FrBottomDock(
     selectedChipIndex: Int,
     onSelectChip: (Int) -> Unit,
-    totalBet: Int = 16300,
-    mineBet: Int = 0,
+    totalBet: Long = 0L,
+    mineBet: Long = 0L,
     userCoins: Long = 0L,
     todayProfit: Long = 0L,
     bigWinnerName: String = "flx Ozkan Kaan",
@@ -2943,6 +2945,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var currentRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var previousRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var manualWinnerOpen by remember { mutableStateOf(false) }
+    var lastBets by remember(walletUserId) { mutableStateOf(List(8) { 0L }) }
+    val fruitBetMutex = remember(walletUserId) { Mutex() }
+    val latestRound by rememberUpdatedState(currentRound)
     val walletSocket = remember(walletUserId, walletAccountNumber) {
         runCatching { IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
             transports = arrayOf("websocket"); reconnection = true
@@ -2965,6 +2970,59 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             if (code !in 200..299 || !json.optBoolean("success")) error(json.optString("error", "Wallet transaction failed"))
             json.optLong("balance", -1L).also { if (it < 0L) error("Invalid wallet balance") }
         } finally { connection.disconnect() }
+    }
+    DisposableEffect(walletSocket, walletUserId, walletAccountNumber) {
+        val registerWallet = { if (walletUserId.isNotBlank()) walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber)) }
+        val onConnect = Emitter.Listener { registerWallet() }
+        val onBalanceUpdated = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            val id = payload.optString("userId")
+            val balance = payload.optLong("balance", -1L)
+            if (id in setOf(walletUserId, walletAccountNumber) && balance >= 0L) {
+                walletBalance = balance
+                walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+            }
+        }
+        val onRoundBets = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            if (payload.optInt("round", -1) != latestRound) return@Listener
+            val totals = payload.optJSONArray("fruitTotals") ?: JSONArray()
+            fruitTotals = List(8) { index -> totals.optLong(index, 0L).coerceAtLeast(0L) }
+            roundTotalBet = payload.optLong("totalBet", fruitTotals.sum()).coerceAtLeast(0L)
+            onlinePlayers = payload.optInt("onlineCount", onlinePlayers).coerceAtLeast(0)
+        }
+        walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
+        walletSocket?.on("wallet_balance_updated", onBalanceUpdated)
+        walletSocket?.on("fruitrottle_round_bets", onRoundBets)
+        if (walletSocket?.connected() == true) registerWallet() else walletSocket?.connect()
+        onDispose {
+            walletSocket?.off(Socket.EVENT_CONNECT, onConnect)
+            walletSocket?.off("wallet_balance_updated", onBalanceUpdated)
+            walletSocket?.off("fruitrottle_round_bets", onRoundBets)
+            walletSocket?.disconnect(); walletSocket?.close()
+        }
+    }
+    LaunchedEffect(currentRound, walletSocket) {
+        if (currentRound > 0 && walletSocket?.connected() == true) walletSocket.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
+    }
+    LaunchedEffect(walletUserId) {
+        if (walletUserId.isBlank()) return@LaunchedEffect
+        runCatching {
+            val encoded = java.net.URLEncoder.encode(walletUserId, "UTF-8")
+            val connection = (URL("https://zyora-server.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000; readTimeout = 15000
+                setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                check(code in 200..299) { "Wallet refresh failed: HTTP $code" }
+                JSONObject(body).optLong("balance", -1L).also { check(it >= 0L) { "Invalid wallet balance" } }
+            } finally { connection.disconnect() }
+        }.onSuccess { balance ->
+            walletBalance = balance
+            walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+        }.onFailure { android.util.Log.e("FruitRottle", "Initial wallet refresh failed", it) }
     }
     val chipClickPlayer = remember { MediaPlayer() }
     val backgroundMusicPlayer = remember { MediaPlayer() }
@@ -3089,6 +3147,35 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
     // 2s WIN marker + 700ms pause + 5s winner page = 40.7s per round.
+    val fruitChipValues = listOf(1_000L, 10_000L, 50_000L, 500_000L, 5_000_000L)
+    fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
+        if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank()) return
+        val betRound = currentRound
+        scope.launch {
+            fruitBetMutex.withLock {
+                if (currentRound != betRound || timerSeconds <= 0 || walletBalance < amount) return@withLock
+                val transactionId = "fruit_rottle_bet_${betRound}_${walletUserId}_${UUID.randomUUID()}"
+                runCatching { fruitWalletChange(amount, "bet", transactionId) }.onSuccess { balance ->
+                    walletBalance = balance
+                    walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+                    if (currentRound != betRound || timerSeconds <= 0) {
+                        runCatching { fruitWalletChange(amount, "win", "fruit_rottle_refund_${transactionId}") }
+                            .onSuccess { refunded -> walletBalance = refunded; walletPrefs.edit().putLong("balance_$walletUserId", refunded).apply() }
+                            .onFailure { android.util.Log.e("FruitRottle", "Late bet refund failed", it) }
+                        return@onSuccess
+                    }
+                    myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
+                    myRoundBet += amount
+                    walletSocket?.emit("fruitrottle_bet_update", JSONObject().put("round", betRound).put("fruitIndex", fruitIndex)
+                        .put("amount", amount).put("userId", walletUserId).put("transactionId", transactionId))
+                }.onFailure { android.util.Log.e("FruitRottle", "Bet debit failed", it) }
+            }
+        }
+    }
+    fun repeatFruitBets() {
+        if (loading || timerSeconds <= 0 || lastBets.none { it > 0L }) return
+        lastBets.forEachIndexed { index, amount -> if (amount > 0L) placeFruitBet(index, amount) }
+    }
     LaunchedEffect(loading) {
         if (!loading) {
             val totalSlots = FR_WHEEL_SLOTS.size
@@ -3118,6 +3205,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 // The same round produces the same bubble count and winning fruit slots
                 // on every device, including devices that open the game mid-round.
                 if (processedRound != round) {
+                    if (processedRound >= 0 && myBets.any { it > 0L }) lastBets = myBets
+                    myBets = List(8) { 0L }; myRoundBet = 0L
+                    fruitTotals = List(8) { 0L }; roundTotalBet = 0L; onlinePlayers = 0
+                    walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", round))
                     processedRound = round
                     val roundRandom = Random(round)
                     val firstStop = roundRandom.nextInt(totalSlots)
@@ -3383,10 +3474,14 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
+                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index) }
                                                             .padding(horizontal = 4.dp, vertical = 1.dp),
                                                         contentScale = ContentScale.Fit
                                                     )
-                                                    FrZeroRow()
+                                                    FrZeroRow(
+                                                        totalBet = fruitTotals[index], mineBet = myBets[index],
+                                                        onClick = { placeFruitBet(index) }
+                                                    )
                                                 }
                                             }
                                         }
@@ -3405,13 +3500,17 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                     verticalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    FrZeroRow()
+                                                    FrZeroRow(
+                                                        totalBet = fruitTotals[index + 4], mineBet = myBets[index + 4],
+                                                        onClick = { placeFruitBet(index + 4) }
+                                                    )
                                                     AsyncImage(
                                                         model = fruits[index + 4],
                                                         contentDescription = null,
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
+                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index + 4) }
                                                             .padding(horizontal = 4.dp, vertical = 1.dp),
                                                         contentScale = ContentScale.Fit
                                                     )
@@ -3592,6 +3691,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     FrBottomDock(
                         selectedChipIndex = selectedChipIndex,
                         onSelectChip = { selectedChipIndex = it; playFruitChipClick() },
+                        totalBet = roundTotalBet, mineBet = myRoundBet, userCoins = walletBalance,
+                        todayProfit = todayProfit, onRepeatClick = { repeatFruitBets() },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
