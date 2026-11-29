@@ -1,5 +1,6 @@
 package com.hurry.voicechat
 
+import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -70,6 +72,10 @@ private const val FR_HELP = "https://raw.githubusercontent.com/khaiwilsan676-alt
 private const val FR_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133235.png"
 private const val FR_CLOSE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133257.png"
 private const val FR_WIN_MARK = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261126_144416.png"
+
+private const val FR_CHIP_CLICK_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261129_060333_539_bsl.mp4"
+private const val FR_BACKGROUND_MUSIC = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261129_060213_881_bsl.mp4"
+private const val FR_WINNER_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261128_054730_977_bsl.mp4"
 
 private enum class FrSlotType {
     FRUIT,
@@ -2891,6 +2897,64 @@ private fun FrRulesDialog(
 
 @Composable
 fun FruitRottle(onClose: () -> Unit = {}) {
+
+    val context = LocalContext.current
+    val chipClickPlayer = remember { MediaPlayer() }
+    val backgroundMusicPlayer = remember { MediaPlayer() }
+    val winnerSoundPlayer = remember { MediaPlayer() }
+    var chipClickReady by remember { mutableStateOf(false) }
+    var backgroundMusicReady by remember { mutableStateOf(false) }
+    var winnerSoundReady by remember { mutableStateOf(false) }
+    var winnerSoundPlayed by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        fun prepareAudio(player: MediaPlayer, url: String, looping: Boolean, onReady: () -> Unit) {
+            runCatching {
+                player.setDataSource(url)
+                player.isLooping = looping
+                player.setOnPreparedListener {
+                    onReady()
+                    if (looping) it.start()
+                }
+                player.setOnErrorListener { _, _, _ -> true }
+                player.prepareAsync()
+            }
+        }
+        prepareAudio(chipClickPlayer, FR_CHIP_CLICK_SOUND, false) { chipClickReady = true }
+        prepareAudio(backgroundMusicPlayer, FR_BACKGROUND_MUSIC, true) { backgroundMusicReady = true }
+        prepareAudio(winnerSoundPlayer, FR_WINNER_SOUND, false) { winnerSoundReady = true }
+        onDispose {
+            listOf(chipClickPlayer, backgroundMusicPlayer, winnerSoundPlayer).forEach { player ->
+                runCatching { if (player.isPlaying) player.stop() }
+                runCatching { player.release() }
+            }
+        }
+    }
+
+    fun playFruitChipClick() {
+        if (!chipClickReady) return
+        runCatching {
+            if (chipClickPlayer.isPlaying) chipClickPlayer.pause()
+            chipClickPlayer.seekTo(0)
+            chipClickPlayer.start()
+        }
+    }
+
+    LaunchedEffect(showWinner, winnerSoundReady) {
+        if (showWinner && !winnerSoundPlayed && winnerSoundReady) {
+            winnerSoundPlayed = true
+            runCatching {
+                winnerSoundPlayer.seekTo(0)
+                winnerSoundPlayer.start()
+            }
+        } else if (!showWinner) {
+            winnerSoundPlayed = false
+            runCatching {
+                if (winnerSoundPlayer.isPlaying) winnerSoundPlayer.pause()
+                winnerSoundPlayer.seekTo(0)
+            }
+        }
+    }
     val fruits = remember {
         listOf(
             "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132222.png",
@@ -3426,7 +3490,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     // Bottom Dock: Total/Mine + Chips (Golden Border on Click) & Repeat on FR_TRAY + Balance/Profit/Big Winner
                     FrBottomDock(
                         selectedChipIndex = selectedChipIndex,
-                        onSelectChip = { selectedChipIndex = it },
+                        onSelectChip = { selectedChipIndex = it; playFruitChipClick() },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
