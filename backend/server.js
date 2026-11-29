@@ -1727,6 +1727,59 @@ async function applyCoinTransferDelta(userId, amount, transferId, markerField, b
   // An existing marker means this exact transfer delta already succeeded.
   return Array.isArray(latest?.[markerField]) && latest[markerField].includes(key);
 }
+
+// Lucky sender debit + return are one atomic MongoDB update. The old flow made
+// two sequential sender writes (debit, then return), adding a full database
+// round-trip to every Lucky result. Both idempotency markers move with the
+// balance in the same update, so retries cannot double-charge or double-pay.
+async function applyLuckySenderDelta(userId, spendAmount, returnAmount, transferId) {
+  const spend = Number(spendAmount);
+  const reward = Number(returnAmount);
+  const key = String(transferId || "").trim();
+  if (!Number.isSafeInteger(spend) || spend <= 0 ||
+      !Number.isSafeInteger(reward) || reward < 0 || !key) return false;
+
+  const user = await ensureWalletUser(userId);
+  const users = db.collection("users");
+  const result = await users.updateOne(
+    {
+      _id: user._id,
+      coinTransferDebits: { $ne: key },
+      coinTransferReturnCredits: { $ne: key },
+      coins: { $gte: spend }
+    },
+    {
+      $inc: { coins: reward - spend },
+      $push: {
+        coinTransferDebits: { $each: [key], $slice: -5000 },
+        coinTransferReturnCredits: { $each: [key], $slice: -5000 }
+      },
+      $set: { walletUpdatedAt: Date.now() }
+    }
+  );
+  if (result.modifiedCount) return true;
+
+  // Safely reconcile a legacy/partially applied transfer without repeating
+  // either delta. A complete marker pair means this request was already paid.
+  const latest = await users.findOne(
+    { _id: user._id },
+    { projection: { coinTransferDebits: 1, coinTransferReturnCredits: 1, coins: 1 } }
+  );
+  const debitDone = Array.isArray(latest?.coinTransferDebits) &&
+    latest.coinTransferDebits.includes(key);
+  const returnDone = Array.isArray(latest?.coinTransferReturnCredits) &&
+    latest.coinTransferReturnCredits.includes(key);
+  if (debitDone && returnDone) return true;
+  if (debitDone) {
+    return reward === 0 || applyCoinTransferDelta(userId, reward, key,
+      "coinTransferReturnCredits", "coins", 1);
+  }
+  if (returnDone) {
+    return applyCoinTransferDelta(userId, spend, key,
+      "coinTransferDebits", "coins", -1);
+  }
+  return false;
+}
 // Active Lucky Bags are short-lived realtime state only. Durable owner transaction
 // history is written by the Owner Panel to its browser IndexedDB.
 const liveLuckyBags = new Map();
@@ -3655,8 +3708,10 @@ io.on("connection", (socket) => {
     // a durable per-user transfer marker before publishing the success event.
     try {
       if (!db) throw new Error("GitHub storage wallet unavailable");
-      const paid = await applyCoinTransferDelta(sender, Math.floor(value), eventId,
-        "coinTransferDebits", "coins", -1);
+      const paid = isLucky
+        ? await applyLuckySenderDelta(sender, Math.floor(value), luckyReturnAmount, eventId)
+        : await applyCoinTransferDelta(sender, Math.floor(value), eventId,
+            "coinTransferDebits", "coins", -1);
       if (!paid) {
         let balance = -1;
         try { balance = await walletBalance(sender); } catch (_) {}
@@ -3666,19 +3721,12 @@ io.on("connection", (socket) => {
         return;
       }
       const diamondCredit = Math.max(0, Math.floor(diamondAmount));
-      // These deltas target independent MongoDB user documents in the normal
-      // case. Apply them concurrently so the Lucky result is not delayed by
-      // serial recipient writes; each update remains atomic and idempotent.
+      // Recipient documents are independent: persist all credits concurrently.
+      // The Lucky sender debit+return has already been settled atomically above.
       const walletDeltas = validRecipients.map((recipientId) =>
         applyCoinTransferDelta(recipientId, diamondCredit, eventId,
           "coinTransferDiamondCredits", "diamonds", 1)
       );
-      if (luckyReturnAmount > 0) {
-        walletDeltas.push(
-          applyCoinTransferDelta(sender, luckyReturnAmount, eventId,
-            "coinTransferReturnCredits", "coins", 1)
-        );
-      }
       await Promise.all(walletDeltas);
 
       // Publish the confirmed transfer immediately after durable wallet deltas.
