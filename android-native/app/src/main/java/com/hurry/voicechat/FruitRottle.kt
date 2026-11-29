@@ -2831,7 +2831,7 @@ private fun FrRulesDialog(
                         )
 
                         Text(
-                            text = "The fruit wheel has 8 betting areas, and players can bet in any area; each betting area has a betting limit, and you cannot continue betting after reaching the limit. You can choose multiple areas to bet in a single game. BIG LUCK and SUPER LUCK are special reward modes and cannot be bet on.",
+                            text = "The fruit wheel has 8 betting areas. Place bets on any fruit area. BIG LUCK and SUPER LUCK are decorative only and do not change the winning result.",
                             color = Color(0xFFF9E076),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -2847,23 +2847,7 @@ private fun FrRulesDialog(
                         )
 
                         Text(
-                            text = "-When the pointer finally stops at BIG LUCK, the special reward mode is triggered, the pointer will become 2, restart the turntable, and the final 2 positions are both the current reward area;",
-                            color = Color(0xFFF9E076),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        Text(
-                            text = "-When the pointer finally stops at SUPER LUCK, the special reward mode is triggered, the pointer will become 3, restart the turntable, and the final 3 positions are all the current reward area;",
-                            color = Color(0xFFF9E076),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-
-                        Text(
-                            text = "-Special mode will not hit BIG or SUPER LUCK again, and the reward area in special mode will not be repeated.",
+                            text = "The bubble's final fruit position is the only winning area. BIG LUCK and SUPER LUCK do not trigger bonus spins or extra winning fruits.",
                             color = Color(0xFFF9E076),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
@@ -2975,7 +2959,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 }
 
                 // 2. 8-Second Outer Ring Bubble Spin (Faster -> Medium -> Slow) including BIG LUCK & Super LUCK
-                val targetSlot = Random.nextInt(totalSlots)
+                // Select only a fruit slot as the final stop; BIG/SUPER LUCK are pass-through decorations.
+                val fruitSlotIndexes = FR_WHEEL_SLOTS.indices.filter {
+                    FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT
+                }
+                val targetSlot = fruitSlotIndexes.random()
                 val delta = (targetSlot - lastStopPos + totalSlots) % totalSlots
                 val extraLaps = 3
                 val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
@@ -2999,36 +2987,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 lastStopPos = currentPos
 
                 val landedSlot = FR_WHEEL_SLOTS[currentPos]
-                val roundWinningFruitIds = mutableListOf<Int>()
-
-                if (landedSlot.type == FrSlotType.BIG_LUCK || landedSlot.type == FrSlotType.SUPER_LUCK) {
-                    delay(850L)
-
-                    val pointerCount = if (landedSlot.type == FrSlotType.BIG_LUCK) 2 else 3
-                    val distinctFruits = (0 until fruits.size).shuffled().take(pointerCount)
-                    val targetPositions = distinctFruits.map { fruitId ->
-                        FR_WHEEL_SLOTS.withIndex()
-                            .filter { it.value.type == FrSlotType.FRUIT && it.value.fruitIndex == fruitId }
-                            .random()
-                            .index
-                    }
-
-                    val bonusSteps = totalSlots * 2 + 10
-                    val bonusDelays = buildSpinDelays(totalSteps = bonusSteps, totalDurationMs = 4500L)
-                    val startOffsets = targetPositions.map { target ->
-                        (target - (bonusSteps % totalSlots) + totalSlots) % totalSlots
-                    }
-
-                    for (step in 1..bonusSteps) {
-                        activeBubbles = startOffsets.map { start -> (start + step) % totalSlots }
-                        delay(bonusDelays[step - 1])
-                    }
-                    activeBubbles = targetPositions
-                    lastStopPos = targetPositions.first()
-                    roundWinningFruitIds.addAll(distinctFruits)
-                } else {
-                    roundWinningFruitIds.add(landedSlot.fruitIndex)
-                }
+                // Exactly the fruit under the stopped bubble wins. No BIG/SUPER LUCK bonus logic.
+                val roundWinningFruitIds = listOf(landedSlot.fruitIndex)
 
                 // 3. Push winning fruit(s) to Result Patti (with NEW badge)
                 roundWinningFruitIds.forEach { fruitId ->
