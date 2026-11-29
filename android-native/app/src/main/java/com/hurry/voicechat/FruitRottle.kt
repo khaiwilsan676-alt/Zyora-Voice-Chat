@@ -16,6 +16,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -111,6 +114,41 @@ private data class FrWinnerEntry(
     val avatarColors: List<Color>,
     val avatarUrl: String = ""
 )
+
+private data class FrBetCoin(
+    val id: Long,
+    val xFraction: Float,
+    val yFraction: Float,
+    val dx: Float,
+    val dy: Float,
+    val delayMs: Long
+)
+
+@Composable
+private fun FrBetCoinItem(
+    coin: FrBetCoin,
+    modifier: Modifier = Modifier,
+    onFinished: (Long) -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(coin.id) {
+        if (coin.delayMs > 0L) delay(coin.delayMs)
+        progress.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+        onFinished(coin.id)
+    }
+    AsyncImage(
+        model = FR_COIN,
+        contentDescription = null,
+        modifier = modifier.graphicsLayer {
+            translationX = coin.dx.dp.toPx() * progress.value
+            translationY = coin.dy.dp.toPx() * progress.value
+            scaleX = 1f - progress.value * 0.42f
+            scaleY = 1f - progress.value * 0.42f
+            alpha = 1f - progress.value
+        },
+        contentScale = ContentScale.Fit
+    )
+}
 
 private val FR_DUMMY_TOP3 = listOf(
     FrWinnerEntry(
@@ -2938,6 +2976,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var currentRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var previousRoundWinners by remember { mutableStateOf<List<FrWinnerEntry>>(emptyList()) }
     var manualWinnerOpen by remember { mutableStateOf(false) }
+    var flyingBetCoins by remember { mutableStateOf<List<FrBetCoin>>(emptyList()) }
+    var flyingBetCoinId by remember { mutableLongStateOf(0L) }
     var lastBets by remember(walletUserId) { mutableStateOf(List(8) { 0L }) }
     val fruitBetMutex = remember(walletUserId) { Mutex() }
     val latestRound by rememberUpdatedState(currentRound)
@@ -3178,6 +3218,24 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
     // 2s WIN marker + 700ms pause + 5s winner page = 40.7s per round.
     val fruitChipValues = listOf(1_000L, 10_000L, 50_000L, 500_000L, 5_000_000L)
+    fun triggerFruitBetCoins(fruitIndex: Int, amount: Long) {
+        val coinCount = when {
+            amount >= 5_000_000L -> 6
+            amount >= 500_000L -> 5
+            amount >= 50_000L -> 4
+            amount >= 10_000L -> 3
+            else -> 2
+        }
+        val vectors = listOf(-28f to -20f, -14f to 24f, 0f to -30f, 15f to 22f, 29f to -12f, 4f to 34f)
+        val xFraction = 0.224f + (fruitIndex % 4) * 0.184f
+        val yFraction = if (fruitIndex < 4) 0.37f else 0.64f
+        val spawned = List(coinCount) { index ->
+            flyingBetCoinId += 1L
+            val vector = vectors[index % vectors.size]
+            FrBetCoin(flyingBetCoinId, xFraction, yFraction, vector.first, vector.second, index * 38L)
+        }
+        flyingBetCoins = (flyingBetCoins + spawned).takeLast(24)
+    }
     fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
         if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank()) return
         val betRound = currentRound
@@ -3196,6 +3254,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     }
                     myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
                     myRoundBet += amount
+                    triggerFruitBetCoins(fruitIndex, amount)
                     walletSocket?.emit("fruitrottle_bet_update", JSONObject().put("round", betRound).put("fruitIndex", fruitIndex)
                         .put("amount", amount).put("userId", walletUserId).put("transactionId", transactionId))
                 }.onFailure { android.util.Log.e("FruitRottle", "Bet debit failed", it) }
@@ -3623,7 +3682,20 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         )
                                     }
 
-
+                                    flyingBetCoins.forEach { coin ->
+                                        key(coin.id) {
+                                            FrBetCoinItem(
+                                                coin = coin,
+                                                modifier = Modifier
+                                                    .offset(
+                                                        x = tableW * coin.xFraction - 9.dp,
+                                                        y = tableH * coin.yFraction - 9.dp
+                                                    )
+                                                    .size(18.dp),
+                                                onFinished = { doneId -> flyingBetCoins = flyingBetCoins.filterNot { it.id == doneId } }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
