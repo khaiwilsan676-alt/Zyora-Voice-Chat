@@ -3451,6 +3451,11 @@ private fun DragonBetColumn(
 
 private fun formatShortAmount(amount: Long): String {
     return when {
+        amount >= 1_000_000_000L -> {
+            val v = amount / 1_000_000_000.0
+            if (amount % 1_000_000_000L == 0L) "${amount / 1_000_000_000L}B"
+            else String.format(Locale.US, "%.1fB", v)
+        }
         amount >= 1_000_000L -> {
             val v = amount / 1_000_000.0
             if (amount % 1_000_000L == 0L) "${amount / 1_000_000L}M"
@@ -3540,7 +3545,7 @@ private fun DragonBalanceBar(balance: Long, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = if (balance >= 100_000_000L) formatShortAmount(balance) else balance.toString(),
+                text = formatShortAmount(balance),
                 color = goldColor,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Black,
