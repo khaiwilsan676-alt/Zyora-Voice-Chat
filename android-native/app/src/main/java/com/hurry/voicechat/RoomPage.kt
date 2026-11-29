@@ -487,6 +487,8 @@ fun RoomPage(
     var roomRootSize by luckyAnimation::rootSize
     val luckyGiftFlights = luckyAnimation.flights
     var luckyGiftNotice by luckyAnimation::notice
+    // Keep every confirmed win so bursts never overwrite earlier rewards.
+    val luckyFloatingWins = remember(roomId) { mutableStateListOf<Pair<String, Long>>() }
     var luckyNoticeGeneration by luckyAnimation::noticeGeneration
     var showLuckyComboButton by luckyAnimation::showComboButton
     var pendingLuckyGiftTransferId by remember(roomId) { mutableStateOf("") }
@@ -1592,6 +1594,14 @@ fun RoomPage(
                 }
             }
             mainHandler.post {
+                val confirmedLuckyWin = payload.optLong("luckyReturnAmount", 0L)
+                if (confirmedLuckyWin > 0L) {
+                    luckyFloatingWins.add(transferId to confirmedLuckyWin)
+                    if (luckyFloatingWins.size > 12) luckyFloatingWins.removeAt(0)
+                    mainHandler.postDelayed({
+                        luckyFloatingWins.removeAll { it.first == transferId }
+                    }, 3500L)
+                }
                 // The sender's combo window is the lifetime of their Lucky animation.
                 // Ignore delayed Socket.IO echoes after Stop/expiry so they cannot
                 // resurrect the banner or launch gift images automatically.
@@ -3303,7 +3313,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
         }
         luckyGiftNotice?.let { notice ->
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().offset(y = 12.dp).zIndex(250f)) {
-                LuckyAnimationNotificationSlider(notice = notice, controller = luckyAnimation)
+                LuckyAnimationNotificationSlider(notice = notice, controller = luckyAnimation, floatingWins = luckyFloatingWins)
             }
         }
         if (showLuckyComboButton) {
