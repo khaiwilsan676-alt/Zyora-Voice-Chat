@@ -491,7 +491,8 @@ fun RoomPage(
     val luckyFloatingWins = remember(roomId) { mutableStateListOf<Pair<String, Long>>() }
     var luckyNoticeGeneration by luckyAnimation::noticeGeneration
     var showLuckyComboButton by luckyAnimation::showComboButton
-    var pendingLuckyGiftTransferId by remember(roomId) { mutableStateOf("") }
+    // Track initial Lucky sends independently so rapid sends never overwrite one transfer ID.
+    val pendingLuckyInitialTransferIds = remember(roomId) { mutableStateListOf<String>() }
     // Track every rapid Combo request independently; one in-flight tap must not block the next.
     val pendingLuckyComboTransferIds = remember(roomId) {
         java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -1466,15 +1467,17 @@ fun RoomPage(
                 val failedTransferId = payload.optString("transferId").ifBlank { payload.optString("eventId") }
                 if (pendingLuckyComboTransferIds.remove(failedTransferId)) {
                     luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
-                } else if (failedTransferId == pendingLuckyGiftTransferId) {
-                    luckyComboPending = false
-                    pendingLuckyGiftTransferId = ""
-                    showLuckyComboButton = false
+                } else if (pendingLuckyInitialTransferIds.remove(failedTransferId)) {
+                    luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
+                    // One failed send must not cancel another Lucky send already in flight.
+                    if (!luckyComboPending) {
+                        showLuckyComboButton = false
                         lastLuckyComboPayload = null
                         luckyComboTimeLeft = 0
                         luckyAnimation.clearNotice()
                         pendingLuckyChatMessages = emptyList()
                     }
+                }
                 val balance = payload.optLong("balance", -1L)
                 if (balance >= 0L) roomWalletBalance = balance
                 roomToastText = when (reason) {
@@ -1610,7 +1613,9 @@ fun RoomPage(
                 // Treat a different gift image/recipient mode as a new Lucky Gift,
                 // not as a replay of the previous sender combo. Otherwise the old
                 // notification image can survive even though a new gift was selected.
-                val isSameSenderCombo = (isComboReplay || (senderId == accountId && luckyComboPending)) &&
+                val isInitialOwnTransferAck = senderId == accountId &&
+                        pendingLuckyInitialTransferIds.contains(transferId)
+                val isSameSenderCombo = (isComboReplay || (isInitialOwnTransferAck && luckyGiftNotice?.id == transferId)) &&
                         luckyGiftNotice?.senderId == senderId &&
                         luckyGiftNotice?.giftImage == giftImage &&
                         luckyGiftNotice?.recipientMode == recipientMode
@@ -1621,7 +1626,7 @@ fun RoomPage(
                     luckyGiftNotice = luckyGiftNotice?.copy(
                         multiplier = if (isComboReplay) {
                             maxOf(luckyGiftNotice?.multiplier ?: multiplier, multiplier)
-                        } else if (senderId == accountId && luckyComboPending) {
+                        } else if (isInitialOwnTransferAck) {
                             (luckyGiftNotice?.multiplier ?: multiplier)
                         } else {
                             (luckyGiftNotice?.multiplier ?: multiplier) + 1
@@ -1654,9 +1659,8 @@ fun RoomPage(
                         luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
                     }
                     // The initial send owns the startup lock; each Combo tap is tracked separately.
-                    if (!isComboReplay && transferId == pendingLuckyGiftTransferId) {
-                        pendingLuckyGiftTransferId = ""
-                        luckyComboPending = false
+                    if (!isComboReplay && pendingLuckyInitialTransferIds.remove(transferId)) {
+                        luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
                     }
                     // A late acknowledgement for a combo tap that was already
                     // allowed to expire must not reopen the button or restart a
@@ -3389,10 +3393,11 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
             onSendCoinTransfer = { transfer ->
                 if (transfer["luckyGift"] == true) {
                     val transferId = transfer["transferId"]?.toString().orEmpty()
-                    pendingLuckyGiftTransferId = transferId
-                    // Serialize the first send with subsequent Combo taps so no replay
-                    // can leave before the initial wallet transfer is acknowledged.
-                    luckyComboPending = true
+                    if (transferId.isNotBlank() && transferId !in pendingLuckyInitialTransferIds) {
+                        pendingLuckyInitialTransferIds.add(transferId)
+                    }
+                    // This tracks acknowledgements only; it does not queue or delay sends.
+                    luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
                     // Open the sender's combo window immediately; do not wait for the server echo.
                     // The acknowledgement still remains authoritative for wallet/win amounts.
                     if (transfer["comboReplay"] != true && transferId.isNotBlank()) {
