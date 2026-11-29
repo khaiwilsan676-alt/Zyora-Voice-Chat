@@ -214,7 +214,7 @@ data class RoomPageOwner(val id:String="",val uid:String="",val accountId:String
 data class RoomPageCurrentUser(val id:String="",val uid:String="",val accountId:String="",val name:String="User",val image:String="")
 data class NativeRoomSeat(val number:Int,val occupied:Boolean=false,val locked:Boolean=false,val muted:Boolean=false,val selfMuted:Boolean=false,val speaking:Boolean=false,val userName:String="",val userImage:String="",val accountId:String="",val gifSrc:String="",val gifTimestamp:Long=0L,val gifDurationMs:Long=5000L,val gifScale:Float=0.8f)
 data class NativeMention(val accountId: String, val name: String)
-data class NativeRoomMessage(val id:String,val text:String,val sender:String,val senderImage:String,val senderAccountId:String="",val timestamp:Long=System.currentTimeMillis(),val type:String="message",val mentions: List<NativeMention> = emptyList(),val imageUrl:String="",val giftName:String="",val giftMultiplier:Int=1)
+data class NativeRoomMessage(val id:String,val text:String,val sender:String,val senderImage:String,val senderAccountId:String="",val timestamp:Long=System.currentTimeMillis(),val type:String="message",val mentions: List<NativeMention> = emptyList(),val imageUrl:String="",val giftName:String="",val giftMultiplier:Int=1,val giftWinAmount:Long=0L)
 data class NativeEntryToast(val id:String,val name:String,val image:String,val vehicleVideo:String="",val accountId:String="",val vehicleItemId:String="")
 data class NativeRoomKickNotice(val id:String,val targetName:String,val targetImage:String,val actorName:String,val actorImage:String,val actorRole:String,val timestamp:Long=System.currentTimeMillis())
 
@@ -1583,7 +1583,12 @@ fun RoomPage(
                             val previous = pendingLuckyChatMessages[pendingIndex]
                             pendingLuckyChatMessages = pendingLuckyChatMessages.toMutableList().also { rows ->
                                 rows[pendingIndex] = previous.copy(
-                                    giftMultiplier = maxOf(previous.giftMultiplier + 1, chatMultiplier),
+                                    giftMultiplier = if (senderId == accountId) {
+                                        maxOf(previous.giftMultiplier, luckyAnimation.displayMultiplier, chatMultiplier)
+                                    } else {
+                                        maxOf(previous.giftMultiplier + 1, chatMultiplier)
+                                    },
+                                    giftWinAmount = previous.giftWinAmount + payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L),
                                     timestamp = chatTimestamp
                                 )
                             }
@@ -1598,7 +1603,8 @@ fun RoomPage(
                                 type = "gift",
                                 imageUrl = giftImage,
                                 giftName = chatGiftName,
-                                giftMultiplier = chatMultiplier
+                                giftMultiplier = chatMultiplier,
+                                giftWinAmount = payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L)
                             )
                             pendingLuckyChatMessages = pendingLuckyChatMessages + newMessage
                         }
@@ -4562,39 +4568,58 @@ private object NativeRoomMessageProfileRefresh {
                 ) {
                     Column(Modifier.padding(horizontal=10.dp, vertical=8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(m.text, color=Color.White.copy(alpha=.92f), fontSize=11.sp, fontWeight=FontWeight.SemiBold)
-                        Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            AsyncImage(
-                                model = m.imageUrl,
-                                contentDescription = "Gift",
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                                    .drawWithContent {
-                                        drawContent()
-                                        val edgeFade = 0.12f
-                                        drawRect(
-                                            brush = Brush.horizontalGradient(
-                                                0f to Color.Transparent,
-                                                edgeFade to Color.White,
-                                                (1f - edgeFade) to Color.White,
-                                                1f to Color.Transparent
-                                            ),
-                                            blendMode = BlendMode.DstIn
-                                        )
-                                        drawRect(
-                                            brush = Brush.verticalGradient(
-                                                0f to Color.Transparent,
-                                                edgeFade to Color.White,
-                                                (1f - edgeFade) to Color.White,
-                                                1f to Color.Transparent
-                                            ),
-                                            blendMode = BlendMode.DstIn
-                                        )
-                                    },
-                                contentScale = ContentScale.Fit
-                            )
-                            if (m.giftMultiplier > 1) {
-                                Text("×${m.giftMultiplier}", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                AsyncImage(
+                                    model = m.imageUrl,
+                                    contentDescription = "Gift",
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                        .drawWithContent {
+                                            drawContent()
+                                            val edgeFade = 0.12f
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(
+                                                    0f to Color.Transparent,
+                                                    edgeFade to Color.White,
+                                                    (1f - edgeFade) to Color.White,
+                                                    1f to Color.Transparent
+                                                ),
+                                                blendMode = BlendMode.DstIn
+                                            )
+                                            drawRect(
+                                                brush = Brush.verticalGradient(
+                                                    0f to Color.Transparent,
+                                                    edgeFade to Color.White,
+                                                    (1f - edgeFade) to Color.White,
+                                                    1f to Color.Transparent
+                                                ),
+                                                blendMode = BlendMode.DstIn
+                                            )
+                                        },
+                                    contentScale = ContentScale.Fit
+                                )
+                                if (m.giftMultiplier > 1) {
+                                    Text("×${m.giftMultiplier}", color=Color.White, fontSize=13.sp, fontWeight=FontWeight.Bold)
+                                }
+                            }
+                            if (m.giftWinAmount > 0L) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Win", color = Color(0xFFFFEB3B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    AsyncImage(
+                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png",
+                                        contentDescription = "Coins",
+                                        modifier = Modifier.size(13.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                    Text(
+                                        text = "%,d".format(m.giftWinAmount),
+                                        color = Color(0xFFFFEB3B),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
                             }
                         }
                     }
