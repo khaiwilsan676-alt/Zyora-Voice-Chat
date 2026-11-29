@@ -3307,7 +3307,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 if (processedRound != round) {
                     if (processedRound >= 0 && myBets.any { it > 0L }) lastBets = myBets
                     myBets = List(8) { 0L }; myRoundBet = 0L
-                    fruitTotals = List(8) { 0L }; roundTotalBet = 0L; onlinePlayers = 0
+                    fruitTotals = List(8) { 0L }; roundTotalBet = 0L
                     walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", round))
                     processedRound = round
                     val roundRandom = Random(round)
