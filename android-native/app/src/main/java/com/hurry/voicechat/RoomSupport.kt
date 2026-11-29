@@ -115,7 +115,7 @@ fun RoomSupport(onBack: () -> Unit) {
 }
 
 
-private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
+private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val lastLevel:Int=0,val lastReward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
 private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
  val user=FirebaseAuth.getInstance().currentUser
  if(user==null){c.resumeWithException(IllegalStateException("Please sign in again"));return@suspendCancellableCoroutine}
@@ -123,7 +123,7 @@ private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
 }
 private suspend fun roomSupportRequest(method:String,token:String,body:JSONObject?=null):JSONObject=withContext(Dispatchers.IO){
  val endpoint=if(method=="GET")"me" else "partner"
- val c=(URL("https://zyora-server.onrender.com/api/room-support/"+endpoint).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Accept","application/json");if(body!=null){doOutput=true;setRequestProperty("Content-Type","application/json; charset=utf-8")}}
+ val c=(URL("https://zyora-server.onrender.com/api/room-support/"+endpoint).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;useCaches=false;setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Accept","application/json");setRequestProperty("Cache-Control","no-cache, no-store");setRequestProperty("Pragma","no-cache");if(body!=null){doOutput=true;setRequestProperty("Content-Type","application/json; charset=utf-8")}}
  try{if(body!=null)c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))};val code=c.responseCode;val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty();val j=if(raw.isBlank())JSONObject()else JSONObject(raw);if(code !in 200..299||!j.optBoolean("success",false))throw IllegalStateException(j.optString("error").ifBlank{"Room Support request failed ("+code+")"});j}finally{c.disconnect()}
 }
 private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
@@ -166,7 +166,7 @@ private fun RoomStatsTable(data:RoomSupportSnapshot){
   Divider(thickness=2.dp,color=border)
   Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){HeaderCell("This\nweek",Modifier.weight(1f),fg,11.sp);VerticalDivider(border);ValueCell(data.level.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.reward),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(data.visitors.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.roomCoins),Modifier.weight(1f),fg,14.sp)}
   Divider(thickness=2.dp,color=border)
-  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){HeaderCell("Last\nweek",Modifier.weight(1f),fg,11.sp);VerticalDivider(border);ValueCell("-",Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell("-",Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(data.lastVisitors.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.lastRoomCoins),Modifier.weight(1f),fg,14.sp)}
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){HeaderCell("Last\nweek",Modifier.weight(1f),fg,11.sp);VerticalDivider(border);ValueCell(data.lastLevel.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.lastReward),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(data.lastVisitors.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.lastRoomCoins),Modifier.weight(1f),fg,14.sp)}
  }
 }
 @Composable
