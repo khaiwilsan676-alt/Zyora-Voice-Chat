@@ -3256,8 +3256,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
         if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 || walletUserId.isBlank() || walletBalance < amount) return
         val betRound = currentRound
+        val transactionId = "fruit_rottle_bet_${betRound}_${walletUserId}_${UUID.randomUUID()}"
 
-        // Optimistic UI: bet feedback and wallet deduction happen on the tap itself.
+        // Instant local response; each tap is processed independently, like Wild Party.
         walletBalance -= amount
         pendingFruitBetAmount += amount
         myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
@@ -3266,35 +3267,20 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         triggerFruitBetCoins(fruitIndex, amount)
 
         scope.launch {
-            fruitBetMutex.withLock {
-                if (currentRound != betRound || timerSeconds <= 0) {
-                    pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
-                    walletBalance += amount
-                    myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                    myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
-                    lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                    return@withLock
-                }
-                val transactionId = "fruit_rottle_bet_${betRound}_${walletUserId}_${UUID.randomUUID()}"
-                runCatching { fruitWalletChange(amount, "bet", transactionId) }.onSuccess { balance ->
+            runCatching { fruitWalletChange(amount, "bet", transactionId) }
+                .onSuccess { balance ->
                     pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
                     walletBalance = (balance - pendingFruitBetAmount).coerceAtLeast(0L)
-                    walletPrefs.edit().putLong("balance_$walletUserId", balance).putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
-                    if (currentRound != betRound || timerSeconds <= 0) {
-                        myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                        myRoundBet = (myRoundBet - amount).coerceAtLeast(0L)
-                        lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
-                        runCatching { fruitWalletChange(amount, "win", "fr_refund_${UUID.randomUUID()}") }
-                            .onSuccess { refunded ->
-                                walletBalance = (refunded - pendingFruitBetAmount).coerceAtLeast(0L)
-                                walletPrefs.edit().putLong("balance_$walletUserId", refunded).apply()
-                            }
-                            .onFailure { android.util.Log.e("FruitRottle", "Late bet refund failed", it) }
-                        return@onSuccess
-                    }
-                    walletSocket?.emit("fruitrottle_bet_update", JSONObject().put("round", betRound).put("fruitIndex", fruitIndex)
-                        .put("amount", amount).put("userId", walletUserId).put("transactionId", transactionId))
-                }.onFailure { error ->
+                    walletPrefs.edit().putLong("balance_$walletUserId", balance)
+                        .putLong("last_sync_$walletUserId", System.currentTimeMillis()).apply()
+                    // Keep a tap accepted during this round; never erase it just because
+                    // the HTTP wallet response arrived near the round boundary.
+                    walletSocket?.emit("fruitrottle_bet_update", JSONObject()
+                        .put("round", betRound).put("fruitIndex", fruitIndex)
+                        .put("amount", amount).put("userId", walletUserId)
+                        .put("transactionId", transactionId))
+                }
+                .onFailure { error ->
                     pendingFruitBetAmount = (pendingFruitBetAmount - amount).coerceAtLeast(0L)
                     walletBalance += amount
                     myBets = myBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
@@ -3302,7 +3288,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     lastBets = lastBets.toMutableList().also { it[fruitIndex] = (it[fruitIndex] - amount).coerceAtLeast(0L) }
                     android.util.Log.e("FruitRottle", "Bet debit failed", error)
                 }
-            }
         }
     }
     fun repeatFruitBets() {
