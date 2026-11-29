@@ -3097,6 +3097,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
             var processedRound = -1
             var roundWinningSlots = emptyList<Int>()
+            var roundSpinTargets = emptyList<Int>()
 
             while (true) {
                 val now = System.currentTimeMillis()
@@ -3119,17 +3120,24 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 if (processedRound != round) {
                     processedRound = round
                     val roundRandom = Random(round)
-                    val bubbleCount = roundRandom.nextInt(2, 4)
-                    val availableTargets = fruitSlotIndexes.toMutableList()
-                    var previousSlot = roundRandom.nextInt(totalSlots)
-                    val targets = mutableListOf<Int>()
-                    repeat(bubbleCount) {
-                        val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
-                        targets.add(target)
-                        previousSlot = target
+                    val firstStop = roundRandom.nextInt(totalSlots)
+                    val firstSlot = FR_WHEEL_SLOTS[firstStop]
+                    val winningTargets = mutableListOf<Int>()
+                    val spinTargets = mutableListOf(firstStop)
+                    if (firstSlot.type == FrSlotType.BIG_LUCK || firstSlot.type == FrSlotType.SUPER_LUCK) {
+                        val extraCount = roundRandom.nextInt(2, 4)
+                        val availableTargets = fruitSlotIndexes.toMutableList()
+                        repeat(extraCount) {
+                            val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
+                            spinTargets.add(target)
+                            winningTargets.add(target)
+                        }
+                    } else if (firstSlot.type == FrSlotType.FRUIT) {
+                        winningTargets.add(firstStop)
                     }
-                    roundWinningSlots = targets
-                    targets.forEach { slotIndex ->
+                    roundSpinTargets = spinTargets
+                    roundWinningSlots = winningTargets
+                    winningTargets.forEach { slotIndex ->
                         val fruitId = FR_WHEEL_SLOTS[slotIndex].fruitIndex
                         resultHistory.add(0, fruits[fruitId])
                         if (resultHistory.size > 8) {
@@ -3156,15 +3164,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         // the same spin path to the remaining global spin window.
                         if (activeSpinRound != round) {
                             activeSpinRound = round
-                            val roundRandom = Random(round)
-                            val bubbleCount = roundRandom.nextInt(2, 4)
-                            val availableTargets = fruitSlotIndexes.toMutableList()
-                            var currentPos = roundRandom.nextInt(totalSlots)
-                            val targets = mutableListOf<Int>()
-                            repeat(bubbleCount) {
-                                val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
-                                targets.add(target)
-                            }
+                            val targets = roundSpinTargets
+                            val bubbleCount = targets.size.coerceAtLeast(1)
+                            var currentPos = (targets.firstOrNull() ?: 0)
                             val remainingSpinMs = (33_000L - cycleMs).coerceAtLeast(1L)
                             val bubbleDurationMs = (remainingSpinMs / bubbleCount).coerceAtLeast(1L)
                             val landedBubbleSlots = mutableListOf<Int>()
