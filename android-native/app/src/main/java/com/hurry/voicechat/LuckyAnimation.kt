@@ -731,22 +731,21 @@ fun LuckyAnimationNotificationSlider(
                         )
                     }
 
-                }
-            }
-
-            // Keep WIN independent from the notification slider's 90ms entrance.
-            // Only the newest result is drawn in this one fixed slot.
-            floatingWins.lastOrNull()?.let { reward ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .offset(x = 142.dp, y = 31.dp)
-                        .size(0.dp)
-                        .wrapContentSize(align = Alignment.BottomCenter, unbounded = true)
-                        .zIndex(2f),
-                ) {
-                    key(reward.first) {
-                        LuckyRewardTopBadge(winAmount = reward.second)
+                    // Keep the WIN badge in its original notification-container position.
+                    // Only the newest result is drawn in this one fixed slot.
+                    floatingWins.lastOrNull()?.let { reward ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(x = 142.dp, y = 31.dp)
+                                .size(0.dp)
+                                .wrapContentSize(align = Alignment.BottomCenter, unbounded = true)
+                                .zIndex(2f),
+                        ) {
+                            key(reward.first) {
+                                LuckyRewardTopBadge(winAmount = reward.second)
+                            }
+                        }
                     }
                 }
             }
