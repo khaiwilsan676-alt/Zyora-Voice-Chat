@@ -1605,22 +1605,37 @@ fun RoomPage(
                         luckyFloatingWins.removeAll { it.first == transferId }
                     }, 3500L)
                 }
-                // The sender's combo window is the lifetime of their Lucky animation.
+                // Settle transfer IDs before the Stop/expiry guard. Otherwise a late
+                // acknowledgement leaves a permanent pending ID after the banner closes.
+                if (senderId == accountId) {
+                    if (isComboReplay) {
+                        pendingLuckyComboTransferIds.remove(transferId)
+                        luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
+                    } else if (pendingLuckyInitialTransferIds.remove(transferId)) {
+                        luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
+                    }
+                }
+
                 // Ignore delayed Socket.IO echoes after Stop/expiry so they cannot
                 // resurrect the banner or launch gift images automatically.
                 if (senderId == accountId && !showLuckyComboButton) return@post
 
-                // Treat a different gift image/recipient mode as a new Lucky Gift,
-                // not as a replay of the previous sender combo. Otherwise the old
-                // notification image can survive even though a new gift was selected.
+                // An acknowledgement for an older initial send must not replace a
+                // newer gift notice when MongoDB transactions finish out of order.
                 val isInitialOwnTransferAck = senderId == accountId &&
-                        pendingLuckyInitialTransferIds.contains(transferId)
-                val isSameSenderCombo = (isComboReplay || (isInitialOwnTransferAck && luckyGiftNotice?.id == transferId)) &&
+                        luckyGiftNotice?.id == transferId
+                val isSameSenderCombo = (isComboReplay || isInitialOwnTransferAck) &&
                         luckyGiftNotice?.senderId == senderId &&
                         luckyGiftNotice?.giftImage == giftImage &&
                         luckyGiftNotice?.recipientMode == recipientMode
+                val isStaleInitialOwnAck = senderId == accountId &&
+                        !isComboReplay && pendingLuckyInitialTransferIds.none { it == transferId } &&
+                        luckyGiftNotice?.id != transferId && noticeId != luckyGiftNotice?.id
                 val activeNoticeId = if (isSameSenderCombo) luckyGiftNotice?.id ?: noticeId else noticeId
-                if (isSameSenderCombo) {
+                if (isStaleInitialOwnAck) {
+                    // Keep the newest optimistic notice; the old send still gets its
+                    // own confirmed reward badge and seat-flight animation below.
+                } else if (isSameSenderCombo) {
                     // A combo changes only the multiplier text; keep the same banner,
                     // sender, recipient, image, and position without replaying its entrance.
                     luckyGiftNotice = luckyGiftNotice?.copy(
@@ -1654,14 +1669,6 @@ fun RoomPage(
                     )
                 }
                 if (senderId == accountId) {
-                    if (isComboReplay) {
-                        pendingLuckyComboTransferIds.remove(transferId)
-                        luckyComboClicksPending = (luckyComboClicksPending - 1).coerceAtLeast(0)
-                    }
-                    // The initial send owns the startup lock; each Combo tap is tracked separately.
-                    if (!isComboReplay && pendingLuckyInitialTransferIds.remove(transferId)) {
-                        luckyComboPending = pendingLuckyInitialTransferIds.isNotEmpty()
-                    }
                     // A late acknowledgement for a combo tap that was already
                     // allowed to expire must not reopen the button or restart a
                     // fresh five-second sending window.
