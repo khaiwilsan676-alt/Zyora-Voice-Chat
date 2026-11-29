@@ -3086,6 +3086,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
     }
     LaunchedEffect(currentRound, walletSocket) {
+        if (currentRound > 1 && currentRoundWinners.isNotEmpty()) previousRoundWinners = currentRoundWinners
+        currentRoundWinners = emptyList()
         if (currentRound > 0 && walletSocket?.connected() == true) {
             walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
             walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", currentRound - 1))
