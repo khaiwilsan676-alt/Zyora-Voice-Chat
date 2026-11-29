@@ -3147,11 +3147,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
         }
     }
-             showWinner = false
-            }
-        }
-    }
-
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.50f))) {
         Surface(
             modifier = Modifier
