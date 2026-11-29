@@ -74,7 +74,7 @@ fun RoomSupport(onBack: () -> Unit) {
     // Auto-hide popup timer
     LaunchedEffect(popupMessage) {
         if (popupMessage != null) {
-            delay(2000L) // Popup 2 second tak show hoga
+            delay(if (popupMessage?.startsWith("You have Already Register a Room Support From ID(") == true) 3500L else 2000L)
             popupMessage = null
         }
     }
