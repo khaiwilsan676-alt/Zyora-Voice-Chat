@@ -2973,19 +2973,26 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var backgroundMusicReady by remember { mutableStateOf(false) }
     var winnerSoundReady by remember { mutableStateOf(false) }
     var winnerSoundPlayed by remember { mutableStateOf(false) }
+    var audioMuted by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         fun prepareAudio(player: MediaPlayer, url: String, looping: Boolean, onReady: () -> Unit) {
             runCatching {
+                player.setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(if (looping) android.media.AudioAttributes.CONTENT_TYPE_MUSIC else android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
                 player.setDataSource(url)
                 player.isLooping = looping
                 player.setOnPreparedListener {
                     onReady()
-                    if (looping) it.start()
+                    if (looping && !audioMuted) it.start()
                 }
                 player.setOnErrorListener { _, _, _ -> true }
                 player.prepareAsync()
-            }
+            }.onFailure { android.util.Log.e("FruitRottleAudio", "Audio prepare failed: $url", it) }
         }
         prepareAudio(chipClickPlayer, FR_CHIP_CLICK_SOUND, false) { chipClickReady = true }
         prepareAudio(backgroundMusicPlayer, FR_BACKGROUND_MUSIC, true) { backgroundMusicReady = true }
@@ -2999,12 +3006,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     }
 
     fun playFruitChipClick() {
-        if (!chipClickReady) return
+        if (!chipClickReady || audioMuted) return
         runCatching {
             if (chipClickPlayer.isPlaying) chipClickPlayer.pause()
             chipClickPlayer.seekTo(0)
             chipClickPlayer.start()
-        }
+        }.onFailure { android.util.Log.e("FruitRottleAudio", "Chip click playback failed", it) }
     }
 
     val fruits = remember {
