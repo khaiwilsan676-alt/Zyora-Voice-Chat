@@ -259,6 +259,13 @@ fun GiftPicker(
         selectedGift = null
         selectedGiftTab = null
     }
+    // Start each picker session with no stale gift selected.
+    LaunchedEffect(open) {
+        if (!open) {
+            selectedGift = null
+            selectedGiftTab = null
+        }
+    }
     var isWalletOpen by remember { mutableStateOf(false) }
 
     var showInsufficient by remember { mutableStateOf(false) }
