@@ -92,7 +92,7 @@ fun RoomSupport(onBack: () -> Unit) {
             onBack = onBack
         )
 
-        // Custom Pill Popup (Black/40%)
+        // Room Support duplicate-registration alert card (black at 70% opacity).
         AnimatedVisibility(
             visible = popupMessage != null,
             modifier = Modifier.align(Alignment.Center),
@@ -101,14 +101,17 @@ fun RoomSupport(onBack: () -> Unit) {
         ) {
             Box(
                 modifier = Modifier
-                    .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(50)) // Pill shape
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxWidth(0.70f)
+                    .background(Color.Black.copy(alpha = 0.70f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
             ) {
                 Text(
                     text = popupMessage ?: "",
                     color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
