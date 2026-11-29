@@ -2912,6 +2912,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var showSettings by remember { mutableStateOf(false) }
     var showWinner by remember { mutableStateOf(false) }
     var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var activeSpinRound by remember { mutableIntStateOf(-1) }
     var soundVolume by remember { mutableFloatStateOf(1f) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
 
@@ -2939,87 +2940,150 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         for (step in 1..100) {
             progress = step / 100f
-            delay(24L)
-        }
-        delay(120L)
-        loading = false
-    }
-
-    // Unified Round Loop: Countdown (25->0) -> 8s Bubble Spin -> Update Result -> 5s Auto Winner Page
+            delay(24L)    // Globally aligned daily rounds, following the Wild Party 5:00 AM reset.
+    // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
+    // 2s WIN marker + 700ms pause + 5s winner page = 40.7s per round.
     LaunchedEffect(loading) {
         if (!loading) {
-            var lastStopPos = 0
             val totalSlots = FR_WHEEL_SLOTS.size
+            val fruitSlotIndexes = FR_WHEEL_SLOTS.indices.filter {
+                FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT
+            }
+            var processedRound = -1
+            var roundWinningSlots = emptyList<Int>()
 
             while (true) {
-                // 1. Betting Countdown
-                showWinner = false
-                activeBubbles = emptyList()
-                trailBubbles = emptyList()
-                for (sec in 25 downTo 0) {
-                    timerSeconds = sec
-                    if (sec > 0) delay(1000L)
+                val now = System.currentTimeMillis()
+                val calendar = java.util.Calendar.getInstance().apply { timeInMillis = now }
+                if (calendar.get(java.util.Calendar.HOUR_OF_DAY) < 5) {
+                    calendar.add(java.util.Calendar.DAY_OF_YEAR, -1)
                 }
+                calendar.set(java.util.Calendar.HOUR_OF_DAY, 5)
+                calendar.set(java.util.Calendar.MINUTE, 0)
+                calendar.set(java.util.Calendar.SECOND, 0)
+                calendar.set(java.util.Calendar.MILLISECOND, 0)
+                val resetAt = calendar.timeInMillis
+                val elapsedMs = (now - resetAt).coerceAtLeast(0L)
+                val round = (elapsedMs / 40_700L).toInt() + 1
+                val cycleMs = elapsedMs % 40_700L
 
-                // 2. Multiple bubbles spin and stop one by one; every landed fruit wins.
-                val fruitSlotIndexes = FR_WHEEL_SLOTS.indices.filter {
-                    FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT
-                }
-                val bubbleCount = (2..3).random()
-                val roundWinningFruitIds = mutableListOf<Int>()
-                val landedBubbleSlots = mutableListOf<Int>()
-                val bubbleDurationMs = 8000L / bubbleCount
-
-                repeat(bubbleCount) {
-                    val targetSlot = fruitSlotIndexes.filterNot { it in landedBubbleSlots }.randomOrNull()
-                        ?: fruitSlotIndexes.random()
-                    val delta = (targetSlot - lastStopPos + totalSlots) % totalSlots
-                    val extraLaps = 3
-                    val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
-                    val stepDelays = buildSpinDelays(totalSteps = totalSteps, totalDurationMs = bubbleDurationMs)
-
-                    var currentPos = lastStopPos
-                    activeBubbles = landedBubbleSlots.toList() + currentPos
-                    for (step in 0 until totalSteps) {
-                        val prev1 = currentPos
-                        val prev2 = (currentPos - 1 + totalSlots) % totalSlots
-                        currentPos = (currentPos + 1) % totalSlots
-                        activeBubbles = landedBubbleSlots.toList() + currentPos
-                        trailBubbles = if (step < (totalSteps * 0.76f).toInt()) {
-                            listOf(prev1, prev2)
-                        } else {
-                            emptyList()
+                // The same round produces the same bubble count and winning fruit slots
+                // on every device, including devices that open the game mid-round.
+                if (processedRound != round) {
+                    processedRound = round
+                    val roundRandom = Random(round)
+                    val bubbleCount = roundRandom.nextInt(2, 4)
+                    val availableTargets = fruitSlotIndexes.toMutableList()
+                    var previousSlot = roundRandom.nextInt(totalSlots)
+                    val targets = mutableListOf<Int>()
+                    repeat(bubbleCount) {
+                        val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
+                        targets.add(target)
+                        previousSlot = target
+                    }
+                    roundWinningSlots = targets
+                    targets.forEach { slotIndex ->
+                        val fruitId = FR_WHEEL_SLOTS[slotIndex].fruitIndex
+                        resultHistory.add(0, fruits[fruitId])
+                        if (resultHistory.size > 8) {
+                            resultHistory.removeAt(resultHistory.lastIndex)
                         }
-                        delay(stepDelays[step])
-                    }
-                    trailBubbles = emptyList()
-                    lastStopPos = currentPos
-                    landedBubbleSlots.add(currentPos)
-                    val landedSlot = FR_WHEEL_SLOTS[currentPos]
-                    roundWinningFruitIds.add(landedSlot.fruitIndex)
-                    activeBubbles = landedBubbleSlots.toList()
-                }
-
-                // 3. Push winning fruit(s) to Result Patti (with NEW badge)
-                roundWinningFruitIds.forEach { fruitId ->
-                    resultHistory.add(0, fruits[fruitId])
-                    if (resultHistory.size > 8) {
-                        resultHistory.removeAt(resultHistory.lastIndex)
                     }
                 }
 
-                // Show the small WIN mark over each winning table fruit for 2 seconds.
-                winningSlots = landedBubbleSlots.toList()
-                delay(2000L)
-                winningSlots = emptyList()
+                when {
+                    cycleMs < 25_000L -> {
+                        timerSeconds = (25 - (cycleMs / 1000L).toInt()).coerceIn(0, 25)
+                        showWinner = false
+                        winningSlots = emptyList()
+                        activeBubbles = emptyList()
+                        trailBubbles = emptyList()
+                    }
 
-                // Keep the existing Winner Page timing unchanged.
-                delay(700L)
-                showRules = false
-                showSettings = false
-                showWinner = true
-                delay(5000L)
-                showWinner = false
+                    cycleMs < 33_000L -> {
+                        timerSeconds = 0
+                        showWinner = false
+                        winningSlots = emptyList()
+
+                        // Animate only once per round. If a user joins mid-spin, scale
+                        // the same spin path to the remaining global spin window.
+                        if (activeSpinRound != round) {
+                            activeSpinRound = round
+                            val roundRandom = Random(round)
+                            val bubbleCount = roundRandom.nextInt(2, 4)
+                            val availableTargets = fruitSlotIndexes.toMutableList()
+                            var currentPos = roundRandom.nextInt(totalSlots)
+                            val targets = mutableListOf<Int>()
+                            repeat(bubbleCount) {
+                                val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
+                                targets.add(target)
+                            }
+                            val remainingSpinMs = (33_000L - cycleMs).coerceAtLeast(1L)
+                            val bubbleDurationMs = (remainingSpinMs / bubbleCount).coerceAtLeast(1L)
+                            val landedBubbleSlots = mutableListOf<Int>()
+
+                            targets.forEach { targetSlot ->
+                                val delta = (targetSlot - currentPos + totalSlots) % totalSlots
+                                val extraLaps = 3
+                                val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
+                                val baseDelays = buildSpinDelays(totalSteps, 8_000L)
+                                val baseTotal = baseDelays.sum().coerceAtLeast(1L)
+                                val stepDelays = baseDelays.map { delayMs ->
+                                    (delayMs.toDouble() * bubbleDurationMs / baseTotal).toLong().coerceAtLeast(1L)
+                                }
+
+                                activeBubbles = landedBubbleSlots.toList() + currentPos
+                                for (step in 0 until totalSteps) {
+                                    val prev1 = currentPos
+                                    val prev2 = (currentPos - 1 + totalSlots) % totalSlots
+                                    currentPos = (currentPos + 1) % totalSlots
+                                    activeBubbles = landedBubbleSlots.toList() + currentPos
+                                    trailBubbles = if (step < (totalSteps * 0.76f).toInt()) {
+                                        listOf(prev1, prev2)
+                                    } else {
+                                        emptyList()
+                                    }
+                                    delay(stepDelays[step])
+                                }
+                                trailBubbles = emptyList()
+                                landedBubbleSlots.add(targetSlot)
+                                currentPos = targetSlot
+                                activeBubbles = landedBubbleSlots.toList()
+                            }
+                        }
+                    }
+
+                    cycleMs < 35_000L -> {
+                        timerSeconds = 0
+                        activeBubbles = emptyList()
+                        trailBubbles = emptyList()
+                        winningSlots = roundWinningSlots
+                        showWinner = false
+                    }
+
+                    cycleMs < 35_700L -> {
+                        timerSeconds = 0
+                        winningSlots = emptyList()
+                        showWinner = false
+                        activeBubbles = emptyList()
+                        trailBubbles = emptyList()
+                    }
+
+                    else -> {
+                        timerSeconds = 0
+                        winningSlots = emptyList()
+                        showRules = false
+                        showSettings = false
+                        showWinner = true
+                        activeBubbles = emptyList()
+                        trailBubbles = emptyList()
+                    }
+                }
+                delay(50L)
+            }
+        }
+    }
+             showWinner = false
             }
         }
     }
