@@ -18,6 +18,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -602,7 +603,27 @@ fun HomeScreen(
                 ) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().offset(y = (-8).dp).nestedScroll(pullRefreshConnection),
+                        modifier = Modifier.fillMaxSize().offset(y = (-8).dp).nestedScroll(pullRefreshConnection)
+                            .pointerInput(selectedCountry) {
+                                var horizontalDrag = 0f
+                                detectHorizontalDragGestures(
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        horizontalDrag += dragAmount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        val currentIndex = countryPills.indexOfFirst { it.value == selectedCountry }
+                                            .coerceAtLeast(0)
+                                        if (horizontalDrag <= -60f && currentIndex < countryPills.lastIndex) {
+                                            selectedCountry = countryPills[currentIndex + 1].value
+                                        } else if (horizontalDrag >= 60f && currentIndex > 0) {
+                                            selectedCountry = countryPills[currentIndex - 1].value
+                                        }
+                                        horizontalDrag = 0f
+                                    },
+                                    onDragCancel = { horizontalDrag = 0f }
+                                )
+                            },
                         contentPadding = PaddingValues(bottom = 80.dp)
                     ) {
                         item {
