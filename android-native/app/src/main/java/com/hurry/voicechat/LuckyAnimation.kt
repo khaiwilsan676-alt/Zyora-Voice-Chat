@@ -140,16 +140,12 @@ class LuckyAnimationController internal constructor(val roomId: String) {
     var comboPending by mutableStateOf(false)
     var lastComboPayload: JSONObject? by mutableStateOf(null)
     var displayMultiplier by mutableIntStateOf(1)
-    var pendingComboClicks by mutableIntStateOf(0)
     var activeGiftKey by mutableStateOf("")
 
     fun resetComboSyncState() {
         displayMultiplier = 1
-        pendingComboClicks = 0
         activeGiftKey = ""
     }
-    fun registerComboTap() { pendingComboClicks++ }
-    fun clearPendingComboTaps() { pendingComboClicks = 0 }
 
     fun recordOrigin(value: Offset) { origin = value }
     fun recordRootSize(value: IntSize) {
@@ -277,24 +273,13 @@ class LuckyAnimationController internal constructor(val roomId: String) {
 
         val activeCurrent = current!!
         val mergedMultiplier = if (showComboButton) {
-            if (pendingComboClicks > 0) {
-                pendingComboClicks =
-                    (pendingComboClicks - 1).coerceAtLeast(0)
-                // Combo taps already update the notification optimistically.
-                // A server acknowledgement confirms that count; it must not add
-                // another × on top of the user's actual tap.
-                maxOf(
-                    normalized.multiplier,
-                    activeCurrent.multiplier,
-                    displayMultiplier,
-                )
-            } else {
-                maxOf(
-                    normalized.multiplier,
-                    activeCurrent.multiplier,
-                    displayMultiplier,
-                )
-            }
+            // The tap updates the counter optimistically. Server echoes only
+            // confirm that value and must never advance it a second time.
+            maxOf(
+                normalized.multiplier,
+                activeCurrent.multiplier,
+                displayMultiplier,
+            )
         } else if (normalized.id != activeCurrent.id) {
             if (normalized.multiplier > activeCurrent.multiplier) {
                 normalized.multiplier
@@ -359,7 +344,6 @@ class LuckyAnimationController internal constructor(val roomId: String) {
     fun optimisticCombo() {
         val current = notice
         // Notification × follows the user's Combo taps immediately (initial gift = ×1).
-        // Keep pendingComboClicks until the matching server acknowledgement arrives.
         val nextMultiplier = (maxOf(displayMultiplier, current?.multiplier ?: 1) + 1)
             .coerceAtLeast(2)
         displayMultiplier = nextMultiplier
@@ -389,7 +373,6 @@ class LuckyAnimationController internal constructor(val roomId: String) {
         // Expiring the visible button must not make that acknowledgement look stale.
         comboExpiresAtMs = 0L
         lastComboPayload = null
-        pendingComboClicks = 0
         // Discard geometry-waiting flights when the combo window stops. A late
         // root-size callback must never replay gift images after the user has stopped.
         pendingFlightRequests.clear()
@@ -551,14 +534,10 @@ fun LuckyAnimationNotificationSlider(
             val previousMultiplier = controller.displayMultiplier
             val syncedMultiplier = if (freshStart) {
                 resetOnNextActive = false
-                controller.pendingComboClicks = 0
                 1
-            } else if (controller.pendingComboClicks > 0) {
-                controller.pendingComboClicks =
-                    (controller.pendingComboClicks - 1).coerceAtLeast(0)
-                // Each confirmed combo replay advances the visible multiplier once.
-                maxOf(notice.multiplier, previousMultiplier + 1).coerceAtLeast(1)
             } else {
+                // Notice changes and server acknowledgements only synchronize.
+                // The Combo click handler is the sole place that increments.
                 maxOf(notice.multiplier, previousMultiplier).coerceAtLeast(1)
             }
 
