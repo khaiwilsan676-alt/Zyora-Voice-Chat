@@ -521,7 +521,8 @@ private fun FrLoadingPage(
 @Composable
 private fun FrTopHeaderPatti(
     scores: List<String> = listOf("1.6K", "1.5K", "1.0K"),
-    onlineCount: String = "25",
+    onlineCount: String = "0",
+    onTop3Click: () -> Unit = {},
     onHelpClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onCloseClick: () -> Unit,
@@ -572,6 +573,8 @@ private fun FrTopHeaderPatti(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(tileShape)
+                    .clip(tileShape)
+                    .clickable(onClick = onTop3Click)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -1955,6 +1958,7 @@ private fun FrBottomDock(
 @Composable
 private fun FrWinnerDialog(
     winners: List<FrWinnerEntry> = FR_DUMMY_TOP3,
+    onDismiss: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(16.dp)
@@ -1978,7 +1982,7 @@ private fun FrWinnerDialog(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {}
+                onClick = onDismiss
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -2992,21 +2996,53 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             val totals = payload.optJSONArray("fruitTotals") ?: JSONArray()
             fruitTotals = List(8) { index -> totals.optLong(index, 0L).coerceAtLeast(0L) }
             roundTotalBet = payload.optLong("totalBet", fruitTotals.sum()).coerceAtLeast(0L)
-            onlinePlayers = payload.optInt("onlineCount", onlinePlayers).coerceAtLeast(0)
+        }
+        val onOnlineCount = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            onlinePlayers = payload.optInt("count", onlinePlayers).coerceAtLeast(0)
+        }
+        val onPreviousWinners = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            if (payload.optInt("round", -1) != latestRound - 1) return@Listener
+            val array = payload.optJSONArray("winners") ?: JSONArray()
+            val rankUrls = listOf(FR_RANK_1, FR_RANK_2, FR_RANK_3)
+            val colors = listOf(
+                listOf(Color(0xFF704531), Color(0xFF331B11)),
+                listOf(Color(0xFF474E78), Color(0xFF1F2238)),
+                listOf(Color(0xFF2D2D33), Color(0xFF0E0E12))
+            )
+            previousRoundWinners = List(minOf(3, array.length())) { index ->
+                val winner = array.optJSONObject(index) ?: JSONObject()
+                FrWinnerEntry(
+                    rankIconUrl = rankUrls[index],
+                    nickname = winner.optString("name", "User").ifBlank { "User" },
+                    reward = frFormatAmount(winner.optLong("win", 0L).coerceAtLeast(0L)),
+                    avatarColors = colors[index],
+                    avatarUrl = winner.optString("avatar").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                )
+            }
         }
         walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
         walletSocket?.on("wallet_balance_updated", onBalanceUpdated)
         walletSocket?.on("fruitrottle_round_bets", onRoundBets)
+        walletSocket?.on("fruitrottle_online_count", onOnlineCount)
+        walletSocket?.on("fruitparty_top_winners_v2", onPreviousWinners)
         if (walletSocket?.connected() == true) registerWallet() else walletSocket?.connect()
         onDispose {
             walletSocket?.off(Socket.EVENT_CONNECT, onConnect)
             walletSocket?.off("wallet_balance_updated", onBalanceUpdated)
             walletSocket?.off("fruitrottle_round_bets", onRoundBets)
+            walletSocket?.off("fruitrottle_online_count", onOnlineCount)
+            walletSocket?.off("fruitparty_top_winners_v2", onPreviousWinners)
+            walletSocket?.emit("fruitrottle_game_leave")
             walletSocket?.disconnect(); walletSocket?.close()
         }
     }
     LaunchedEffect(currentRound, walletSocket) {
-        if (currentRound > 0 && walletSocket?.connected() == true) walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
+        if (currentRound > 0 && walletSocket?.connected() == true) {
+            walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", currentRound))
+            walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", currentRound - 1))
+        }
     }
     LaunchedEffect(walletUserId) {
         if (walletUserId.isBlank()) return@LaunchedEffect
@@ -3648,6 +3684,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
                     // Row 1: Single Full-Width Top Header Patti (TOP3 at left + ?, Settings, Close PNGs at right)
                     FrTopHeaderPatti(
+                        scores = (previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 }).take(3).map { it.reward },
+                        onlineCount = "$onlinePlayers · R$currentRound",
+                        onTop3Click = { manualWinnerOpen = true },
                         onHelpClick = {
                             showSettings = false
                             showRules = true
@@ -3682,11 +3721,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     )
                     AsyncImage(
                         model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133209.png",
-                        contentDescription = null,
+                        contentDescription = "Previous round winners",
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(end = 10.dp, top = 46.dp)
-                            .size(30.dp),
+                            .size(30.dp)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { manualWinnerOpen = true },
                         contentScale = ContentScale.Fit
                     )
 
@@ -3695,7 +3735,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         selectedChipIndex = selectedChipIndex,
                         onSelectChip = { selectedChipIndex = it; playFruitChipClick() },
                         totalBet = roundTotalBet, mineBet = myRoundBet, userCoins = walletBalance,
-                        todayProfit = todayProfit, onRepeatClick = { repeatFruitBets() },
+                        todayProfit = todayProfit,
+                        bigWinnerName = previousRoundWinners.firstOrNull()?.nickname ?: "No winner yet",
+                        bigWinnerAmount = previousRoundWinners.firstOrNull()?.reward ?: "0",
+                        bigWinnerAvatar = previousRoundWinners.firstOrNull()?.avatarUrl.orEmpty(),
+                        onRepeatClick = { repeatFruitBets() },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
@@ -3718,8 +3762,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     }
 
                     // Auto 5-Second Winner Popup (Top 3 dummy users, no Cross icon, shining behind Rank PNG)
-                    if (showWinner) {
-                        FrWinnerDialog()
+                    if (showWinner || manualWinnerOpen) {
+                        FrWinnerDialog(
+                            winners = previousRoundWinners.ifEmpty { FR_DUMMY_TOP3 },
+                            onDismiss = { manualWinnerOpen = false }
+                        )
                     }
                 }
             }
