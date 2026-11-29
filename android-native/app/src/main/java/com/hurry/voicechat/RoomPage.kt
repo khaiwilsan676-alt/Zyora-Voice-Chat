@@ -1672,7 +1672,7 @@ fun RoomPage(
                     // A late acknowledgement for a combo tap that was already
                     // allowed to expire must not reopen the button or restart a
                     // fresh five-second sending window.
-                    if (showLuckyComboButton) {
+                    if (showLuckyComboButton && !isStaleInitialOwnAck) {
                         lastLuckyComboPayload = JSONObject(payload.toString())
                         luckyComboTimeLeft = 5
                         luckyAnimation.comboExpiresAtMs = System.currentTimeMillis() + 5_000L
