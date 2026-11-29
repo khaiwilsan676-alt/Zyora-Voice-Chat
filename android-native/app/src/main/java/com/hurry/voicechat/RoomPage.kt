@@ -514,18 +514,17 @@ fun RoomPage(
             ((digest[1].toLong() and 0xFFL) shl 16) or
             ((digest[2].toLong() and 0xFFL) shl 8) or
             (digest[3].toLong() and 0xFFL)
-        val roll = unsignedRoll.toDouble() / 4294967295.0 * 100.0
+        val roll = unsignedRoll.toDouble() / 4294967295.0 * 10000.0
+        // Keep the exact payout table used by Zyora-Server; the transfer ID
+        // deterministically selects the result so it can render on the tap frame.
         val multiplier = when {
-            roll < 10.0 -> 1
-            roll < 18.0 -> 2
-            roll < 26.0 -> 4
-            roll < 30.0 -> 5
-            roll < 33.0 -> 10
-            roll < 35.0 -> 15
-            roll < 37.0 -> 20
-            roll < 37.8 -> 50
-            roll < 38.6 -> 100
-            else -> 0
+            roll < 1500.0 -> 0
+            roll < 2500.0 -> 25
+            roll < 4000.0 -> 50
+            roll < 6000.0 -> 75
+            roll < 8500.0 -> 100
+            roll < 9500.0 -> 150
+            else -> 200
         }
         if (multiplier <= 0) return
         val reward = spentAmount * multiplier.toLong()
