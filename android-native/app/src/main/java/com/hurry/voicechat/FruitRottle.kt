@@ -2006,7 +2006,7 @@ private fun FrSettingSlider(
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, maxWidth))
+                        .width((thumbOffsetDp + thumbWidth / 2).coerceIn(0.dp, this@BoxWithConstraints.maxWidth))
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.verticalGradient(
