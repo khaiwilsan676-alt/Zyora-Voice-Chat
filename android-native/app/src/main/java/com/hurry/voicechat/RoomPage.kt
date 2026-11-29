@@ -517,13 +517,15 @@ fun RoomPage(
         val roll = unsignedRoll.toDouble() / 4294967295.0 * 10000.0
         // Keep the exact payout table used by Zyora-Server; the transfer ID
         // deterministically selects the result so it can render on the tap frame.
+        // Rewards are intentionally occasional: average about one win per 8 sends.
+        // The transfer-ID hash creates irregular gaps and matches the server result.
         val multiplier = when {
-            roll < 1500.0 -> 0
-            roll < 2500.0 -> 25
-            roll < 4000.0 -> 50
-            roll < 6000.0 -> 75
-            roll < 8500.0 -> 100
-            roll < 9500.0 -> 150
+            roll < 8750.0 -> 0
+            roll < 8897.0 -> 25
+            roll < 9118.0 -> 50
+            roll < 9412.0 -> 75
+            roll < 9780.0 -> 100
+            roll < 9927.0 -> 150
             else -> 200
         }
         if (multiplier <= 0) return
