@@ -152,7 +152,7 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState();var data by remember{mutableStateOf(RoomSupportSnapshot())};var token by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
- LaunchedEffect(Unit){try{token=roomSupportToken();data=parseRoomSupport(roomSupportRequest("GET",token))}catch(e:Exception){onShowPopup(e.message?:"Could not load your room")}finally{loading=false}}
+ LaunchedEffect(Unit){try{token=roomSupportToken();data=parseRoomSupport(roomSupportRequest("GET",token));loading=false;while(true){delay(15000);try{data=parseRoomSupport(roomSupportRequest("GET",token))}catch(_:Exception){}}}catch(e:Exception){onShowPopup(e.message?:"Could not load your room")}finally{loading=false}}
  Column(Modifier.fillMaxSize().verticalScroll(scroll)){
   Box(Modifier.fillMaxWidth()){
    AsyncImage(model=ROOM_SUPPORT_HEADER,contentDescription=null,modifier=Modifier.fillMaxWidth().drawWithCache{val g=Brush.verticalGradient(listOf(Color.Transparent,bgColor),startY=size.height*.9f,endY=size.height);onDrawWithContent{drawContent();drawRect(g,blendMode=BlendMode.SrcOver)}},contentScale=ContentScale.FillWidth)
