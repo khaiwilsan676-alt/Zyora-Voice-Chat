@@ -869,6 +869,10 @@ fun NativeChatScreen(
     val isOfficial = name == "Zyora Team" || name == "Zyora System"
     var directSocket by remember(receiverId, currentUserId) { mutableStateOf<Socket?>(null) }
     var chatRegistered by remember(receiverId, currentUserId) { mutableStateOf(false) }
+    var reconnectNoticeShown by remember(receiverId, currentUserId) { mutableStateOf(false) }
+    LaunchedEffect(chatRegistered) {
+        if (chatRegistered) reconnectNoticeShown = false
+    }
     var peerOnline by remember(receiverId) { mutableStateOf(false) }
     var peerRoomId by remember(receiverId) { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
@@ -1008,7 +1012,10 @@ fun NativeChatScreen(
                         val socket = directSocket
                         if (!chatRegistered || socket == null || !socket.connected()) {
                             socket?.connect()
-                            android.widget.Toast.makeText(context, "Chat is reconnecting. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+                            if (!reconnectNoticeShown) {
+                                reconnectNoticeShown = true
+                                android.widget.Toast.makeText(context, "Chat is reconnecting. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                             return@launch
                         }
                         val messageId = "${currentAccountId}_${java.util.UUID.randomUUID()}"
