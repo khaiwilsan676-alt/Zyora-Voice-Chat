@@ -3009,6 +3009,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             progress = step / 100f
             delay(24L)
         }
+        loading = false
     }
 
     // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
