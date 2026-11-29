@@ -3498,16 +3498,19 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                             end = if (index == 3) 10.dp else 0.dp
                                                         )
                                                     )
-                                                    AsyncImage(
-                                                        model = fruits[index],
-                                                        contentDescription = null,
+                                                    Box(
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
                                                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index) }
                                                             .padding(horizontal = 4.dp, vertical = 1.dp),
-                                                        contentScale = ContentScale.Fit
-                                                    )
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        AsyncImage(fruits[index], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                                        if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index }) {
+                                                            AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                        }
+                                                    }
                                                     FrZeroRow(
                                                         totalBet = fruitTotals[index], mineBet = myBets[index],
                                                         onClick = { placeFruitBet(index) }
@@ -3534,16 +3537,19 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                         totalBet = fruitTotals[index + 4], mineBet = myBets[index + 4],
                                                         onClick = { placeFruitBet(index + 4) }
                                                     )
-                                                    AsyncImage(
-                                                        model = fruits[index + 4],
-                                                        contentDescription = null,
+                                                    Box(
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
                                                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index + 4) }
                                                             .padding(horizontal = 4.dp, vertical = 1.dp),
-                                                        contentScale = ContentScale.Fit
-                                                    )
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        AsyncImage(fruits[index + 4], null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                                        if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index + 4 }) {
+                                                            AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
+                                                        }
+                                                    }
                                                     FrMultiplierText(
                                                         text = mult,
                                                         modifier = Modifier.padding(
@@ -3617,57 +3623,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         )
                                     }
 
-                                    // Small WIN image with shining rays, centered on each winning fruit.
-                                    winningSlots.forEach { slotIdx ->
-                                        val slot = FR_WHEEL_SLOTS[slotIdx]
-                                        val markSize = (tableW * 0.068f).coerceIn(18.dp, 26.dp)
-                                        val glowSize = markSize * 1.65f
-                                        Box(
-                                            modifier = Modifier
-                                                .offset(
-                                                    x = tableW * slot.xFrac - glowSize / 2,
-                                                    y = tableH * slot.yFrac - glowSize / 2
-                                                )
-                                                .size(glowSize),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Canvas(Modifier.fillMaxSize()) {
-                                                val c = Offset(size.width / 2f, size.height / 2f)
-                                                val radius = size.minDimension * 0.5f
-                                                drawCircle(
-                                                    brush = Brush.radialGradient(
-                                                        colors = listOf(
-                                                            Color(0xFFFFF4A8).copy(alpha = 0.95f),
-                                                            Color(0xFFFFC928).copy(alpha = 0.48f),
-                                                            Color.Transparent
-                                                        ),
-                                                        center = c,
-                                                        radius = radius
-                                                    ),
-                                                    radius = radius,
-                                                    center = c
-                                                )
-                                                for (ray in 0 until 8) {
-                                                    val angle = ray * (Math.PI / 4.0)
-                                                    val inner = radius * 0.48f
-                                                    val outer = radius * 0.95f
-                                                    drawLine(
-                                                        color = Color(0xFFFFE98A).copy(alpha = 0.82f),
-                                                        start = Offset(c.x + kotlin.math.cos(angle).toFloat() * inner, c.y + kotlin.math.sin(angle).toFloat() * inner),
-                                                        end = Offset(c.x + kotlin.math.cos(angle).toFloat() * outer, c.y + kotlin.math.sin(angle).toFloat() * outer),
-                                                        strokeWidth = 1.2.dp.toPx(),
-                                                        cap = StrokeCap.Round
-                                                    )
-                                                }
-                                            }
-                                            AsyncImage(
-                                                model = FR_WIN_MARK,
-                                                contentDescription = "WIN",
-                                                modifier = Modifier.size(markSize),
-                                                contentScale = ContentScale.Fit
-                                            )
-                                        }
-                                    }
+
                                 }
                             }
                         }
