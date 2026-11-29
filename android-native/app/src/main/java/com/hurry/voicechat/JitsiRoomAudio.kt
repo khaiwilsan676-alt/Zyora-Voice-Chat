@@ -243,10 +243,6 @@ fun JitsiRoomAudio(
                 failCaptureStart()
                 return
             }
-            if (communicationRecorder == null) {
-                // The fallback is deliberately limited to recorder initialization;
-                // Bluetooth device selection below remains exactly as before.
-            }
             recorder = created
             // Prefer a connected Bluetooth headset microphone when Android exposes
             // one as an input device. Do not force SCO/communication mode: room
