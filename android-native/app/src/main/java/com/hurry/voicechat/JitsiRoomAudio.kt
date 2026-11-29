@@ -216,22 +216,36 @@ fun JitsiRoomAudio(
                 failCaptureStart()
                 return
             }
-            val created = runCatching {
+            val recordBufferSize = maxOf(minBuffer * 2, ROOM_VOICE_FRAME_BYTES * 4)
+            // Keep the existing voice-optimized source as the primary path. Some
+            // devices intermittently fail to initialize VOICE_COMMUNICATION; fall
+            // back to the normal mic source only in that case so capture can recover.
+            val communicationRecorder = runCatching {
                 AudioRecord(
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                     ROOM_VOICE_SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
-                    maxOf(minBuffer * 2, ROOM_VOICE_FRAME_BYTES * 4)
+                    recordBufferSize
                 )
-            }.getOrNull() ?: run {
+            }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+            val created = communicationRecorder ?: run {
+                runCatching {
+                    AudioRecord(
+                        MediaRecorder.AudioSource.MIC,
+                        ROOM_VOICE_SAMPLE_RATE,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        recordBufferSize
+                    )
+                }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+            } ?: run {
                 failCaptureStart()
                 return
             }
-            if (created.state != AudioRecord.STATE_INITIALIZED) {
-                created.release()
-                failCaptureStart()
-                return
+            if (communicationRecorder == null) {
+                // The fallback is deliberately limited to recorder initialization;
+                // Bluetooth device selection below remains exactly as before.
             }
             recorder = created
             // Prefer a connected Bluetooth headset microphone when Android exposes
