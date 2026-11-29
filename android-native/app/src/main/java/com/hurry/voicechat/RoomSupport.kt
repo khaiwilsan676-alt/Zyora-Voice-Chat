@@ -45,6 +45,16 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.TimeZone
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 // GitHub Raw URLs for your images
 private const val ROOM_SUPPORT_HEADER = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261018_165235.png"
@@ -104,154 +114,61 @@ fun RoomSupport(onBack: () -> Unit) {
     }
 }
 
+
+private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
+private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
+ val user=FirebaseAuth.getInstance().currentUser
+ if(user==null){c.resumeWithException(IllegalStateException("Please sign in again"));return@suspendCancellableCoroutine}
+ user.getIdToken(false).addOnCompleteListener{t->if(t.isSuccessful){val v=t.result?.token.orEmpty();if(v.isNotBlank())c.resume(v)else c.resumeWithException(IllegalStateException("Authentication token missing"))}else c.resumeWithException(t.exception?:IllegalStateException("Authentication failed"))}
+}
+private suspend fun roomSupportRequest(method:String,token:String,body:JSONObject?=null):JSONObject=withContext(Dispatchers.IO){
+ val endpoint=if(method=="GET")"me" else "partner"
+ val c=(URL("https://zyora-server.onrender.com/api/room-support/"+endpoint).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Accept","application/json");if(body!=null){doOutput=true;setRequestProperty("Content-Type","application/json; charset=utf-8")}}
+ try{if(body!=null)c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))};val code=c.responseCode;val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty();val j=if(raw.isBlank())JSONObject()else JSONObject(raw);if(code !in 200..299||!j.optBoolean("success",false))throw IllegalStateException(j.optString("error").ifBlank{"Room Support request failed ("+code+")"});j}finally{c.disconnect()}
+}
+private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
+ val c=j.optJSONObject("current")?:JSONObject();val p=j.optJSONObject("last")?:JSONObject();val r=j.optJSONObject("room")?:JSONObject();val a=j.optJSONArray("partners")
+ val partners=(0 until (a?.length()?:0)).mapNotNull{i->val x=a?.optJSONObject(i)?:return@mapNotNull null;val id=x.optString("accountId").ifBlank{x.optString("uid")};if(id.isBlank())null else PartnerData(id,x.optString("name","User"),x.optString("avatarUrl"))}
+ val v=c.optInt("visitors");val coins=c.optLong("roomCoins");val targets=j.optJSONArray("targets")
+ val slots=(0 until (targets?.length()?:0)).mapNotNull{targets?.optJSONObject(it)}.filter{v>=it.optInt("visitors")&&coins>=it.optLong("roomCoins")}.maxOfOrNull{it.optInt("partners")}?:1
+ return RoomSupportSnapshot(r.optString("id"),r.optString("name","My Room"),v,coins,p.optInt("visitors"),p.optLong("roomCoins"),j.optInt("level"),j.optLong("reward"),slots.coerceIn(1,12),partners)
+}
+private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.format(java.util.Locale.US,"%.2fB",v/1_000_000_000.0);v>=1_000_000->String.format(java.util.Locale.US,"%.2fM",v/1_000_000.0);v>=1_000->String.format(java.util.Locale.US,"%.1fK",v/1_000.0);else->v.toString()}
+
 // ==========================================
 // 1. ROOM SUPPORT PAGE 
 // ==========================================
 @Composable
-fun RoomSupportContent(bgColor: Color, onShowPopup: (String) -> Unit, onBack: () -> Unit) {
-    val scrollState = rememberScrollState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-    ) {
-        // Box banaya taaki Back icon image ke upar rahe aur dono sath mein scroll ho
-        Box(modifier = Modifier.fillMaxWidth()) {
-            AsyncImage(
-                model = ROOM_SUPPORT_HEADER,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .drawWithCache {
-                        val gradient = Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, bgColor),
-                            startY = size.height * 0.90f, 
-                            endY = size.height
-                        )
-                        onDrawWithContent {
-                            drawContent()
-                            drawRect(gradient, blendMode = BlendMode.SrcOver)
-                        }
-                    },
-                contentScale = ContentScale.FillWidth 
-            )
-
-            // Back Icon ab float nahi hoga, page scroll ke sath upar jayega
-            AsyncImage(
-                model = ROOM_SUPPORT_BACK_ICON,
-                contentDescription = "Back",
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .size(34.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onBack() },
-                contentScale = ContentScale.Fit
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset(y = (-30).dp) 
-                .padding(horizontal = 10.dp)
-        ) {
-            RoomStatsTable()
-            Spacer(modifier = Modifier.height(16.dp))
-            ThisWeekCountdownCard(onShowPopup = onShowPopup)
-            Spacer(modifier = Modifier.height(16.dp))
-            TargetRewardTable()
-            Spacer(modifier = Modifier.height(16.dp))
-            RewardCountdownCard()
-            Spacer(modifier = Modifier.height(24.dp))
-            RulesSection()
-        }
-        Spacer(modifier = Modifier.height(32.dp))
-    }
+fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
+ val scroll=rememberScrollState();var data by remember{mutableStateOf(RoomSupportSnapshot())};var token by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
+ LaunchedEffect(Unit){try{token=roomSupportToken();data=parseRoomSupport(roomSupportRequest("GET",token))}catch(e:Exception){onShowPopup(e.message?:"Could not load your room")}finally{loading=false}}
+ Column(Modifier.fillMaxSize().verticalScroll(scroll)){
+  Box(Modifier.fillMaxWidth()){
+   AsyncImage(model=ROOM_SUPPORT_HEADER,contentDescription=null,modifier=Modifier.fillMaxWidth().drawWithCache{val g=Brush.verticalGradient(listOf(Color.Transparent,bgColor),startY=size.height*.9f,endY=size.height);onDrawWithContent{drawContent();drawRect(g,blendMode=BlendMode.SrcOver)}},contentScale=ContentScale.FillWidth)
+   AsyncImage(model=ROOM_SUPPORT_BACK_ICON,contentDescription="Back",modifier=Modifier.statusBarsPadding().padding(16.dp).size(34.dp).clickable(interactionSource=remember{MutableInteractionSource()},indication=null){onBack()},contentScale=ContentScale.Fit)
+  }
+  Column(Modifier.fillMaxWidth().offset(y=(-30).dp).padding(horizontal=10.dp)){
+   RoomStatsTable(data);Spacer(Modifier.height(16.dp))
+   ThisWeekCountdownCard(onShowPopup,data){id->if(token.isBlank())throw IllegalStateException("Please sign in again");roomSupportRequest("POST",token,JSONObject().put("accountId",id));data=parseRoomSupport(roomSupportRequest("GET",token))}
+   Spacer(Modifier.height(16.dp));TargetRewardTable();Spacer(Modifier.height(16.dp));RewardCountdownCard();Spacer(Modifier.height(24.dp));RulesSection()
+  }
+  if(loading)Text("Loading your room data...",color=Color.White,modifier=Modifier.padding(16.dp))
+  Spacer(Modifier.height(32.dp))
+ }
 }
-
-// ==========================================
-// Components (Baki All Logics Untouched)
-// ==========================================
-
 @Composable
-fun RoomStatsTable() {
-    val borderColor = Color(0xFF388FC2)
-    val headerBg = Brush.verticalGradient(listOf(Color(0xFFFFF0C5), Color(0xFFFFE0A0)))
-    val tableBgSolid = Color(0xFF104B7A)
-    val textColorLight = Color(0xFFE2EAF0)
-    val titleColor = Color(0xFF155B91)
-    val mdCorner = RoundedCornerShape(12.dp)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(2.dp, borderColor, mdCorner)
-            .clip(mdCorner)
-            .background(tableBgSolid)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(headerBg)
-                .padding(vertical = 6.dp), 
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "My Room",
-                color = titleColor,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Divider(thickness = 2.dp, color = borderColor)
-
-        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Box(modifier = Modifier.weight(1f))
-            VerticalDivider(borderColor)
-            HeaderCell("Room\nLevel", Modifier.weight(1f), textColorLight)
-            VerticalDivider(borderColor)
-            HeaderCell("Reward\nCoins", Modifier.weight(1f), textColorLight)
-            VerticalDivider(borderColor)
-            HeaderCell("Room\nVisitors", Modifier.weight(1f), textColorLight)
-            VerticalDivider(borderColor)
-            HeaderCell("Room\nCoins", Modifier.weight(1f), textColorLight)
-        }
-
-        Divider(thickness = 2.dp, color = borderColor)
-
-        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            HeaderCell("This\nweek", Modifier.weight(1f), textColorLight, 11.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-        }
-
-        Divider(thickness = 2.dp, color = borderColor)
-
-        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            HeaderCell("Last\nweek", Modifier.weight(1f), textColorLight, 11.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-            VerticalDivider(borderColor)
-            ValueCell("0", Modifier.weight(1f), textColorLight, 14.sp)
-        }
-    }
+private fun RoomStatsTable(data:RoomSupportSnapshot){
+ val border=Color(0xFF388FC2);val header=Brush.verticalGradient(listOf(Color(0xFFFFF0C5),Color(0xFFFFE0A0)));val bg=Color(0xFF104B7A);val fg=Color(0xFFE2EAF0);val curve=RoundedCornerShape(12.dp)
+ Column(Modifier.fillMaxWidth().border(2.dp,border,curve).clip(curve).background(bg)){
+  Box(Modifier.fillMaxWidth().background(header).padding(vertical=6.dp),contentAlignment=Alignment.Center){Text(data.roomName.ifBlank{"My Room"},color=Color(0xFF155B91),fontSize=20.sp,fontWeight=FontWeight.Bold)}
+  Divider(thickness=2.dp,color=border)
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){Box(Modifier.weight(1f));VerticalDivider(border);HeaderCell("Room\nLevel",Modifier.weight(1f),fg);VerticalDivider(border);HeaderCell("Reward\nCoins",Modifier.weight(1f),fg);VerticalDivider(border);HeaderCell("Room\nVisitors",Modifier.weight(1f),fg);VerticalDivider(border);HeaderCell("Room\nCoins",Modifier.weight(1f),fg)}
+  Divider(thickness=2.dp,color=border)
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){HeaderCell("This\nweek",Modifier.weight(1f),fg,11.sp);VerticalDivider(border);ValueCell(data.level.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.reward),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(data.visitors.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.roomCoins),Modifier.weight(1f),fg,14.sp)}
+  Divider(thickness=2.dp,color=border)
+  Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)){HeaderCell("Last\nweek",Modifier.weight(1f),fg,11.sp);VerticalDivider(border);ValueCell("-",Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell("-",Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(data.lastVisitors.toString(),Modifier.weight(1f),fg,14.sp);VerticalDivider(border);ValueCell(roomSupportCoinLabel(data.lastRoomCoins),Modifier.weight(1f),fg,14.sp)}
+ }
 }
-
 @Composable
 fun RewardCountdownCard() {
     var timeLeftInSeconds by remember { mutableLongStateOf(calculateSecondsUntilNextWednesday()) }
@@ -421,315 +338,47 @@ fun TargetRewardTable() {
 data class PartnerData(val id: String, val name: String, val avatarUrl: String)
 
 @Composable
-fun ThisWeekCountdownCard(onShowPopup: (String) -> Unit) {
-    var timeLeftInSeconds by remember { mutableLongStateOf(7 * 24 * 60 * 60L) }
-
-    LaunchedEffect(Unit) {
-        while (timeLeftInSeconds > 0) {
-            delay(1000L)
-            timeLeftInSeconds--
-        }
+private fun ThisWeekCountdownCard(onShowPopup:(String)->Unit,data:RoomSupportSnapshot,onAddPartner:suspend(String)->Unit){
+ var remaining by remember{mutableLongStateOf(calculateSecondsUntilNextWednesday())};LaunchedEffect(Unit){while(remaining>0){delay(1000);remaining=calculateSecondsUntilNextWednesday()}}
+ val d=remaining/86400;val h=(remaining%86400)/3600;val m=(remaining%3600)/60;val s=remaining%60
+ val time=d.toString()+"Day "+h.toString().padStart(2,'0')+":"+m.toString().padStart(2,'0')+":"+s.toString().padStart(2,'0')
+ val border=Color(0xFF438CC1);val header=Brush.verticalGradient(listOf(Color(0xFFFFF0C9),Color(0xFFFFE2A0)));val bg=Color(0xFF0D4880);val curve=RoundedCornerShape(12.dp)
+ val partners=remember{mutableStateListOf<PartnerData>()};LaunchedEffect(data.partners){partners.clear();partners.addAll(data.partners)}
+ var search by remember{mutableStateOf(false)};var confirm by remember{mutableStateOf(false)};var query by remember{mutableStateOf("")};var pending by remember{mutableStateOf("")};var adding by remember{mutableStateOf(false)}
+ val scope=rememberCoroutineScope();val slots=maxOf(1,data.requiredPartners,partners.size).coerceAtMost(12)
+ Column(Modifier.fillMaxWidth().border(2.dp,border,curve).clip(curve)){
+  Row(Modifier.fillMaxWidth().background(header).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+   Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AccessTime,contentDescription="Clock",tint=Color(0xFF155B91),modifier=Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("This week countdown",color=Color(0xFF155B91),fontSize=15.sp,fontWeight=FontWeight.Bold)}
+   Text(time,color=Color(0xFFD83D1D),fontSize=16.sp,fontWeight=FontWeight.Bold)
+  }
+  Column(Modifier.fillMaxWidth().background(bg).padding(16.dp)){
+   Text("Room Partners for the previous week can be filled in every Monday 00:00 to Tuesday 24:00 (UTC +5.30), and rewards will be sent out every Wednesday.",color=Color(0xFFEAF5FF),fontSize=13.sp,textAlign=TextAlign.Center,lineHeight=18.sp,modifier=Modifier.fillMaxWidth())
+   Spacer(Modifier.height(16.dp))
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.Top){
+    (0 until slots).forEach{i->val p=partners.getOrNull(i);Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally){
+     if(p!=null){AsyncImage(model=p.avatarUrl,contentDescription="Partner Avatar",modifier=Modifier.size(45.dp).clip(CircleShape).border(1.5.dp,border,CircleShape),contentScale=ContentScale.Crop);Spacer(Modifier.height(4.dp));Text(p.name,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
+     else Box(Modifier.size(45.dp).clip(RoundedCornerShape(6.dp)).background(border.copy(alpha=.45f)).border(1.dp,border,RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center){Text("Partner",color=Color.White,fontSize=9.sp)}
+    }}
+    if(partners.size<slots)Box(Modifier.size(60.dp).clip(RoundedCornerShape(6.dp)).background(border).clickable{if(isMondayOrTuesday()){query="";search=true}else onShowPopup("Fill-in Time not Yet")},contentAlignment=Alignment.Center){
+     Box(Modifier.size(26.dp).border(1.5.dp,Color.White,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,contentDescription="Add Partner",tint=Color.White,modifier=Modifier.size(16.dp))}
     }
-
-    val days = timeLeftInSeconds / (24 * 3600)
-    val hours = (timeLeftInSeconds % (24 * 3600)) / 3600
-    val minutes = (timeLeftInSeconds % 3600) / 60
-    val seconds = timeLeftInSeconds % 60
-
-    val timeString = "${days}Day ${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-
-    val borderColor = Color(0xFF438CC1)
-    val headerGradient = Brush.verticalGradient(listOf(Color(0xFFFFF0C9), Color(0xFFFFE2A0)))
-    val bodyBgSolid = Color(0xFF0D4880)
-    val mdCorner = RoundedCornerShape(12.dp)
-    val smallCurve = RoundedCornerShape(6.dp) // + wale card ka curve kam kiya
-
-    // Check karega agar aaj Monday ya Tuesday hai
-    val canAddPartner = remember { isMondayOrTuesday() }
-
-    // Dialog aur Partners ka State Management
-    val partnersList = remember { mutableStateListOf<PartnerData?>(null, null, null) }
-    var showSearchDialog by remember { mutableStateOf(false) }
-    var showConfirmDialog by remember { mutableStateOf(false) }
-    var currentSlotIndex by remember { mutableStateOf(-1) }
-    var searchQuery by remember { mutableStateOf("") }
-    var pendingPartner by remember { mutableStateOf<PartnerData?>(null) } // Temp hold karne k liye
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(2.dp, borderColor, mdCorner)
-            .clip(mdCorner)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(headerGradient)
-                .padding(horizontal = 12.dp, vertical = 6.dp), 
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.AccessTime,
-                    contentDescription = "Clock",
-                    tint = Color(0xFF155B91), 
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "This week countdown",
-                    color = Color(0xFF155B91), 
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            
-            Text(
-                text = timeString,
-                color = Color(0xFFD83D1D),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(bodyBgSolid)
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "Room Partners for the previous week can be filled in every Monday 00:00 to Tuesday 24:00 (UTC +5.30), and rewards will be sent out every Wednesday.",
-                color = Color(0xFFEAF5FF),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 18.sp,
-                modifier = Modifier.fillMaxWidth()
-            )
-            
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // 3 Cards / Partners Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                partnersList.forEachIndexed { index, partner ->
-                    if (partner == null) {
-                        // Empty State (Curve kam kiya yahan smallCurve use karke)
-                        Box(
-                            modifier = Modifier
-                                .size(60.dp)
-                                .clip(smallCurve) 
-                                .background(borderColor)
-                                .clickable {
-                                    if (canAddPartner) {
-                                        currentSlotIndex = index
-                                        searchQuery = "" // Input clear kar diya pichla
-                                        showSearchDialog = true
-                                    } else {
-                                        onShowPopup("Fill-in Time not Yet")
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .border(1.5.dp, Color.White, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add Partner",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        // Jab Partner Add ho jaye: Avatar or Niche uska naam
-                        Column(
-                            modifier = Modifier.width(60.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            AsyncImage(
-                                model = partner.avatarUrl,
-                                contentDescription = "Partner Avatar",
-                                modifier = Modifier
-                                    .size(45.dp)
-                                    .clip(CircleShape)
-                                    .border(1.5.dp, borderColor, CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = partner.name,
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 1. Center Search Dialog (Top heading "Partner")
-    if (showSearchDialog) {
-        Dialog(onDismissRequest = { showSearchDialog = false }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(mdCorner)
-                    .background(bodyBgSolid) // Same Table ka color
-                    .border(2.dp, borderColor, mdCorner)
-                    .padding(16.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Partner",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search by ID...", color = Color.Gray) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = borderColor, // Border same ussi color ka
-                            unfocusedBorderColor = borderColor,
-                            cursorColor = Color.White
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    if (searchQuery.isNotBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AsyncImage(
-                                model = "https://ui-avatars.com/api/?name=${searchQuery}&background=random",
-                                contentDescription = "Search Avatar",
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, borderColor, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            
-                            Text(
-                                text = "User $searchQuery",
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            
-                            // Right Side Blue Add Button
-                            Text(
-                                text = "Add",
-                                color = borderColor, 
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clickable {
-                                        // Directly add nai karna, Confirm dialog show karna hai
-                                        pendingPartner = PartnerData(
-                                            id = searchQuery,
-                                            name = "User $searchQuery",
-                                            avatarUrl = "https://ui-avatars.com/api/?name=${searchQuery}&background=random"
-                                        )
-                                        showSearchDialog = false
-                                        showConfirmDialog = true
-                                    }
-                                    .padding(8.dp) 
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 2. Center Confirmation Dialog (Top heading "Tips")
-    if (showConfirmDialog) {
-        Dialog(onDismissRequest = { showConfirmDialog = false }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(mdCorner)
-                    .background(bodyBgSolid)
-                    .border(2.dp, borderColor, mdCorner)
-                    .padding(20.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Tips",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    Text(
-                        text = "If you add partner, then you can't remove",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Text(
-                            text = "Cancel",
-                            color = Color.Gray,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { 
-                                showConfirmDialog = false
-                                pendingPartner = null 
-                            }.padding(8.dp)
-                        )
-                        
-                        Text(
-                            text = "Confirm",
-                            color = borderColor,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { 
-                                // Yahan aake actual mein add hoga
-                                pendingPartner?.let {
-                                    partnersList[currentSlotIndex] = it
-                                }
-                                showConfirmDialog = false
-                                pendingPartner = null
-                            }.padding(8.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
+   }
+  }
+ }
+ if(search)Dialog(onDismissRequest={if(!adding)search=false}){Box(Modifier.fillMaxWidth().clip(curve).background(bg).border(2.dp,border,curve).padding(16.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){
+  Text("Partner",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(16.dp))
+  OutlinedTextField(value=query,onValueChange={query=it.filter(Char::isDigit).take(24)},placeholder={Text("Search by Zyora ID...",color=Color.Gray)},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(12.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=border,unfocusedBorderColor=border,cursorColor=Color.White))
+  Spacer(Modifier.height(12.dp));Text("ID will be verified against real Zyora users.",color=Color.White.copy(alpha=.8f),fontSize=12.sp)
+  Text("Continue",color=border,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable{if(query.isBlank())onShowPopup("Enter Zyora ID")else{pending=query;search=false;confirm=true}}.padding(10.dp))
+ }}}
+ if(confirm)Dialog(onDismissRequest={if(!adding)confirm=false}){Box(Modifier.fillMaxWidth().clip(curve).background(bg).border(2.dp,border,curve).padding(20.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){
+  Text("Tips",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(12.dp));Text("If you add partner, then you can't remove",color=Color.White,fontSize=14.sp,textAlign=TextAlign.Center);Spacer(Modifier.height(24.dp))
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+   Text("Cancel",color=Color.Gray,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable(enabled=!adding){confirm=false}.padding(8.dp))
+   Text(if(adding)"Adding..." else "Confirm",color=border,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable(enabled=!adding){adding=true;scope.launch{try{onAddPartner(pending);confirm=false;onShowPopup("Partner added")}catch(e:Exception){onShowPopup(e.message?:"Could not add partner")}finally{adding=false}}}.padding(8.dp))
+  }
+ }}}
 }
-
 @Composable
 fun RulesSection() {
     val textColor = Color(0xFFEAF5FF)
