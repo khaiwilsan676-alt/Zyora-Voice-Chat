@@ -139,6 +139,7 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 // ==========================================
 // 1. ROOM SUPPORT PAGE 
 // ==========================================
+// Authenticated owner-only live Room Support page; never renders another room's data.
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState();var data by remember{mutableStateOf(RoomSupportSnapshot())};var token by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
