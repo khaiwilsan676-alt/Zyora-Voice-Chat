@@ -1576,37 +1576,41 @@ fun RoomPage(
                 val isLuckyComboChat = isLuckyGiftChat && payload.optBoolean("comboReplay", false)
                 mainHandler.post {
                     if (isLuckyGiftChat) {
-                        val pendingIndex = pendingLuckyChatMessages.indexOfLast {
-                            it.senderAccountId == senderId && it.imageUrl == giftImage
-                        }
-                        if (isLuckyComboChat && pendingIndex >= 0) {
-                            val previous = pendingLuckyChatMessages[pendingIndex]
-                            pendingLuckyChatMessages = pendingLuckyChatMessages.toMutableList().also { rows ->
-                                rows[pendingIndex] = previous.copy(
-                                    giftMultiplier = if (senderId == accountId) {
-                                        maxOf(previous.giftMultiplier, luckyAnimation.displayMultiplier, chatMultiplier)
-                                    } else {
-                                        maxOf(previous.giftMultiplier + 1, chatMultiplier)
-                                    },
+                        if (isLuckyComboChat) {
+                            // Combo belongs to the newest visible Lucky Gift from this sender.
+                            // Update the room chat row immediately; do not hold it behind the
+                            // combo timer, which left the previous gift image visible.
+                            val messageIndex = messages.indexOfLast {
+                                it.type == "gift" &&
+                                    it.senderAccountId == senderId &&
+                                    it.imageUrl == giftImage
+                            }
+                            if (messageIndex >= 0) {
+                                val previous = messages[messageIndex]
+                                messages[messageIndex] = previous.copy(
+                                    giftMultiplier = maxOf(previous.giftMultiplier + 1, chatMultiplier),
                                     giftWinAmount = previous.giftWinAmount + payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L),
                                     timestamp = chatTimestamp
                                 )
                             }
-                        } else if (!isLuckyComboChat) {
-                            val newMessage = NativeRoomMessage(
-                                id = "gift-" + chatTransferId,
-                                text = chatLabel,
-                                sender = senderName,
-                                senderImage = senderImageRaw.ifBlank { ZYORA_DEFAULT_AVATAR_URL },
-                                senderAccountId = senderId,
-                                timestamp = chatTimestamp,
-                                type = "gift",
-                                imageUrl = giftImage,
-                                giftName = chatGiftName,
-                                giftMultiplier = chatMultiplier,
-                                giftWinAmount = payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L)
+                        } else {
+                            // A newly selected Lucky Gift gets its own chat row immediately.
+                            // Never leave the previous gift on screen while the combo window runs.
+                            messages.add(
+                                NativeRoomMessage(
+                                    id = "gift-" + chatTransferId,
+                                    text = chatLabel,
+                                    sender = senderName,
+                                    senderImage = senderImageRaw.ifBlank { ZYORA_DEFAULT_AVATAR_URL },
+                                    senderAccountId = senderId,
+                                    timestamp = chatTimestamp,
+                                    type = "gift",
+                                    imageUrl = giftImage,
+                                    giftName = chatGiftName,
+                                    giftMultiplier = chatMultiplier,
+                                    giftWinAmount = payload.optLong("luckyReturnAmount", 0L).coerceAtLeast(0L)
+                                )
                             )
-                            pendingLuckyChatMessages = pendingLuckyChatMessages + newMessage
                         }
                     } else if (messages.none { it.id == "gift-" + chatTransferId }) {
                         messages.add(
