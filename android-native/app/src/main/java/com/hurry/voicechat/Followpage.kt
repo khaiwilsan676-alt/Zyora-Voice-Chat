@@ -39,7 +39,7 @@ import io.socket.client.IO
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
 
-private const val VISITOR_API = "https://zyora-server.onrender.com"
+private const val VISITOR_API = "https://zyora-server-xhfp.onrender.com"
 private data class VisitorData(val id:String,val name:String,val gender:String,val avatar:String,val lastViewedAt:Long,val viewCount:Int,val uid:String="",val accountId:String="",val country:String="",val countryCode:String="")
 
 private fun processVisitorRows(rows: JSONArray): List<VisitorData> {
