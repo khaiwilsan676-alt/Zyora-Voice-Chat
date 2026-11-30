@@ -386,9 +386,16 @@ fun PublicProfileScreen(
         val cached = withContext(Dispatchers.IO) {
             profileCacheKeys.firstNotNullOfOrNull { key -> runCatching { cache.loadProfile(key) }.getOrNull() }
         }
-        val remote = ProfilePersistence.load(targetUser)
-        // Republish families created by older app builds under the real Firebase UID.
-        if (!isOtherUser && familyPrefs.getBoolean("familyCreated", false) && remote?.optBoolean("familyCreated", false) != true) {
+        // Cache-first profile opening: avoid another API/Mongo read when this
+        // account's profile snapshot was synchronized recently. Expired/missing
+        // snapshots are revalidated from the server and then replace the cache.
+        val cacheFresh = withContext(Dispatchers.IO) {
+            cache.isProfileFresh(profileCacheKeys, maxAgeMs = 120_000L)
+        }
+        val remote = if (cached != null && cacheFresh) null else ProfilePersistence.load(targetUser)
+        // Republish families created by older app builds only during a real
+        // server refresh, never on every cache-first profile open.
+        if (remote != null && !isOtherUser && familyPrefs.getBoolean("familyCreated", false) && remote.optBoolean("familyCreated", false) != true) {
             val localFamilyImage = familyPrefs.getString("familyImage", "").orEmpty()
             val familyPhoto = if (localFamilyImage.startsWith("content://")) {
                 withContext(Dispatchers.IO) {
@@ -493,6 +500,7 @@ fun PublicProfileScreen(
 
         if (profileCacheKey.isNotBlank()) {
             withContext(Dispatchers.IO) {
+                merged.put("localCacheSyncedAt", System.currentTimeMillis())
                 listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber, profileCacheKey)
                     .filter { !it.isNullOrBlank() }.distinct().forEach { cache.saveProfile(it!!, merged) }
             }
