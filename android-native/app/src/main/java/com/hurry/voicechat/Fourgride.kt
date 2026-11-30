@@ -763,7 +763,7 @@ fun MiniMusicControllerCard(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 90.dp)
-                .height(145.dp),
+                .height(160.dp),
             shape = RoundedCornerShape(10.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xF5121A17)),
             elevation = CardDefaults.cardElevation(8.dp)
