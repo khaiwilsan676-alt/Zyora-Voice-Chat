@@ -295,9 +295,9 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
             TargetUser(id = uid, uid = uid, accountId = account, displayAccountNumber = account)
         ) ?: cached ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            profile.put("localCacheSyncedAt", System.currentTimeMillis())
-            profileDb.saveProfile(uid, profile)
-            if (account.isNotBlank() && account != uid) profileDb.saveProfile(account, profile)
+            // Persist only when server data actually changed; avoid repeated SQLite writes.
+            profileDb.saveProfileIfChanged(uid, profile)
+            if (account.isNotBlank() && account != uid) profileDb.saveProfileIfChanged(account, profile)
         }
         cachedProfile = profile
         sellerCenterActive = profile.optBoolean("coinSellerTag", false) || profile.optBoolean("coinSeller", false) || profile.optBoolean("sellerTag", false)
