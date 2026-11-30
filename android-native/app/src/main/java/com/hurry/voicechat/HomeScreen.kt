@@ -148,6 +148,27 @@ private object NativeLeaderboardAvatarCache {
     var refreshInFlight: Boolean = false
 }
 
+// Prevent repeated Daily Check-in GETs when Home is recreated during tab navigation.
+private object NativeDailyCheckInSyncCache {
+    private const val MIN_SYNC_INTERVAL_MS = 150_000L
+    private val lastSuccessByUser = mutableMapOf<String, Long>()
+    private val inFlightUsers = mutableSetOf<String>()
+
+    @Synchronized
+    fun begin(userId: String, now: Long = System.currentTimeMillis()): Boolean {
+        val lastSuccess = lastSuccessByUser[userId] ?: 0L
+        if (lastSuccess > 0L && now - lastSuccess in 0 until MIN_SYNC_INTERVAL_MS) return false
+        if (!inFlightUsers.add(userId)) return false
+        return true
+    }
+
+    @Synchronized
+    fun finish(userId: String, succeeded: Boolean, now: Long = System.currentTimeMillis()) {
+        if (succeeded) lastSuccessByUser[userId] = now
+        inFlightUsers.remove(userId)
+    }
+}
+
 // Keeps Discover callback available even when tabs like Me/Message call HurryBottomNav without onDiscover.
 private object HurryBottomNavBridge {
     var onDiscover: (() -> Unit)? = null
@@ -324,30 +345,39 @@ fun HomeScreen(
 
     LaunchedEffect(checkInUserId) {
         if (checkInUserId.isBlank()) return@LaunchedEffect
-        // Let the first homepage frame and initial touch/scroll settle before non-critical check-in I/O.
-        kotlinx.coroutines.delay(2_000L)
-        runCatching {
-            withContext(Dispatchers.IO) {
-                val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
-                val connection = (java.net.URL("https://zyora-server.onrender.com/api/daily-checkin?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    setRequestProperty("Cache-Control", "no-cache")
-                    useCaches = false
+        // Home/tab recreation reuses the confirmed result instead of repeating this GET.
+        if (!NativeDailyCheckInSyncCache.begin(checkInUserId)) return@LaunchedEffect
+        var syncSucceeded = false
+        try {
+            // Let the first homepage frame and initial touch/scroll settle before non-critical check-in I/O.
+            kotlinx.coroutines.delay(2_000L)
+            val data = runCatching {
+                withContext(Dispatchers.IO) {
+                    val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
+                    val connection = (java.net.URL("https://zyora-server.onrender.com/api/daily-checkin?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        setRequestProperty("Cache-Control", "no-cache")
+                        useCaches = false
+                    }
+                    try {
+                        if (connection.responseCode !in 200..299) error("Daily check-in unavailable")
+                        org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    } finally { connection.disconnect() }
                 }
-                try {
-                    if (connection.responseCode !in 200..299) error("Daily check-in unavailable")
-                    org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                } finally { connection.disconnect() }
+            }.getOrNull()
+            if (data != null) {
+                checkInDay = data.optInt("currentDay", 1).coerceIn(1, 7)
+                claimedToday = data.optBoolean("claimedToday", false)
+                val serverClaimDate = data.optString("claimedDate", "")
+                checkInPrefs.edit()
+                    .putInt("day:$checkInUserId", checkInDay)
+                    .putString("date:$checkInUserId", if (claimedToday) serverClaimDate else "")
+                    .apply()
+                syncSucceeded = true
             }
-        }.onSuccess { data ->
-            checkInDay = data.optInt("currentDay", 1).coerceIn(1, 7)
-            claimedToday = data.optBoolean("claimedToday", false)
-            val serverClaimDate = data.optString("claimedDate", "")
-            checkInPrefs.edit()
-                .putInt("day:$checkInUserId", checkInDay)
-                .putString("date:$checkInUserId", if (claimedToday) serverClaimDate else "")
-                .apply()
+        } finally {
+            NativeDailyCheckInSyncCache.finish(checkInUserId, syncSucceeded)
         }
     }
 
