@@ -626,7 +626,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onPopular() }
+                                .clickable(interactionSource = null, indication = null) { onPopular() }
                                 .padding(horizontal = 4.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -639,7 +639,7 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onMine() }
+                                .clickable(interactionSource = null, indication = null) { onMine() }
                                 .padding(horizontal = 4.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -660,7 +660,7 @@ fun HomeScreen(
                             HurrySearchIcon() 
                         }
                         
-                        Box(Modifier.clickable { onCreateMineRoom() }) {
+                        Box(Modifier.clickable(interactionSource = null, indication = null) { onCreateMineRoom() }) {
                             HurryHouseIcon()
                         }
                     }
@@ -945,7 +945,13 @@ private fun CountryPillRow(
     onSelect: (String) -> Unit,
     languageCode: String
 ) {
+    val countryRowState = rememberLazyListState()
+    val selectedIndex = countryPills.indexOfFirst { it.value == selected }.coerceAtLeast(0)
+    LaunchedEffect(selectedIndex) {
+        countryRowState.animateScrollToItem(selectedIndex)
+    }
     LazyRow(
+        state = countryRowState,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
@@ -963,7 +969,10 @@ private fun CountryPillRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (active) Color(0xFF2563EB) else Color.White)
-                    .clickable { onSelect(pill.value) }
+                    .clickable(
+                        interactionSource = null,
+                        indication = null
+                    ) { onSelect(pill.value) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
