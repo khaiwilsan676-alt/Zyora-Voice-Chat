@@ -1160,9 +1160,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             }
         }
 
-        // BOTTOM BAR: Room tab shows this strip only when the user's room is ranked.
-        if (tab != "room" || ownRoomRank != null) {
-            Box(
+        // BOTTOM BAR: Keep visible on every tab, including Room.
+        Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
@@ -1246,9 +1245,6 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         )
                     }
                 }
-            }
-
-
         }
 
         if (showRules) {
