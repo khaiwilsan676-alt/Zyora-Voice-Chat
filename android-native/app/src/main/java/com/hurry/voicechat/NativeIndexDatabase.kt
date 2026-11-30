@@ -217,6 +217,15 @@ internal class NativeIndexDatabase(context: Context) : SQLiteOpenHelper(context.
         }
         writableDatabase.insertWithOnConflict("profile_cache", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    /** Avoid disk writes when a refreshed profile has no actual data changes. */
+    fun saveProfileIfChanged(key: String, payload: JSONObject): Boolean {
+        if (key.isBlank()) return false
+        val previous = loadProfile(key)
+        if (previous != null && previous.toString() == payload.toString()) return false
+        saveProfile(key, payload)
+        return true
+    }
     fun loadProfile(key: String): JSONObject? {
         if (key.isBlank()) return null
         readableDatabase.query("profile_cache", arrayOf("payload"), "profile_key=?", arrayOf(key), null, null, null).use { cursor ->
