@@ -449,14 +449,12 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
             val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
                 val item = array?.optJSONObject(index) ?: return@mapNotNull null
                 ZyoraRank(
-                    id = item.optString(if (tab == "room") "roomId" else "userId"),
-                    name = if (tab == "room") item.optString("roomName").ifBlank { item.optString("name", "Room") } else item.optString("name", "User"),
+                    id = if (tab == "room") sequenceOf("roomId", "id", "_id", "accountId").map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty() else item.optString("userId"),
+                    name = if (tab == "room") sequenceOf("roomName", "name").map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty().ifBlank { "Room" } else item.optString("name", "User"),
                     image = if (tab == "room") {
-                        item.optString("roomImage").ifBlank {
-                            item.optString("roomAvatar").ifBlank {
-                                item.optString("avatar").ifBlank { item.optString("image") }
-                            }
-                        }
+                        sequenceOf("roomImage", "roomAvatar", "dp", "roomDp", "Room dp", "image", "avatar", "imageUrl")
+                            .map { item.optString(it).trim() }
+                            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
                     } else item.optString("image"),
                     coins = item.optLong("coins"),
                     country = item.optString("country"),
@@ -534,7 +532,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     LaunchedEffect(tab, ownUserId) {
         if (tab == "room" && ownUserId.isNotBlank()) {
             runCatching {
-                val encoded = URLEncoder.encode(ownUserId, "UTF-8")
+                val lookupRoomId = ownRoomId.ifBlank { ownUserId }
+                val encoded = URLEncoder.encode(lookupRoomId, "UTF-8")
                 val connection = (URL("https://zyora-server.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 7000
                     readTimeout = 9000
@@ -543,10 +542,10 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                     if (connection.responseCode in 200..299) {
                         val room = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONObject("room")
                         if (room != null) {
-                            val name = room.optString("name", room.optString("roomName", ownName)).ifBlank { ownName }
-                            val image = sequenceOf("dp", "image", "roomDp", "roomImage", "avatar").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
+                            val name = sequenceOf("roomName", "name").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: ownRoomName
+                            val image = sequenceOf("dp", "image", "roomDp", "roomImage", "Room dp", "avatar", "imageUrl").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
                             ownRoomName = name
-                            ownRoomId = sequenceOf("roomId", "id", "_id").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: ownUserId
+                            ownRoomId = sequenceOf("roomId", "id", "_id", "accountId").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: lookupRoomId
                             if (image.isNotBlank()) ownRoomAvatar = leaderboardAvatarUrl(image, raw)
                         }
                     }
