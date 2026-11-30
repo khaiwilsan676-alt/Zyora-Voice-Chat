@@ -795,11 +795,7 @@ fun HomeScreen(
                                     Modifier.fillMaxWidth().height(120.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        "No rooms in this country",
-                                        fontSize = 14.sp,
-                                        color = Color(0xFF6B7280)
-                                    )
+
                                 }
                             }
                         } else {
