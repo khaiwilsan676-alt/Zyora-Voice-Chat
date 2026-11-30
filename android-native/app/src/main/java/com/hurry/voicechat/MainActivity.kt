@@ -597,6 +597,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
     }
     var openedChat by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var openedMePage by remember { mutableStateOf<String?>(null) }
+    var openedFamilyFromBanner by remember { mutableStateOf(false) }
     var openedLeaderboard by remember { mutableStateOf<String?>(null) }
     var openedInvite by remember { mutableStateOf(false) }
     var openedSearch by remember { mutableStateOf(false) }
@@ -688,7 +689,12 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                     }
                 }
             }
-            if (openedRoyalRecharge) {
+            if (openedFamilyFromBanner) {
+                Family(
+                    onBack = { openedFamilyFromBanner = false },
+                    onOpenFamily = { familyId -> openedFamilyId = familyId }
+                )
+            } else if (openedRoyalRecharge) {
                 RoyalRecharge(onBack = { openedRoyalRecharge = false })
             } else if (openedFamilyId != null) {
                 FamilyProfile(familyId = openedFamilyId!!, onBack = { openedFamilyId = null }, onOpenChat = { uid, name, image -> openedFamilyId = null; openedChat = Triple(uid, name, image) }, onOpenProfile = { profile -> openedFamilyId = null; openedPublicProfile = profile })
@@ -737,11 +743,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                 onSearch = { openedSearch = true },
                                 onRoomSupport = { openedRoomSupport = true },
                                 onFamily = {
-                                    // Family is rendered inside the Me tab container; switch tabs before opening it.
-                                    discoverPage = false
-                                    homeMine = false
-                                    tab = HurryTab.ME
-                                    openedMePage = "Family"
+                                    openedFamilyFromBanner = true
                                 },
                                 onRoyalRecharge = { openedRoyalRecharge = true },
                                 onCreateMineRoom = {
