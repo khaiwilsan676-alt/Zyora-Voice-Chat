@@ -2327,3 +2327,9 @@ Current documentation does not certify that all historical features are build-, 
 - `android-native/app/src/main/java/com/hurry/voicechat/DragonBattle.kt`: moved static PCM `AudioTrack` construction, writes, playback, and the 165–270 ms hold interval onto one dedicated single-thread sound-effects executor. The previous synchronous `Thread.sleep` ran on whichever thread invoked the sound method; when invoked from a Compose/UI callback it could freeze taps and animation frames for the duration.
 - AudioTrack cleanup now runs in `finally`, including interrupted playback, and the executor is shut down when the sound manager is released. Existing PCM samples, sound timing, volume/mute checks, game events, and visible UI are unchanged.
 - Verification pending: Android Gradle build, Dragon Battle card-flip/DHAM playback, rapid repeated sound triggers, and screen-exit cleanup on Android 6+ devices. This is a targeted fix, not a claim that every app-wide performance issue has been resolved.
+
+## 14. Backend host consistency fix (2026-11-30)
+- `android-native/app/src/main/java/com/hurry/voicechat/StorePage.kt`: changed all 13 Store API / wallet / user lookup request base URLs from the legacy `https://zyora-server.onrender.com` host to the active shared backend `https://zyora-server-xhfp.onrender.com`, matching `HurryApi.kt`, `src/lib/api.ts`, `src/lib/socket.ts`, and the backend's generated media URLs.
+- This keeps Store REST requests on the same backend instance as the app's room/game Socket.IO and API clients, avoiding split state / missing inventory or wallet reads if the legacy host points to a different Render service.
+- Store artwork asset bases were intentionally left unchanged; they are raw GitHub asset URLs, not API endpoints.
+- Status: **Implemented on branch `fix/store-api-host-consistency`**. APK build, Render host health, and on-device Store/wallet behavior still require verification.
