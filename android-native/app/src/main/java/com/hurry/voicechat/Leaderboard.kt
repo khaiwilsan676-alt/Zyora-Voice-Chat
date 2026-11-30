@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -583,7 +584,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         if (missing.isNotEmpty()) {
             val loaded = kotlinx.coroutines.coroutineScope {
                 missing.map { key ->
-                    kotlinx.coroutines.async(Dispatchers.IO) {
+                    async(Dispatchers.IO) {
                         key to runCatching {
                             loadZyoraLeaderboard(if (key.first == "honour") "rich" else key.first, key.second)
                         }.getOrNull()
