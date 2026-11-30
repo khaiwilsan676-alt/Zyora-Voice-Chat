@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +47,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-private data class SearchUserNative(val id:String,val accountId:String,val name:String,val country:String,val image:String,val bio:String,val gender:String="",val isRoom:Boolean=false,val locked:Boolean=false)
+private data class SearchUserNative(val id:String,val accountId:String,val name:String,val country:String,val image:String,val bio:String,val gender:String="",val isRoom:Boolean=false,val locked:Boolean=false,val coverPhoto:String="")
 
 // 3 Blue Tracks aur Number ka Custom Component
 @Composable
@@ -76,6 +77,7 @@ fun RoomTrackAnimation() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpenRoom:(HurryRoom)->Unit={}) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf("User") }
     var results by remember { mutableStateOf<List<SearchUserNative>>(emptyList()) }
@@ -107,18 +109,48 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
         val q=qInput.trim(); if(q.isBlank()) { results=emptyList(); hasSearched=false; searching=false; return }
 
         val cacheKey = "$tab:$q"
-        searchCache[cacheKey]?.let { cached ->
-            if (requestToken == requestId) { results=cached; hasSearched=true; searching=false }
-            return
+        if (tab != "User") {
+            searchCache[cacheKey]?.let { cached ->
+                if (requestToken == requestId) { results=cached; hasSearched=true; searching=false }
+                return
+            }
         }
 
         // User lookup is Socket.IO-only. Keep the existing results UI, but
         // never show a loading state while the server/Redis responds.
         if (tab == "User") {
-            if (requestToken == requestId) {
-                results = emptyList()
+            val memoryCached = searchCache[cacheKey]
+            if (memoryCached != null && requestToken == requestId) {
+                results = memoryCached
                 hasSearched = true
                 searching = false
+            } else if (requestToken == requestId) {
+                val diskCached = withContext(Dispatchers.IO) {
+                    runCatching { NativeIndexDatabase(context).loadProfile("search_results:$q")?.optJSONArray("users") }.getOrNull()
+                        ?.let { cachedArray ->
+                            buildList {
+                                for (i in 0 until cachedArray.length()) {
+                                    val item = cachedArray.optJSONObject(i) ?: continue
+                                    add(SearchUserNative(
+                                        id=item.optString("id"), accountId=item.optString("accountId"),
+                                        name=item.optString("name","User"), country=item.optString("country"),
+                                        image=item.optString("image"), bio=item.optString("bio"),
+                                        gender=item.optString("gender"), coverPhoto=item.optString("coverPhoto")
+                                    ))
+                                }
+                            }
+                        }.orEmpty()
+                }
+                if (requestToken == requestId && diskCached.isNotEmpty()) {
+                    searchCache[cacheKey] = diskCached
+                    results = diskCached
+                    hasSearched = true
+                    searching = false
+                } else if (requestToken == requestId) {
+                    results = emptyList()
+                    hasSearched = true
+                    searching = false
+                }
             }
             val socket = searchSocket ?: return
             socket.emit("search_users", JSONObject().put("query", q), Ack { args ->
@@ -140,13 +172,33 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                             country = u.optString("country").takeUnless { it == "null" }.orEmpty(),
                             image = u.optString("image").takeUnless { it == "null" }.orEmpty(),
                             bio = u.optString("bio").takeUnless { it == "null" }.orEmpty(),
-                            gender = u.optString("gender").takeUnless { it == "null" }.orEmpty()
+                            gender = u.optString("gender").takeUnless { it == "null" }.orEmpty(),
+                            coverPhoto = sequenceOf("coverPhoto", "background", "backgroundImage", "profileBackground", "profileBg")
+                                .map { u.optString(it, "").trim() }
+                                .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
                         )
                     )
                 }
                 searchHandler.post {
                     if (requestToken == requestId) {
                         searchCache[cacheKey] = list
+                        Thread {
+                            runCatching {
+                                val db = NativeIndexDatabase(context)
+                                val rows = JSONArray()
+                                list.forEach { user ->
+                                    val row = JSONObject()
+                                        .put("id", user.id).put("accountId", user.accountId)
+                                        .put("name", user.name).put("country", user.country)
+                                        .put("image", user.image).put("bio", user.bio)
+                                        .put("gender", user.gender).put("coverPhoto", user.coverPhoto)
+                                    rows.put(row)
+                                    db.saveProfileIfChanged("search_user:${user.accountId}", row)
+                                }
+                                db.saveProfileIfChanged("search_results:$q", JSONObject().put("users", rows))
+                                db.close()
+                            }
+                        }.start()
                         results = list
                         hasSearched = true
                         searching = false
@@ -218,7 +270,10 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                             sequenceOf("countryName", "country", "countryCode").map { u.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty(),
                             sequenceOf("image","photo","photoURL","photoUrl","avatar","avatarUrl","profileImageUrl","profileImage","profile_image").map { key -> u.optString(key, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "",
                             u.optString("bio",""),
-                            u.optString("gender", "")))
+                            u.optString("gender", ""),
+                            coverPhoto = sequenceOf("coverPhoto", "background", "backgroundImage", "profileBackground", "profileBg")
+                                .map { u.optString(it, "").trim() }
+                                .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()))
                     }
                     list
                 } finally { conn.disconnect() }
@@ -391,7 +446,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                         items(results,key={it.accountId}) { u ->
                             Row(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 addToHistory(u.accountId)
-                                onOpenProfile(RoomProfileUser(id=u.id,uid=u.id,accountId=u.accountId,name=u.name,image=u.image,gender=u.gender,country=u.country,flag="",bio=u.bio))
+                                onOpenProfile(RoomProfileUser(id=u.id,uid=u.id,accountId=u.accountId,name=u.name,image=u.image,gender=u.gender,country=u.country,flag="",bio=u.bio,coverPhoto=u.coverPhoto.ifBlank { null }))
                             }.padding(vertical = 8.dp),verticalAlignment=Alignment.CenterVertically) {
                                 AsyncImage(model=u.image.ifBlank{"https://zyora-voice-chat.vercel.app/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0xFFE5E7EB)),contentScale=ContentScale.Crop)
                                 Spacer(Modifier.width(12.dp))
