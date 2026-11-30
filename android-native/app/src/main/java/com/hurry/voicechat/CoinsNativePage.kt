@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -54,6 +57,17 @@ private const val GPAY_LOGO = RAW_WALLET + "IMG_20261030_135231.jpg"
 private const val PHONEPE_LOGO = RAW_WALLET + "IMG_20261030_135211.jpg"
 private const val PAYTM_LOGO = RAW_WALLET + "IMG_20261030_135245.jpg"
 private const val DIAMOND_ICON = "file_00000000552c81f4b6f31ba13346015e.png"
+
+// First Recharge Package Assets
+private const val FIRST_RECHARGE_FLOAT_ICON = RAW_WALLET + "file_00000000ebb08211a63a8a6376098dd2.png"
+private const val FIRST_RECHARGE_BG_CARD = RAW_WALLET + "IMG_20261201_010632.png"
+private const val FIRST_RECHARGE_SMALL_CARD = RAW_WALLET + "file_00000000d61082118205f936313f1ccd.png"
+private const val FIRST_RECHARGE_BTN_IMG = RAW_WALLET + "file_000000005f648211be2014d9edf17919.png"
+private const val FIRST_RECHARGE_TAG_IMG = RAW_WALLET + "file_000000001b488211bc459f17bbb4049d.png"
+private const val FIRST_RECHARGE_ENTRY_IMG = RAW_WALLET + "file_000000003e908211804f4f2b003c42dd.png"
+private const val FIRST_RECHARGE_ENTRY_VIDEO = RAW_WALLET + "VID_20261130_113920_171_bsl.mp4"
+private const val FIRST_RECHARGE_FRAME_IMG = RAW_WALLET + "file_00000000406482119e4e67fbbe323a54.png"
+private const val FIRST_RECHARGE_COINS_IMG = RAW_WALLET + "file_00000000b2d481fd8cd233482dbeb9ef.png"
 
 // ═══════════════════════════════════════════════════════
 // ROOM DB
@@ -291,7 +305,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     val walletCachePrefs = remember {
         context.getSharedPreferences("zyora_wallet_cache", Context.MODE_PRIVATE)
     }
-    
+
     val walletUserId = remember {
         authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() }
             ?: authPrefs.getString("accountId", "").orEmpty()
@@ -369,6 +383,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     var cin by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("100%") }
 
+    var showFirstRechargePopup by remember { mutableStateOf(false) }
     var showPaymentSheet by remember { mutableStateOf(false) }
     var showPayUsingSheet by remember { mutableStateOf(false) }
     var selectedPrice by remember { mutableStateOf(100) }
@@ -458,7 +473,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
 
             // ─── Scrollable Body with Swipe Gesture ───
             var dragX by remember { mutableFloatStateOf(0f) }
-            
+
             Column(Modifier.fillMaxSize()
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
@@ -479,7 +494,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                 // ─── Banner ───
                 Box(Modifier.fillMaxWidth().then(if (tab == 1) Modifier.padding(horizontal = 8.dp) else Modifier)) {
                     AsyncImage(
-                        RAW_WALLET + banner, 
+                        RAW_WALLET + banner,
                         null,
                         Modifier.fillMaxWidth(),
                         contentScale = ContentScale.FillWidth
@@ -491,7 +506,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                             horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Text((if (tab == 1) diamonds else coins).toString(),
                                 fontSize = 22.sp, color = Color(0xFFFACC15), fontWeight = FontWeight.Bold)
-                            
+
                             val iconImage = if (tab == 1) DIAMOND_ICON else "file_00000000e56882119c217d508b6733dc.png"
                             AsyncImage(RAW_WALLET + iconImage,
                                 null, Modifier.size(20.dp), contentScale = ContentScale.Fit)
@@ -528,7 +543,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                                         bottomStart = 2.dp
                                     )
                                 )
-                                .background(Color(0xFF0044FF)) 
+                                .background(Color(0xFF0044FF))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -631,6 +646,36 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             }
         }
 
+        // ─── Floating Right-Corner Promo Icon (Shows on ALL Tabs, 140dp from Bottom) ───
+        AsyncImage(
+            model = FIRST_RECHARGE_FLOAT_ICON,
+            contentDescription = "First Recharge Package",
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 10.dp, bottom = 140.dp)
+                .size(66.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { showFirstRechargePopup = true },
+            contentScale = ContentScale.Fit
+        )
+
+        // ─── First Recharge Package Popup ───
+        if (showFirstRechargePopup) {
+            FirstRechargePackageDialog(
+                onDismiss = { showFirstRechargePopup = false },
+                onBuyClick = {
+                    selectedPrice = 219
+                    selectedCoins = 10_000L
+                    selectedBonus = 10_000L
+                    showFirstRechargePopup = false
+                    showPaymentSheet = true
+                }
+            )
+        }
+
         if (showPaymentSheet || showPayUsingSheet) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f))
                 .clickable { showPaymentSheet = false; showPayUsingSheet = false })
@@ -666,6 +711,302 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                         }
                     }
                 })
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════
+// FIRST RECHARGE PACKAGE POPUP
+// ═══════════════════════════════════════════════════════
+@Composable
+private fun FirstRechargePackageDialog(
+    onDismiss: () -> Unit,
+    onBuyClick: () -> Unit
+) {
+    // Entry reward video URL attached here while the card displays the Entry PNG image
+    val entryRewardVideoUrl = remember { FIRST_RECHARGE_ENTRY_VIDEO }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onDismiss() },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {}
+            ) {
+                // Background Card PNG (Text is already inside this PNG)
+                AsyncImage(
+                    model = FIRST_RECHARGE_BG_CARD,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentScale = ContentScale.FillWidth
+                )
+
+                // Inner Content Overlay (4 Small Cards + Bottom Blue Button + Strikethrough Price)
+                BoxWithConstraints(Modifier.matchParentSize()) {
+                    if (maxHeight > 120.dp) {
+                        val sidePad = maxWidth * 0.145f
+                        val topPad = maxHeight * 0.34f
+                        val bottomPad = maxHeight * 0.08f
+                        val smallCardHeight = maxHeight * 0.195f
+                        val btnHeight = (maxHeight * 0.086f).coerceIn(42.dp, 54.dp)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = sidePad,
+                                    end = sidePad,
+                                    top = topPad,
+                                    bottom = bottomPad
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // 2x2 Small Cards Grid
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // Card 1: Coins
+                                    FirstRechargeSmallCard(
+                                        iconUrl = FIRST_RECHARGE_COINS_IMG,
+                                        label = "Coins",
+                                        cardHeight = smallCardHeight,
+                                        modifier = Modifier.weight(1f),
+                                        valueContent = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "10.0k",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    maxLines = 1
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(Color(0xFFFDE047))
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "+10.0k",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color(0xFF422006),
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+
+                                    // Card 2: Frame
+                                    FirstRechargeSmallCard(
+                                        iconUrl = FIRST_RECHARGE_FRAME_IMG,
+                                        label = "Frame",
+                                        cardHeight = smallCardHeight,
+                                        modifier = Modifier.weight(1f),
+                                        valueContent = {
+                                            Text(
+                                                text = "x7 Days",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFDE047),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // Card 3: Entry (Displays Image; Video URL stored in entryRewardVideoUrl)
+                                    FirstRechargeSmallCard(
+                                        iconUrl = FIRST_RECHARGE_ENTRY_IMG,
+                                        label = "Entry",
+                                        cardHeight = smallCardHeight,
+                                        modifier = Modifier.weight(1f),
+                                        videoUrl = entryRewardVideoUrl,
+                                        valueContent = {
+                                            Text(
+                                                text = "x3 Days",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFDE047),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    )
+
+                                    // Card 4: Tag
+                                    FirstRechargeSmallCard(
+                                        iconUrl = FIRST_RECHARGE_TAG_IMG,
+                                        label = "Tag",
+                                        cardHeight = smallCardHeight,
+                                        modifier = Modifier.weight(1f),
+                                        isWideBadge = true,
+                                        valueContent = {
+                                            Text(
+                                                text = "x7 Days",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFDE047),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            // Bottom Recharge Button + Strikethrough Price
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.90f)
+                                        .height(btnHeight)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { onBuyClick() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AsyncImage(
+                                        model = FIRST_RECHARGE_BTN_IMG,
+                                        contentDescription = "Only ₹219.00",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.FillBounds
+                                    )
+                                    Text(
+                                        text = "Only ₹219.00",
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF0044FF),
+                                        maxLines = 1
+                                    )
+                                }
+
+                                Text(
+                                    text = "20.00 $",
+                                    modifier = Modifier.padding(top = 3.dp),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    textDecoration = TextDecoration.LineThrough
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Close Button Below Card
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .border(1.2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(50))
+                    .clickable { onDismiss() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "✕",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirstRechargeSmallCard(
+    iconUrl: String,
+    label: String,
+    cardHeight: Dp,
+    modifier: Modifier = Modifier,
+    isWideBadge: Boolean = false,
+    videoUrl: String? = null,
+    valueContent: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier.height(cardHeight),
+        contentAlignment = Alignment.Center
+    ) {
+        // Small Card Background PNG
+        AsyncImage(
+            model = FIRST_RECHARGE_SMALL_CARD,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.FillBounds
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = iconUrl,
+                    contentDescription = if (videoUrl != null) "$label ($videoUrl)" else label,
+                    modifier = if (isWideBadge) {
+                        Modifier.fillMaxWidth(0.84f).heightIn(max = 28.dp)
+                    } else {
+                        Modifier.fillMaxSize(0.78f)
+                    },
+                    contentScale = ContentScale.Fit
+                )
+            }
+
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFD1FAE5),
+                maxLines = 1
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            valueContent()
         }
     }
 }
@@ -827,7 +1168,7 @@ private fun DiamondsContent(
 }
 
 // ═══════════════════════════════════════════════════════
-// UI UPDATED AGENT CONTENT (COMPACT LIKE IMAGE) 
+// UI UPDATED AGENT CONTENT (COMPACT LIKE IMAGE)
 // ═══════════════════════════════════════════════════════
 @Composable
 private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId: String, modifier: Modifier = Modifier) {
@@ -853,7 +1194,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -951,15 +1292,15 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
     LazyColumn(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         items(sellers, key = { it.uid }) { seller ->
             val isOnline = onlineById[seller.uid] ?: onlineById[seller.accountId] ?: seller.online
-            
+
             Column(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp)) // Compact padding and corners
                     .background(Color.White)
-                    .padding(14.dp) 
+                    .padding(14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    
+
                     // Smaller Avatar Box like image with Border and thin Pill
                     Box(Modifier.size(46.dp), contentAlignment = Alignment.TopCenter) {
                         AsyncImage(
@@ -969,8 +1310,8 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(50))
                                 .border(
-                                    width = 1.5.dp, 
-                                    color = if (isOnline) Color(0xFF0044FF) else Color(0xFFD1D5DB), 
+                                    width = 1.5.dp,
+                                    color = if (isOnline) Color(0xFF0044FF) else Color(0xFFD1D5DB),
                                     shape = RoundedCornerShape(50)
                                 ),
                             contentScale = ContentScale.Crop
@@ -998,10 +1339,10 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
 
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(
-                            text = seller.name, 
+                            text = seller.name,
                             fontSize = 15.sp, // Smaller name text
-                            fontWeight = FontWeight.Bold, 
-                            color = Color(0xFF111827), 
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827),
                             maxLines = 1
                         )
                         Row(
@@ -1028,7 +1369,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
                         model = RAW_WALLET + "IMG_20261105_125330.png",
                         contentDescription = "Chat",
                         modifier = Modifier
-                            .size(36.dp) 
+                            .size(36.dp)
                             .clip(RoundedCornerShape(50))
                             .clickable {
                                 val ownIds = setOf(
@@ -1051,7 +1392,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Payment method:", fontSize = 13.sp, color = Color(0xFF374151))
                     Spacer(Modifier.weight(1f))
-                    
+
                     val pMethod = seller.paymentMethod.lowercase()
                     val paymentLogo = when {
                         pMethod.contains("paytm") -> PAYTM_LOGO
@@ -1165,18 +1506,18 @@ private fun Pack(c: String, p: String, b: String, m: Modifier, onClick: () -> Un
         // 1st: Image
         AsyncImage(RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png", null,
             Modifier.size(32.dp), contentScale = ContentScale.Fit)
-        
+
         // 2nd: ₹ value in Grey Color
         Text(if (p.trimStart().startsWith("₹")) p else "₹ $p",
             Modifier.padding(top = 6.dp), fontSize = 14.sp,
             color = Color(0xFF6B7280), fontWeight = FontWeight.Medium, lineHeight = 14.sp)
-        
+
         // 3rd: Bonus tag (+)
         Text(b, Modifier.padding(top = 5.dp)
             .background(Color(0xFFEF4444), RoundedCornerShape(4.dp))
             .padding(horizontal = 5.dp, vertical = 3.dp),
             fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold, lineHeight = 9.sp)
-            
+
         // 4th: Coins value (bold)
         Text(c, Modifier.padding(top = 6.dp),
             fontSize = if (c == "10,000,000") 14.sp else 17.sp,
@@ -1236,7 +1577,7 @@ private fun PaymentSheet(price: Int, coins: Long, onClose: () -> Unit, onRecharg
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text("Payment Method", Modifier.align(Alignment.Center),
                     fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
-                
+
                 Row(Modifier.align(Alignment.CenterEnd)
                     .clip(RoundedCornerShape(50.dp)).background(Color(0xFFF3F4F6))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1274,11 +1615,11 @@ private fun PaymentSheet(price: Int, coins: Long, onClose: () -> Unit, onRecharg
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("UPI", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF1F2937))
-                
+
                 AsyncImage(GPAY_LOGO, null, Modifier.padding(start = 10.dp).size(22.dp).clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
                 AsyncImage(PHONEPE_LOGO, null, Modifier.padding(start = 8.dp).size(22.dp).clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
                 AsyncImage(PAYTM_LOGO, null, Modifier.padding(start = 8.dp).size(22.dp).clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
-                
+
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png",
@@ -1286,7 +1627,7 @@ private fun PaymentSheet(price: Int, coins: Long, onClose: () -> Unit, onRecharg
                     Text(String.format(java.util.Locale.US, "%,d", coins), Modifier.padding(start = 4.dp),
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                 }
-                
+
                 Box(Modifier.padding(start = 12.dp).size(20.dp)
                     .clip(RoundedCornerShape(50))
                     .border(2.dp, Color(0xFF0044FF), RoundedCornerShape(50)),
@@ -1331,7 +1672,7 @@ private fun PaySheet(onClose: () -> Unit, onSelect: (String) -> Unit, title: Str
                     AsyncImage(PAYTM_LOGO, null, Modifier.fillMaxSize().clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
                 }
                 HorizontalDivider(color = Color(0xFFF9FAFB))
-                
+
                 PayRow("Other", { onSelect("Other") }) {
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(Color(0xFFF3F4F6)), contentAlignment = Alignment.Center) {
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1358,7 +1699,7 @@ private fun PayRow(name: String, onClick: () -> Unit, icon: @Composable () -> Un
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(44.dp), 
+            Modifier.size(44.dp),
             contentAlignment = Alignment.Center
         ) { icon() }
         Text(name, Modifier.padding(start = 16.dp),
