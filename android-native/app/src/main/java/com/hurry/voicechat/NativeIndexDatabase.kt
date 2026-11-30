@@ -223,4 +223,19 @@ internal class NativeIndexDatabase(context: Context) : SQLiteOpenHelper(context.
             return if (cursor.moveToFirst()) runCatching { JSONObject(cursor.getString(0)) }.getOrNull() else null
         }
     }
+
+    /** Age check for cache-first screens; does not change the cached payload/schema. */
+    fun isProfileFresh(keys: List<String>, maxAgeMs: Long, now: Long = System.currentTimeMillis()): Boolean {
+        val candidates = keys.filter { it.isNotBlank() }.distinct()
+        if (candidates.isEmpty()) return false
+        val placeholders = candidates.joinToString(",") { "?" }
+        readableDatabase.query(
+            "profile_cache", arrayOf("updated_at"), "profile_key IN ($placeholders)",
+            candidates.toTypedArray(), null, null, "updated_at DESC", "1"
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return false
+            val age = now - cursor.getLong(0)
+            return age in 0..maxAgeMs
+        }
+    }
 }
