@@ -434,6 +434,10 @@ private data class ZyoraRank(
 
 private data class ZyoraLeaderboardData(val rows: List<ZyoraRank>, val endsAt: Long)
 
+private object LeaderboardSnapshotCache {
+    val data = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, ZyoraLeaderboardData>()
+}
+
 private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLeaderboardData =
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
@@ -504,7 +508,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
     var leaderboardRows by remember { mutableStateOf<List<ZyoraRank>>(emptyList()) }
-    var leaderboardInitialLoadComplete by remember(tab, period) { mutableStateOf(false) }
+    var leaderboardInitialLoadComplete by remember { mutableStateOf(false) }
     var leaderboardEndsAt by remember { mutableLongStateOf(0L) }
     var leaderboardNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -568,52 +572,55 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         ownRoomRank?.image?.let { leaderboardAvatarUrl(it, raw) }?.takeIf { it.isNotBlank() } ?: ownRoomAvatar
     } else ownAvatar
 
-    LaunchedEffect(tab, period) {
-        val cacheKey = "rows_${tab}_${period}"
-        // Render the last successful snapshot immediately, then reconcile with MongoDB.
-        val cachedSnapshot = withContext(Dispatchers.IO) {
-            runCatching {
-                val array = org.json.JSONArray(leaderboardPrefs.getString(cacheKey, "[]") ?: "[]")
-                val rows = (0 until array.length()).mapNotNull { index ->
-                    val item = array.optJSONObject(index) ?: return@mapNotNull null
-                    ZyoraRank(
-                        id = item.optString("id"), name = item.optString("name", "User"),
-                        image = item.optString("image"), coins = item.optLong("coins"),
-                        country = item.optString("country"), gender = item.optString("gender"),
-                        level = item.optInt("level", 1)
-                    )
-                }
-                rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
-            }.getOrNull()
+    // All nine leaderboards are fetched together once and retained in process memory.
+    // Tab/period switches only select an already-loaded snapshot; reopening the screen
+    // reuses the same snapshots instead of showing the full-screen loader again.
+    LaunchedEffect(Unit) {
+        val keys = listOf("honour", "charm", "room").flatMap { t ->
+            listOf("daily", "weekly", "monthly").map { p -> t to p }
         }
-        if (cachedSnapshot != null) {
-            leaderboardRows = cachedSnapshot.first
-            leaderboardEndsAt = cachedSnapshot.second
+        val missing = keys.filter { LeaderboardSnapshotCache.data[it] == null }
+        if (missing.isNotEmpty()) {
+            val loaded = kotlinx.coroutines.coroutineScope {
+                missing.map { key ->
+                    kotlinx.coroutines.async(Dispatchers.IO) {
+                        key to runCatching {
+                            loadZyoraLeaderboard(if (key.first == "honour") "rich" else key.first, key.second)
+                        }.getOrNull()
+                    }
+                }.map { it.await() }
+            }
+            loaded.forEach { (key, value) ->
+                if (value != null) LeaderboardSnapshotCache.data[key] = value
+            }
         }
-        if (cachedSnapshot != null) leaderboardInitialLoadComplete = true
-        while (true) {
-            val latest = runCatching { loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period) }.getOrNull()
-            if (latest != null) {
-                leaderboardInitialLoadComplete = true
-                // Keep the device snapshot as the source for first paint; only rewrite it
-                // when the server actually returns changed leaderboard data.
-                val latestArray = org.json.JSONArray()
-                latest.rows.forEach { row ->
-                    latestArray.put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
+        keys.forEach { key ->
+            val snapshot = LeaderboardSnapshotCache.data[key] ?: return@forEach
+            val cacheKey = "rows_${key.first}_${key.second}"
+            val json = org.json.JSONArray().apply {
+                snapshot.rows.forEach { row ->
+                    put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
                         .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
                 }
-                val latestJson = latestArray.toString()
-                val cachedJson = withContext(Dispatchers.IO) { leaderboardPrefs.getString(cacheKey, "[]") ?: "[]" }
-                if (latestJson != cachedJson || latest.endsAt != leaderboardEndsAt) {
-                    leaderboardRows = latest.rows
-                    leaderboardEndsAt = latest.endsAt
-                    withContext(Dispatchers.IO) {
-                        leaderboardPrefs.edit().putString(cacheKey, latestJson)
-                            .putLong("ends_${tab}_${period}", latest.endsAt).apply()
-                    }
-                }
+            }.toString()
+            withContext(Dispatchers.IO) {
+                leaderboardPrefs.edit().putString(cacheKey, json)
+                    .putLong("ends_${key.first}_${key.second}", snapshot.endsAt).apply()
             }
-            delay(10000)
+        }
+        val selected = LeaderboardSnapshotCache.data[tab to period]
+        if (selected != null) {
+            leaderboardRows = selected.rows
+            leaderboardEndsAt = selected.endsAt
+        }
+        leaderboardInitialLoadComplete = true
+    }
+    LaunchedEffect(tab, period) {
+        val snapshot = LeaderboardSnapshotCache.data[tab to period]
+        if (snapshot != null) {
+            leaderboardRows = snapshot.rows
+            leaderboardEndsAt = snapshot.endsAt
+            leaderboardInitialLoadComplete = true
         }
     }
     LaunchedEffect(Unit) {
