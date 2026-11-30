@@ -555,10 +555,13 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
     val ownRoomIndex = leaderboardRows.indexOfFirst { ownUserId.isNotBlank() && it.id == ownUserId }
+    val ownRoomRank = leaderboardRows.getOrNull(ownRoomIndex)
     val ownRankText = if (tab == "room") { if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-" } else if (ownIndex >= 0) "${ownIndex + 1}" else "-"
-    val ownCoins = if (tab == "room" && ownRoomIndex >= 0) leaderboardRows[ownRoomIndex].coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
-    val bottomDisplayName = if (tab == "room") ownRoomName.trim().split(Regex("\\s+")).take(8).joinToString(" ") else leaderboardShortName(ownName)
-    val bottomDisplayAvatar = if (tab == "room") ownRoomAvatar else ownAvatar
+    val ownCoins = if (tab == "room" && ownRoomRank != null) ownRoomRank.coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
+    val bottomDisplayName = if (tab == "room") (ownRoomRank?.name ?: ownRoomName).trim().split(Regex("\\s+")).take(8).joinToString(" ") else leaderboardShortName(ownName)
+    val bottomDisplayAvatar = if (tab == "room") {
+        ownRoomRank?.image?.let { leaderboardAvatarUrl(it, raw) }?.takeIf { it.isNotBlank() } ?: ownRoomAvatar
+    } else ownAvatar
 
     LaunchedEffect(tab, period) {
         val cacheKey = "rows_${tab}_${period}"
@@ -1155,91 +1158,95 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             }
         }
 
-        // BOTTOM BAR
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .offset(y = 24.dp) 
-                .height(150.dp) 
-        ) {
-            AsyncImage(
-                model = raw + "IMG_20261106_021443.png",
-                contentDescription = "Bottom Bar Background",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-            Row(
+        // BOTTOM BAR: Room tab shows this strip only when the user's room is ranked.
+        if (tab != "room" || ownRoomRank != null) {
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 30.dp), 
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 24.dp) 
+                    .height(150.dp) 
             ) {
-                Text(
-                    text = ownRankText,
-                    color = Color(0xFFE7B865),
-                    fontSize = 16.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    modifier = Modifier.width(28.dp),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.width(6.dp))
                 AsyncImage(
-                    model = bottomDisplayAvatar,
-                    contentDescription = if (tab == "room") "Your room avatar" else "Your avatar",
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(50)),
-                    contentScale = ContentScale.Crop,
-                    imageLoader = avatarImageLoader
+                    model = raw + "IMG_20261106_021443.png",
+                    contentDescription = "Bottom Bar Background",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
                 )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = bottomDisplayName, 
-                            color = Color.White, 
-                            fontSize = 15.sp, 
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 30.dp), 
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = ownRankText,
+                        color = Color(0xFFE7B865),
+                        fontSize = 16.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        modifier = Modifier.width(28.dp),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    AsyncImage(
+                        model = bottomDisplayAvatar,
+                        contentDescription = if (tab == "room") "Your room avatar" else "Your avatar",
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(50)),
+                        contentScale = ContentScale.Crop,
+                        imageLoader = avatarImageLoader
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = bottomDisplayName, 
+                                color = Color.White, 
+                                fontSize = 15.sp, 
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (tab != "room") {
+                                Spacer(Modifier.width(6.dp))
+                                Box(
+                                    Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (ownGender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CustomGenderIcon(ownGender.equals("female", true), Modifier.size(10.dp))
+                                }
+                            }
+                        }
                         if (tab != "room") {
-                            Spacer(Modifier.width(6.dp))
-                            Box(
-                                Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (ownGender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CustomGenderIcon(ownGender.equals("female", true), Modifier.size(10.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
+                                AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                             }
                         }
                     }
-                    if (tab != "room") {
-                        Spacer(Modifier.height(4.dp))
-                        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                            AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                        }
+                    Spacer(Modifier.width(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            model = raw + "file_00000000e56882119c217d508b6733dc.png",
+                            contentDescription = "Coins Icon",
+                            modifier = Modifier.size(16.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = leaderboardCoinText(ownCoins), 
+                            color = Color(0xFFE7B865), 
+                            fontSize = 15.sp, 
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                        )
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        model = raw + "file_00000000e56882119c217d508b6733dc.png",
-                        contentDescription = "Coins Icon",
-                        modifier = Modifier.size(16.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = leaderboardCoinText(ownCoins), 
-                        color = Color(0xFFE7B865), 
-                        fontSize = 15.sp, 
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                }
             }
+
+
         }
 
         if (showRules) {
