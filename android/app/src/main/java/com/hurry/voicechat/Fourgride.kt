@@ -28,7 +28,7 @@ data class NativeMusicTrack(val id:String,val name:String,val url:String)
    item{ListItem(headlineContent={Text("Clear chat")},modifier=Modifier.clickable{onClearChat()})}
   }
  }
- if(musicSheet)FourgrideMusicSheet(onClose={musicSheet=false})
+ if(musicSheet)AlertDialog(onDismissRequest={musicSheet=false},confirmButton={TextButton({musicSheet=false}){Text("Close")}},title={Text("Music")},text={Text("Music library")})
  if(luckyBag)AlertDialog(onDismissRequest={luckyBag=false},confirmButton={TextButton({luckyBag=false}){Text("Close")}},title={Text("Lucky Bag")},text={Text("Lucky Bag")})
 }
 @Composable private fun SettingSwitch(title:String,checked:Boolean,onChange:()->Unit)=ListItem(headlineContent={Text(title)},trailingContent={Switch(checked,onCheckedChange={onChange()})})
