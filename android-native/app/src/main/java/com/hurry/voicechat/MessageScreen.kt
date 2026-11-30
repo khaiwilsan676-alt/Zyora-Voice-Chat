@@ -190,14 +190,14 @@ private fun resolveChatAvatar(value: String): String {
     }
     if (image.startsWith("http://") || image.startsWith("https://") ||
         image.startsWith("data:") || image.startsWith("content:") || image.startsWith("file:")) return image
-    return "https://zyora-server.onrender.com/" + image.trimStart('/')
+    return "https://zyora-server-xhfp.onrender.com/" + image.trimStart('/')
 }
 
 /** Fetch the canonical, latest profile independently of the cached conversation preview. */
 private suspend fun fetchLatestChatProfile(peerId: String): JSONObject? = withContext(Dispatchers.IO) {
     if (peerId.isBlank() || peerId.startsWith("hurry_")) return@withContext null
     val encoded = java.net.URLEncoder.encode(peerId, "UTF-8")
-    val connection = (java.net.URL("https://zyora-server.onrender.com/api/users?uid=$encoded&accountId=$encoded")
+    val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/users?uid=$encoded&accountId=$encoded")
         .openConnection() as java.net.HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 3500
@@ -387,7 +387,7 @@ fun PrivateMessageInboxSync() {
     DisposableEffect(authUid, accountId) {
         if (authUid.isBlank() || accountId.isBlank()) return@DisposableEffect onDispose { }
         val options = IO.Options().apply { transports = arrayOf("websocket"); reconnection = true; reconnectionAttempts = Int.MAX_VALUE }
-        val socket = IO.socket("https://zyora-server.onrender.com", options)
+        val socket = IO.socket("https://zyora-server-xhfp.onrender.com", options)
         val mainHandler = Handler(Looper.getMainLooper())
         val incoming = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
@@ -521,7 +521,7 @@ fun MessageScreen(onChat: (String, String, String) -> Unit, embeddedSheet: Boole
     // to tear down and reconnect the socket, then re-request every peer's status.
     DisposableEffect(currentUserId) {
         if (currentUserId.isBlank()) return@DisposableEffect onDispose { }
-        val presenceSocket = IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+        val presenceSocket = IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
@@ -654,7 +654,7 @@ fun MessageScreen(onChat: (String, String, String) -> Unit, embeddedSheet: Boole
 
     DisposableEffect(currentUserId) {
         if (currentUserId.isBlank()) return@DisposableEffect onDispose { }
-        val inboxSocket = IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+        val inboxSocket = IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
@@ -1183,7 +1183,7 @@ fun NativeChatScreen(
             reconnectionDelay = 1000
             reconnectionDelayMax = 5000
         }
-        val chatSocket = IO.socket("https://zyora-server.onrender.com", opts)
+        val chatSocket = IO.socket("https://zyora-server-xhfp.onrender.com", opts)
         directSocket = chatSocket
         val mainHandler = Handler(Looper.getMainLooper())
         val peerPresenceListener = Emitter.Listener { args ->
@@ -1495,7 +1495,7 @@ fun NativeChatScreen(
         socketOptions.reconnectionDelay = 1000
         socketOptions.reconnectionDelayMax = 5000
         val officialSocket: Socket = IO.socket(
-            "https://zyora-server.onrender.com",
+            "https://zyora-server-xhfp.onrender.com",
             socketOptions
         )
 
