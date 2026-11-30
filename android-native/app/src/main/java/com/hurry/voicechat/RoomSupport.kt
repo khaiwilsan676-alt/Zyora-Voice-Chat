@@ -392,20 +392,24 @@ private fun ThisWeekCountdownCard(onShowPopup:(String)->Unit,data:RoomSupportSna
   Column(Modifier.fillMaxWidth().background(bg).padding(16.dp)){
    Text("Room Partners for the previous week can be filled in every Monday 00:00 to Tuesday 24:00 (UTC +5.30), and rewards will be sent out every Wednesday.",color=Color(0xFFEAF5FF),fontSize=13.sp,textAlign=TextAlign.Center,lineHeight=18.sp,modifier=Modifier.fillMaxWidth())
    Spacer(Modifier.height(16.dp))
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.Top){
-    (0 until slots).forEach{i->
-     val p=partners.getOrNull(i)
-     Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally){
-      if(p!=null){
-       AsyncImage(model=p.avatarUrl,contentDescription="Partner Avatar",modifier=Modifier.size(45.dp).clip(CircleShape).border(1.5.dp,border,CircleShape),contentScale=ContentScale.Crop)
-       Spacer(Modifier.height(4.dp))
-       Text(p.name,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-      }else{
-       Box(Modifier.size(45.dp).clip(RoundedCornerShape(6.dp)).background(border).clickable{
-        if(isMondayOrTuesday()){query="";search=true}else onShowPopup("Fill-in Time not Yet")
-       },contentAlignment=Alignment.Center){
-        Box(Modifier.size(26.dp).border(1.5.dp,Color.White,CircleShape),contentAlignment=Alignment.Center){
-         Icon(Icons.Default.Add,contentDescription="Add Partner",tint=Color.White,modifier=Modifier.size(16.dp))
+   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    (0 until slots).toList().chunked(4).forEach{rowSlots->
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.Top){
+      rowSlots.forEach{i->
+       val p=partners.getOrNull(i)
+       Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally){
+        if(p!=null){
+         AsyncImage(model=p.avatarUrl,contentDescription="Partner Avatar",modifier=Modifier.size(45.dp).clip(CircleShape).border(1.5.dp,border,CircleShape),contentScale=ContentScale.Crop)
+         Spacer(Modifier.height(4.dp))
+         Text(p.name,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }else{
+         Box(Modifier.size(45.dp).clip(RoundedCornerShape(6.dp)).background(border).clickable{
+          if(isMondayOrTuesday()){query="";search=true}else onShowPopup("Fill-in Time not Yet")
+         },contentAlignment=Alignment.Center){
+          Box(Modifier.size(26.dp).border(1.5.dp,Color.White,CircleShape),contentAlignment=Alignment.Center){
+           Icon(Icons.Default.Add,contentDescription="Add Partner",tint=Color.White,modifier=Modifier.size(16.dp))
+          }
+         }
         }
        }
       }
