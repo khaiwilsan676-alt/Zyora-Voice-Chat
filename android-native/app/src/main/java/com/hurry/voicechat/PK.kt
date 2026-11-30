@@ -1668,49 +1668,38 @@ private fun PkOptionChip(
 
 @Composable
 private fun rememberPkRemoteBitmap(url: String): ImageBitmap? {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     var bitmap by remember(url) { mutableStateOf(pkImageCache[url]) }
 
-    LaunchedEffect(url) {
+    LaunchedEffect(url, context) {
         if (bitmap == null) {
             val loaded = withContext(Dispatchers.IO) {
-                // Keep PK artwork on-device so reopening the PK sheet does not
-                // download and decode the same images on every visit.
-                val cacheDir = File(context.cacheDir, "zyora_pk_images").apply { mkdirs() }
-                val key = MessageDigest.getInstance("SHA-256")
-                    .digest(url.toByteArray(Charsets.UTF_8))
-                    .joinToString("") { "%02x".format(it) }
-                val cachedFile = File(cacheDir, "$key.img")
-                val cacheFresh = cachedFile.isFile &&
-                    System.currentTimeMillis() - cachedFile.lastModified() < 24L * 60L * 60L * 1000L
-
-                val cachedBitmap = if (cacheFresh) BitmapFactory.decodeFile(cachedFile.absolutePath) else null
-                if (cachedBitmap != null) {
-                    cachedBitmap.asImageBitmap()
-                } else {
-                    try {
+                try {
+                    // Persistent app-private cache: PK artwork remains available after app restart.
+                    val directory = java.io.File(context.cacheDir, "zyora_pk_images").apply { mkdirs() }
+                    val cachedFile = java.io.File(directory, "${url.hashCode().toUInt().toString(16)}.img")
+                    val cachedBitmap = if (cachedFile.isFile && cachedFile.length() > 0L) {
+                        BitmapFactory.decodeFile(cachedFile.absolutePath)
+                    } else null
+                    val result = cachedBitmap ?: run {
                         val conn = URL(url).openConnection() as HttpURLConnection
                         conn.connectTimeout = 8000
                         conn.readTimeout = 8000
                         conn.doInput = true
-                        conn.connect()
-                        val bytes = conn.inputStream.use { it.readBytes() }
-                        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        if (decoded != null) {
-                            val tempFile = File(cacheDir, "$key.tmp")
-                            runCatching {
-                                tempFile.writeBytes(bytes)
-                                if (cachedFile.exists()) cachedFile.delete()
-                                tempFile.renameTo(cachedFile)
+                        try {
+                            conn.connect()
+                            val bytes = conn.inputStream.use { it.readBytes() }
+                            if (bytes.isEmpty()) null else {
+                                runCatching { cachedFile.writeBytes(bytes) }
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                             }
-                            decoded.asImageBitmap()
-                        } else {
-                            // If refresh fails, keep showing the previous on-device copy.
-                            BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
+                        } finally {
+                            conn.disconnect()
                         }
-                    } catch (_: Exception) {
-                        BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
                     }
+                    result?.asImageBitmap()
+                } catch (_: Exception) {
+                    null
                 }
             }
             if (loaded != null) {
@@ -1719,10 +1708,8 @@ private fun rememberPkRemoteBitmap(url: String): ImageBitmap? {
             }
         }
     }
-
     return bitmap
 }
-
 @Composable
 private fun PkRemoteImage(
     url: String,
