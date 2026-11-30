@@ -143,7 +143,7 @@ private suspend fun dragonWalletRequest(
     action: String
 ): DragonWalletResponse = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL("https://zyora-server.onrender.com/api/wallet/dragon-battle").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/dragon-battle").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 45000
             readTimeout = 45000
@@ -188,7 +188,7 @@ private suspend fun dragonWalletRequest(
 private suspend fun fetchDragonWallet(userId: String): Long? = withContext(Dispatchers.IO) {
     runCatching {
         val encoded = java.net.URLEncoder.encode(userId, "UTF-8")
-        val connection = (URL("https://zyora-server.onrender.com/api/wallet/dragon-battle/$encoded").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/dragon-battle/$encoded").openConnection() as HttpURLConnection).apply {
             connectTimeout = 45000
             readTimeout = 45000
             setRequestProperty("Cache-Control", "no-cache")
@@ -1716,7 +1716,7 @@ private fun DragonBattleMainOverlay(
     var activeDragonRoundId by remember { mutableLongStateOf(dragonRoundId()) }
     val dragonWinnerSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
             })
@@ -1896,7 +1896,7 @@ private fun DragonBattleMainOverlay(
             }
             if (transactions.length() == 0) return@withLock
             val response = withContext(Dispatchers.IO) {
-                val connection = (URL("https://zyora-server.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 12000
                     readTimeout = 20000
