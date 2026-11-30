@@ -1,13 +1,6 @@
 package com.hurry.voicechat
 
 import android.graphics.BitmapFactory
-import android.graphics.PixelFormat
-import android.graphics.SurfaceTexture
-import android.media.MediaPlayer
-import android.opengl.GLES11Ext
-import android.opengl.GLES20
-import android.opengl.GLSurfaceView
-import android.view.Surface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -35,7 +28,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,21 +35,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.FloatBuffer
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 private const val BASE_IMAGE_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
@@ -110,17 +97,18 @@ private fun themeAssetForLevel(level: Int): String = when (level) {
     else -> "IMG_20261130_225703.jpg"
 }
 
-private fun frameAssetForLevel(level: Int): String = when (level) {
-    1, 2 -> "file_00000000a77c8211a913aef88c4d9a4d.png"
-    3, 4 -> "IMG_20261130_234030.png"
-    5, 6, 7 -> "IMG_20261130_234103.png"
-    else -> "IMG_20261130_234103.png"
+private fun frameAssetForLevel(level: Int): String? = when (level) {
+    4, 5 -> "file_00000000a77c8211a913aef88c4d9a4d.png"
+    6 -> "IMG_20261130_234030.png"
+    7 -> "IMG_20261130_234103.png"
+    8 -> "IMG_20261130_234103.png"
+    else -> null
 }
 
 private fun frameVideoForLevel(level: Int): String? = when (level) {
-    3, 4 -> "VID_20261130_100409_443_bsl.mp4"
-    5, 6, 7 -> "VID_20261130_100326_863_bsl.mp4"
-    8, 9 -> "VID_20261130_100242_462_bsl.mp4"
+    6 -> "VID_20261130_100409_443_bsl.mp4"
+    7 -> "VID_20261130_100326_863_bsl.mp4"
+    8 -> "VID_20261130_100242_462_bsl.mp4"
     else -> null
 }
 
@@ -517,7 +505,7 @@ fun RoyalRecharge(onBack: () -> Unit) {
         }
     }
 
-    // Center-screen Frame Video Preview Dialog (Green Screen Removed)
+    // Center-screen Frame Video Preview Dialog (Green background removed)
     activeFrameVideoUrl?.let { videoUrl ->
         Dialog(
             onDismissRequest = { activeFrameVideoUrl = null },
@@ -530,7 +518,7 @@ fun RoyalRecharge(onBack: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.65f))
+                    .background(Color.Transparent)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -543,271 +531,18 @@ fun RoyalRecharge(onBack: () -> Unit) {
                         .clickable(enabled = false) {},
                     contentAlignment = Alignment.Center
                 ) {
-                    FrameGreenScreenVideoPreview(
+                    StoreVideoPreview(
                         url = videoUrl,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        pause = false,
+                        removeGreenScreen = true,
+                        removeBlackBackground = false,
+                        loop = true,
+                        cacheVideo = true
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FrameGreenScreenVideoPreview(
-    url: String,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current.applicationContext
-    var localVideoPath by remember(url) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(url) {
-        localVideoPath = withContext(Dispatchers.IO) {
-            val cacheFile = File(context.cacheDir, "royal_frame_vid_${url.hashCode()}.mp4")
-            try {
-                if (cacheFile.exists() && cacheFile.length() > 0L) {
-                    cacheFile.absolutePath
-                } else {
-                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 12000
-                        readTimeout = 12000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "Android")
-                    }
-                    try {
-                        connection.connect()
-                        if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                            val bytes = connection.inputStream.use { it.readBytes() }
-                            cacheFile.parentFile?.mkdirs()
-                            cacheFile.writeBytes(bytes)
-                            cacheFile.absolutePath
-                        } else null
-                    } finally {
-                        connection.disconnect()
-                    }
-                }
-            } catch (_: Exception) {
-                if (cacheFile.exists() && cacheFile.length() > 0L) cacheFile.absolutePath else null
-            }
-        }
-    }
-
-    val videoPath = localVideoPath ?: return
-
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            val glView = GLSurfaceView(ctx).apply {
-                setEGLContextClientVersion(2)
-                setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                holder.setFormat(PixelFormat.TRANSLUCENT)
-                setZOrderOnTop(true)
-            }
-            val renderer = GreenScreenVideoRenderer(glView, videoPath)
-            glView.tag = renderer
-            glView.setRenderer(renderer)
-            glView.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-            glView
-        },
-        onRelease = { glView ->
-            (glView.tag as? GreenScreenVideoRenderer)?.release()
-        }
-    )
-}
-
-private class GreenScreenVideoRenderer(
-    private val glSurfaceView: GLSurfaceView,
-    private val videoPath: String
-) : GLSurfaceView.Renderer {
-
-    private var programId = 0
-    private var textureId = 0
-    private var surfaceTexture: SurfaceTexture? = null
-    private var videoSurface: Surface? = null
-    private var mediaPlayer: MediaPlayer? = null
-    private val frameSync = Any()
-    private var frameAvailable = false
-    private val texMatrix = FloatArray(16)
-
-    private val quadCoords = floatArrayOf(
-        -1f, -1f, 0f, 0f,
-         1f, -1f, 1f, 0f,
-        -1f,  1f, 0f, 1f,
-         1f,  1f, 1f, 1f
-    )
-
-    private val vertexBuffer: FloatBuffer = ByteBuffer
-        .allocateDirect(quadCoords.size * 4)
-        .order(ByteOrder.nativeOrder())
-        .asFloatBuffer()
-        .apply {
-            put(quadCoords)
-            position(0)
-        }
-
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        val vertexShaderCode = """
-            attribute vec4 aPosition;
-            attribute vec4 aTexCoord;
-            uniform mat4 uTexMatrix;
-            varying vec2 vTexCoord;
-            void main() {
-                gl_Position = aPosition;
-                vTexCoord = (uTexMatrix * aTexCoord).xy;
-            }
-        """.trimIndent()
-
-        val fragmentShaderCode = """
-            #extension GL_OES_EGL_image_external : require
-            precision mediump float;
-            varying vec2 vTexCoord;
-            uniform samplerExternalOES uTexture;
-            void main() {
-                vec4 c = texture2D(uTexture, vTexCoord);
-                float maxRB = max(c.r, c.b);
-                float greenExcess = c.g - maxRB;
-                float alpha = 1.0 - smoothstep(0.06, 0.24, greenExcess);
-                if (c.g > 0.12 && c.g > maxRB * 1.25) {
-                    float ratioExcess = (c.g / max(maxRB, 0.001)) - 1.25;
-                    alpha = min(alpha, 1.0 - clamp(ratioExcess * 2.5, 0.0, 1.0));
-                }
-                float despilledG = min(c.g, maxRB + 0.03);
-                vec3 finalRgb = mix(vec3(c.r, despilledG, c.b), c.rgb, alpha);
-                gl_FragColor = vec4(finalRgb * alpha, alpha);
-            }
-        """.trimIndent()
-
-        val vs = compileShader(GLES20.GL_VERTEX_SHADER, vertexShaderCode)
-        val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentShaderCode)
-        programId = GLES20.glCreateProgram().also { prog ->
-            GLES20.glAttachShader(prog, vs)
-            GLES20.glAttachShader(prog, fs)
-            GLES20.glLinkProgram(prog)
-        }
-
-        val textures = IntArray(1)
-        GLES20.glGenTextures(1, textures, 0)
-        textureId = textures[0]
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MIN_FILTER,
-            GLES20.GL_LINEAR
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MAG_FILTER,
-            GLES20.GL_LINEAR
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_S,
-            GLES20.GL_CLAMP_TO_EDGE
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_T,
-            GLES20.GL_CLAMP_TO_EDGE
-        )
-
-        val st = SurfaceTexture(textureId).apply {
-            setOnFrameAvailableListener {
-                synchronized(frameSync) {
-                    frameAvailable = true
-                }
-                glSurfaceView.requestRender()
-            }
-        }
-        surfaceTexture = st
-        val surf = Surface(st)
-        videoSurface = surf
-
-        try {
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(videoPath)
-                setSurface(surf)
-                isLooping = true
-                setVolume(0f, 0f)
-                setOnPreparedListener { it.start() }
-                prepareAsync()
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0, 0, width, height)
-    }
-
-    override fun onDrawFrame(gl: GL10?) {
-        synchronized(frameSync) {
-            if (frameAvailable) {
-                try {
-                    surfaceTexture?.updateTexImage()
-                    surfaceTexture?.getTransformMatrix(texMatrix)
-                } catch (_: Exception) {
-                }
-                frameAvailable = false
-            }
-        }
-
-        GLES20.glClearColor(0f, 0f, 0f, 0f)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-
-        if (programId == 0) return
-        GLES20.glUseProgram(programId)
-
-        val posHandle = GLES20.glGetAttribLocation(programId, "aPosition")
-        val texHandle = GLES20.glGetAttribLocation(programId, "aTexCoord")
-        val matrixHandle = GLES20.glGetUniformLocation(programId, "uTexMatrix")
-        val samplerHandle = GLES20.glGetUniformLocation(programId, "uTexture")
-
-        vertexBuffer.position(0)
-        GLES20.glEnableVertexAttribArray(posHandle)
-        GLES20.glVertexAttribPointer(posHandle, 2, GLES20.GL_FLOAT, false, 16, vertexBuffer)
-
-        vertexBuffer.position(2)
-        GLES20.glEnableVertexAttribArray(texHandle)
-        GLES20.glVertexAttribPointer(texHandle, 2, GLES20.GL_FLOAT, false, 16, vertexBuffer)
-
-        GLES20.glUniformMatrix4fv(matrixHandle, 1, false, texMatrix, 0)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
-        GLES20.glUniform1i(samplerHandle, 0)
-
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-        GLES20.glDisableVertexAttribArray(posHandle)
-        GLES20.glDisableVertexAttribArray(texHandle)
-    }
-
-    private fun compileShader(type: Int, code: String): Int {
-        return GLES20.glCreateShader(type).also { shader ->
-            GLES20.glShaderSource(shader, code)
-            GLES20.glCompileShader(shader)
-        }
-    }
-
-    fun release() {
-        try {
-            mediaPlayer?.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
-        mediaPlayer = null
-        try {
-            videoSurface?.release()
-        } catch (_: Exception) {
-        }
-        videoSurface = null
-        try {
-            surfaceTexture?.release()
-        } catch (_: Exception) {
-        }
-        surfaceTexture = null
     }
 }
 
@@ -942,21 +677,23 @@ private fun RewardItemInnerContent(
             RoyalRewardAssetImage(
                 fileName = themeAssetForLevel(level),
                 contentDescription = "Theme reward",
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(3.dp)
             )
         }
         "Frame" -> {
-            RoyalRewardAssetImage(
-                fileName = frameAssetForLevel(level),
-                contentDescription = "Frame reward",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(5.dp)
-            )
+            frameAssetForLevel(level)?.let { frameFile ->
+                RoyalRewardAssetImage(
+                    fileName = frameFile,
+                    contentDescription = "Frame reward",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(5.dp)
+                )
+            }
         }
         "Coins" -> {
             RoyalRewardAssetImage(
