@@ -528,10 +528,37 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownName = authPrefs.getString("name", authPrefs.getString("displayName", "You")).orEmpty().ifBlank { "You" }
     val ownGender = authPrefs.getString("gender", "Male").orEmpty().ifBlank { "Male" }
     val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
+    var ownRoomName by remember { mutableStateOf(ownName) }
+    var ownRoomAvatar by remember { mutableStateOf(ownAvatar) }
+    LaunchedEffect(tab, ownUserId) {
+        if (tab == "room" && ownUserId.isNotBlank()) {
+            runCatching {
+                val encoded = URLEncoder.encode(ownUserId, "UTF-8")
+                val connection = (URL("https://zyora-server.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                }
+                try {
+                    if (connection.responseCode in 200..299) {
+                        val room = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONObject("room")
+                        if (room != null) {
+                            val name = room.optString("name", room.optString("roomName", ownName)).ifBlank { ownName }
+                            val image = sequenceOf("dp", "image", "roomDp", "roomImage", "avatar").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
+                            ownRoomName = name
+                            if (image.isNotBlank()) ownRoomAvatar = leaderboardAvatarUrl(image, raw)
+                        }
+                    }
+                } finally { connection.disconnect() }
+            }
+        }
+    }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
-    val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
-    val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
+    val ownRoomIndex = leaderboardRows.indexOfFirst { ownUserId.isNotBlank() && it.id == ownUserId }
+    val ownRankText = if (tab == "room") { if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-" } else if (ownIndex >= 0) "${ownIndex + 1}" else "-"
+    val ownCoins = if (tab == "room" && ownRoomIndex >= 0) leaderboardRows[ownRoomIndex].coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
+    val bottomDisplayName = if (tab == "room") ownRoomName.trim().split(Regex("\\s+")).take(8).joinToString(" ") else leaderboardShortName(ownName)
+    val bottomDisplayAvatar = if (tab == "room") ownRoomAvatar else ownAvatar
 
     LaunchedEffect(tab, period) {
         val cacheKey = "rows_${tab}_${period}"
@@ -789,8 +816,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         if (rank1 != null) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-43).dp).width(podiumTopWidth)) {
                                 if (tab == "room") {
-                                    Text(rank1.name, color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, softWrap = true)
                                     Text("1", color = Color(0xFFE7B865), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text(rank1.name, color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
                                 } else {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(leaderboardShortName(rank1.name), color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -859,8 +886,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                 if (rank2 != null) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-14).dp).fillMaxWidth()) {
                                         if (tab == "room") {
-                                            Text(rank2.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, softWrap = true)
                                             Text("2", color = Color(0xFFE7B865), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                            Text(rank2.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
                                         } else {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(leaderboardShortName(rank2.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -922,8 +949,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                 if (rank3 != null) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-14).dp).fillMaxWidth()) {
                                         if (tab == "room") {
-                                            Text(rank3.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, softWrap = true)
                                             Text("3", color = Color(0xFFE7B865), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                            Text(rank3.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
                                         } else {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(leaderboardShortName(rank3.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1143,8 +1170,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 )
                 Spacer(Modifier.width(6.dp))
                 AsyncImage(
-                    model = ownAvatar,
-                    contentDescription = "Your avatar",
+                    model = bottomDisplayAvatar,
+                    contentDescription = if (tab == "room") "Your room avatar" else "Your avatar",
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(50)),
@@ -1155,7 +1182,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = leaderboardShortName(ownName), 
+                            text = bottomDisplayName, 
                             color = Color.White, 
                             fontSize = 15.sp, 
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
