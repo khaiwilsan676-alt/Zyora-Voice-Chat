@@ -437,9 +437,11 @@ fun PublicProfileScreen(
 
         val merged = org.json.JSONObject(cached?.toString() ?: "{}")
         val rewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
+        val rewardTagRank = merged.optInt("familyRewardTagRank", 0)
         ownFamilyRewardTagExpiresAt = rewardTagExpiry
         val rewardTagFile = merged.optString("familyRewardTagImage", "").trim()
-        ownFamilyRewardTagImage = if (rewardTagExpiry > System.currentTimeMillis() && rewardTagFile.isNotBlank()) {
+        // Only TOP 1-3 Family reward tags replace the public-profile Family card background.
+        ownFamilyRewardTagImage = if (rewardTagRank in 1..3 && rewardTagExpiry > System.currentTimeMillis() && rewardTagFile.isNotBlank()) {
             if (rewardTagFile.startsWith("http", true)) rewardTagFile
             else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + rewardTagFile
         } else ""
@@ -484,9 +486,11 @@ fun PublicProfileScreen(
 
         // Reward tag fields come from the remote user profile, not just this device's cache.
         val syncedRewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
+        val syncedRewardTagRank = merged.optInt("familyRewardTagRank", 0)
         val syncedRewardTagFile = merged.optString("familyRewardTagImage", "").trim()
         ownFamilyRewardTagExpiresAt = syncedRewardTagExpiry
-        ownFamilyRewardTagImage = if (syncedRewardTagExpiry > System.currentTimeMillis() && syncedRewardTagFile.isNotBlank()) {
+        // Keep the existing Family card layout; show the awarded tag image only for TOP 1-3 and only until expiry.
+        ownFamilyRewardTagImage = if (syncedRewardTagRank in 1..3 && syncedRewardTagExpiry > System.currentTimeMillis() && syncedRewardTagFile.isNotBlank()) {
             if (syncedRewardTagFile.startsWith("http", true)) syncedRewardTagFile
             else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + syncedRewardTagFile
         } else ""
