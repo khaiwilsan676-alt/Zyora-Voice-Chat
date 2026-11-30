@@ -106,10 +106,11 @@ fun RoomDailyCupTotal(roomId: String) {
             total = prefs.getLong(totalCacheKey(todayKey), 0L)
         }
         if (latest != null) {
-            // The API returns the complete room-wide daily sum and is authoritative.
-            // Replace stale cached values in either direction and persist the fresh snapshot.
-            total = latest
-            prefs.edit().putLong(totalCacheKey(todayKey), latest).apply()
+            // Room Cup is a running daily contribution counter. A delayed or partial
+            // API snapshot must never roll back coins already confirmed in this IST day.
+            // The IST day-key reset above is the only point where the total may decrease.
+            total = maxOf(total, latest)
+            prefs.edit().putLong(totalCacheKey(todayKey), total).apply()
         }
     }
     Text(
