@@ -443,7 +443,7 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000
             readTimeout = 12000
         }
@@ -540,7 +540,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             runCatching {
                 val lookupRoomId = ownRoomId.ifBlank { ownUserId }
                 val encoded = URLEncoder.encode(lookupRoomId, "UTF-8")
-                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 7000
                     readTimeout = 9000
                 }
