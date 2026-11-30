@@ -504,6 +504,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
     var leaderboardRows by remember { mutableStateOf<List<ZyoraRank>>(emptyList()) }
+    var leaderboardInitialLoadComplete by remember(tab, period) { mutableStateOf(false) }
     var leaderboardEndsAt by remember { mutableLongStateOf(0L) }
     var leaderboardNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -589,9 +590,11 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             leaderboardRows = cachedSnapshot.first
             leaderboardEndsAt = cachedSnapshot.second
         }
+        if (cachedSnapshot != null) leaderboardInitialLoadComplete = true
         while (true) {
             val latest = runCatching { loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period) }.getOrNull()
             if (latest != null) {
+                leaderboardInitialLoadComplete = true
                 // Keep the device snapshot as the source for first paint; only rewrite it
                 // when the server actually returns changed leaderboard data.
                 val latestArray = org.json.JSONArray()
@@ -1348,6 +1351,11 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         }
                     }
                 }
+            }
+        }
+        if (!leaderboardInitialLoadComplete) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF1A0204)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFFE7B865), trackColor = Color(0xFF4A2511), strokeWidth = 3.dp)
             }
         }
     }
