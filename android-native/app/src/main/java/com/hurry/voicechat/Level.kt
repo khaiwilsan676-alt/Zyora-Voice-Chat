@@ -62,7 +62,7 @@ private fun rememberLevelImageRequest(data: Any): ImageRequest {
             .data(data)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .networkCachePolicy(CachePolicy.ENABLED)
+            .networkCachePolicy(CachePolicy.DISABLED)
             .build()
     }
 }
