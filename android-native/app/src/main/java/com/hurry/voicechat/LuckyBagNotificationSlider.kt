@@ -70,12 +70,12 @@ private fun luckyBagClaimImage(claim: JSONObject): String {
         ?: "")
     return when {
         value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png"
-        value.startsWith("/") -> "https://zyora-server.onrender.com$value"
+        value.startsWith("/") -> "https://zyora-server-xhfp.onrender.com$value"
         else -> value
     }
 }
 
-private const val LUCKY_BAG_SOCKET_URL = "https://zyora-server.onrender.com"
+private const val LUCKY_BAG_SOCKET_URL = "https://zyora-server-xhfp.onrender.com"
 private const val LUCKY_BAG_CARD_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_182446.png"
 private const val LUCKY_BAG_COIN_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
 
@@ -387,7 +387,7 @@ fun LuckyBagOpenConfirmCards(
             luckyBagClaimsLoading = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val connection = (java.net.URL("https://zyora-server.onrender.com/api/lucky-bag/$luckyBagId").openConnection() as java.net.HttpURLConnection).apply {
+                    val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/$luckyBagId").openConnection() as java.net.HttpURLConnection).apply {
                         connectTimeout = 5000; readTimeout = 6000
                         setRequestProperty("Cache-Control", "no-cache, no-store")
                     }
@@ -472,7 +472,7 @@ fun LuckyBagOpenConfirmCards(
                                             val payload = JSONObject().put("bagId", luckyBagId).put("userId", canonicalWalletUserId)
                                                 .put("accountId", claimantAccountId)
                                                 .put("userName", claimantName).put("userImage", claimantImage)
-                                            val connection = (java.net.URL("https://zyora-server.onrender.com/api/lucky-bag/claim").openConnection() as java.net.HttpURLConnection).apply {
+                                            val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/claim").openConnection() as java.net.HttpURLConnection).apply {
                                                 requestMethod = "POST"
                                                 connectTimeout = 12000
                                                 readTimeout = 15000
@@ -643,7 +643,7 @@ fun LuckyBagOpenConfirmCards(
                             } else if (visibleClaims.isEmpty()) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     AsyncImage(
-                                        model = claimantImage.ifBlank { "https://zyora-server.onrender.com/default-avatar.png" },
+                                        model = claimantImage.ifBlank { "https://zyora-server-xhfp.onrender.com/default-avatar.png" },
                                         contentDescription = "Your avatar",
                                         modifier = Modifier.size(36.dp).clip(CircleShape),
                                         contentScale = ContentScale.Crop
@@ -789,7 +789,7 @@ fun LuckyBagOpenConfirmCards(
                                             val payload = JSONObject()
                                                 .put("bagId", luckyBagId)
                                                 .put("userId", canonicalWalletUserId)
-                                            val connection = (java.net.URL("https://zyora-server.onrender.com/api/lucky-bag/confirm").openConnection() as java.net.HttpURLConnection).apply {
+                                            val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/confirm").openConnection() as java.net.HttpURLConnection).apply {
                                                 requestMethod = "POST"
                                                 connectTimeout = 12000
                                                 readTimeout = 15000
