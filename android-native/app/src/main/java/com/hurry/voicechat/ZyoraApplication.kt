@@ -22,7 +22,10 @@ class ZyoraApplication : Application(), SingletonImageLoader.Factory {
         return ImageLoader.Builder(context)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .networkCachePolicy(CachePolicy.DISABLED)
+            // Keep HTTP response caching enabled too. Disabling this bypasses the
+            // network cache and can cause remote profile images to be fetched again
+            // whenever a screen is recreated or the user returns to the profile.
+            .networkCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)
