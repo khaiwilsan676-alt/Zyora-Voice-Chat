@@ -116,106 +116,15 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
             }
         }
 
-        // User lookup is Socket.IO-only. Keep the existing results UI, but
-        // never show a loading state while the server/Redis responds.
-        if (tab == "User") {
-            val memoryCached = searchCache[cacheKey]
-            if (memoryCached != null && requestToken == requestId) {
-                results = memoryCached
-                hasSearched = true
-                searching = false
-            } else if (requestToken == requestId) {
-                val diskCached = withContext(Dispatchers.IO) {
-                    runCatching { NativeIndexDatabase(context).loadProfile("search_results:$q")?.optJSONArray("users") }.getOrNull()
-                        ?.let { cachedArray ->
-                            buildList {
-                                for (i in 0 until cachedArray.length()) {
-                                    val item = cachedArray.optJSONObject(i) ?: continue
-                                    add(SearchUserNative(
-                                        id=item.optString("id"), accountId=item.optString("accountId"),
-                                        name=item.optString("name","User"), country=item.optString("country"),
-                                        image=item.optString("image"), bio=item.optString("bio"),
-                                        gender=item.optString("gender"), coverPhoto=item.optString("coverPhoto")
-                                    ))
-                                }
-                            }
-                        }.orEmpty()
-                }
-                if (requestToken == requestId && diskCached.isNotEmpty()) {
-                    searchCache[cacheKey] = diskCached
-                    results = diskCached
-                    hasSearched = true
-                    searching = false
-                } else if (requestToken == requestId) {
-                    results = emptyList()
-                    hasSearched = true
-                    searching = false
-                }
-            }
-            val socket = searchSocket ?: return
-            socket.emit("search_users", JSONObject().put("query", q), Ack { args ->
-                val response = args.firstOrNull() as? JSONObject ?: JSONObject()
-                val arr = response.optJSONArray("users") ?: JSONArray()
-                val list = ArrayList<SearchUserNative>(arr.length())
-                val seen = HashSet<String>()
-                for (i in 0 until arr.length()) {
-                    val u = arr.optJSONObject(i) ?: continue
-                    val id = u.optString("id").takeUnless { it == "null" }.orEmpty()
-                        .ifBlank { u.optString("uid").takeUnless { it == "null" }.orEmpty() }
-                    val account = u.optString("accountId").takeUnless { it == "null" }.orEmpty()
-                    if (id.isBlank() || account.isBlank() || !seen.add(account)) continue
-                    list.add(
-                        SearchUserNative(
-                            id = id,
-                            accountId = account,
-                            name = u.optString("name").takeUnless { it == "null" }.orEmpty().ifBlank { "User" },
-                            country = u.optString("country").takeUnless { it == "null" }.orEmpty(),
-                            image = u.optString("image").takeUnless { it == "null" }.orEmpty(),
-                            bio = u.optString("bio").takeUnless { it == "null" }.orEmpty(),
-                            gender = u.optString("gender").takeUnless { it == "null" }.orEmpty(),
-                            coverPhoto = sequenceOf("coverPhoto", "background", "backgroundImage", "profileBackground", "profileBg")
-                                .map { u.optString(it, "").trim() }
-                                .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
-                        )
-                    )
-                }
-                searchHandler.post {
-                    if (requestToken == requestId) {
-                        searchCache[cacheKey] = list
-                        Thread {
-                            runCatching {
-                                val db = NativeIndexDatabase(context)
-                                val rows = JSONArray()
-                                list.forEach { user ->
-                                    val row = JSONObject()
-                                        .put("id", user.id).put("accountId", user.accountId)
-                                        .put("name", user.name).put("country", user.country)
-                                        .put("image", user.image).put("bio", user.bio)
-                                        .put("gender", user.gender).put("coverPhoto", user.coverPhoto)
-                                    rows.put(row)
-                                    db.saveProfileIfChanged("search_user:${user.accountId}", row)
-                                }
-                                db.saveProfileIfChanged("search_results:$q", JSONObject().put("users", rows))
-                                db.close()
-                            }
-                        }.start()
-                        results = list
-                        hasSearched = true
-                        searching = false
-                        if (list.isNotEmpty()) addToHistory(q)
-                    }
-                }
-            })
-            return
-        }
-
         if (requestToken == requestId) { searching=true; hasSearched=true }
         val fetched=withContext(Dispatchers.IO) {
             runCatching {
                 val encoded=URLEncoder.encode(q,"UTF-8")
                 val endpoint = if (tab == "Room") "https://zyora-server-xhfp.onrender.com/api/rooms?sinceUpdatedAt=0" else "https://zyora-server-xhfp.onrender.com/api/users?search=$encoded&accountId=$encoded&q=$encoded"
                 val conn=URL(endpoint).openConnection() as HttpURLConnection
-                conn.connectTimeout=3500; conn.readTimeout=3500
+                conn.connectTimeout=10000; conn.readTimeout=10000
+                conn.setRequestProperty("Accept", "application/json")
+                conn.setRequestProperty("Cache-Control", "no-cache")
                 try {
                     val status=conn.responseCode
                     if (status == HttpURLConnection.HTTP_NOT_FOUND) return@runCatching emptyList<SearchUserNative>()
@@ -290,7 +199,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
         val token = ++requestId
         val q = query.trim()
         if (q.isBlank()) { results=emptyList(); hasSearched=false; searching=false; return@LaunchedEffect }
-        searchCache["$tab:$q"]?.let { results=it; hasSearched=true; searching=false; return@LaunchedEffect }
+        if (tab != "User") searchCache["$tab:$q"]?.let { results=it; hasSearched=true; searching=false; return@LaunchedEffect }
         if (tab == "Room") delay(180)
         performSearch(q, token)
     }
