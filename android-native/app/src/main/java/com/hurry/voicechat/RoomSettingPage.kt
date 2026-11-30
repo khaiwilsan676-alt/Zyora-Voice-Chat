@@ -91,6 +91,40 @@ data class RoomSettingsDataNative(
     val customTheme: String = ""
 )
 
+
+private fun readRoomSettingsCache(context: Context, roomId: String): RoomSettingsDataNative? {
+    if (roomId.isBlank()) return null
+    return runCatching {
+        val raw = context.getSharedPreferences("room_settings", Context.MODE_PRIVATE)
+            .getString("settings_snapshot_$roomId", null) ?: return null
+        val json = JSONObject(raw)
+        val admins = json.optJSONArray("admin") ?: JSONArray()
+        RoomSettingsDataNative(
+            roomName = json.optString("roomName", "Room"),
+            announcement = json.optString("announcement"),
+            micMode = json.optInt("micMode", 10),
+            theme = json.optString("theme", "forest-night"),
+            isLocked = json.optBoolean("isLocked", false),
+            roomPassword = json.optString("roomPassword"),
+            roomDp = json.optString("roomDp"),
+            admin = (0 until admins.length()).mapNotNull { admins.optString(it).takeIf(String::isNotBlank) },
+            customTheme = json.optString("customTheme")
+        )
+    }.getOrNull()
+}
+
+private fun writeRoomSettingsCache(context: Context, roomId: String, data: RoomSettingsDataNative) {
+    if (roomId.isBlank()) return
+    val json = JSONObject()
+        .put("roomName", data.roomName).put("announcement", data.announcement)
+        .put("micMode", data.micMode).put("theme", data.theme)
+        .put("isLocked", data.isLocked).put("roomPassword", data.roomPassword)
+        .put("roomDp", data.roomDp).put("admin", JSONArray(data.admin))
+        .put("customTheme", data.customTheme).put("updatedAt", System.currentTimeMillis())
+    context.getSharedPreferences("room_settings", Context.MODE_PRIVATE).edit()
+        .putString("settings_snapshot_$roomId", json.toString()).apply()
+}
+
 private data class RoomThemeChoice(val id: String, val name: String, val image: String, val expiresAt: Long = 0L)
 private data class NativeSettingMember(val accountId: String, val name: String, val image: String)
 
@@ -200,7 +234,22 @@ fun RoomSettingPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember(initial) { mutableStateOf(initial) }
+    var state by remember(initial, roomOwnerId) {
+        val cached = readRoomSettingsCache(context, roomOwnerId)
+        mutableStateOf(
+            initial.copy(
+                roomName = initial.roomName.takeIf { it.isNotBlank() && it != "Room" } ?: cached?.roomName ?: initial.roomName,
+                announcement = initial.announcement.ifBlank { cached?.announcement.orEmpty() },
+                micMode = if (initial.micMode != 10) initial.micMode else cached?.micMode ?: initial.micMode,
+                theme = initial.theme.takeIf { it.isNotBlank() && it != "forest-night" } ?: cached?.theme ?: initial.theme,
+                isLocked = initial.isLocked || cached?.isLocked == true,
+                roomPassword = initial.roomPassword.ifBlank { cached?.roomPassword.orEmpty() },
+                roomDp = initial.roomDp.ifBlank { cached?.roomDp.orEmpty() },
+                admin = initial.admin.ifEmpty { cached?.admin.orEmpty() },
+                customTheme = initial.customTheme.ifBlank { cached?.customTheme.orEmpty() }
+            )
+        )
+    }
     var sheet by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -280,6 +329,7 @@ fun RoomSettingPage(
             !ready.customTheme.startsWith("data:image/")
         if (canApplyOptimistically) {
             state = ready
+            writeRoomSettingsCache(context, stableRoomId, ready)
             context.getSharedPreferences("room_settings", Context.MODE_PRIVATE).edit()
                 .putString("roomDp_$stableRoomId", ready.roomDp)
                 .putInt("micMode_$stableRoomId", ready.micMode)
@@ -310,6 +360,7 @@ fun RoomSettingPage(
                 }
                 val permanent = ready.copy(roomDp = permanentDp, customTheme = permanentTheme)
                 saveRoomSettingsRemote(stableRoomId, currentUserId, permanent)
+                writeRoomSettingsCache(context, stableRoomId, permanent)
                 context.getSharedPreferences("room_settings", Context.MODE_PRIVATE).edit()
                     .putString("roomDp_$stableRoomId", permanent.roomDp)
                     .putInt("micMode_$stableRoomId", permanent.micMode)
