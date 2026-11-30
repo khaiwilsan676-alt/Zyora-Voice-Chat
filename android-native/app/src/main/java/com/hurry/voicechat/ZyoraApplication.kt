@@ -22,7 +22,7 @@ class ZyoraApplication : Application(), SingletonImageLoader.Factory {
         return ImageLoader.Builder(context)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .networkCachePolicy(CachePolicy.ENABLED)
+            .networkCachePolicy(CachePolicy.DISABLED)
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)
