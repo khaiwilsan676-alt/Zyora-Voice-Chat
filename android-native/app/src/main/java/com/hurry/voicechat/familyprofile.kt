@@ -163,7 +163,7 @@ internal object FamilyProfileApi {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyProfile(familyId:String,onBack:()->Unit,onOpenChat:(String,String,String)->Unit={_,_,_->}) {
+fun FamilyProfile(familyId:String,onBack:()->Unit,onOpenChat:(String,String,String)->Unit={_,_,_->},onOpenProfile:(RoomProfileUser)->Unit={}) {
     val context = LocalContext.current
     val scope=rememberCoroutineScope(); val auth=FirebaseAuth.getInstance().currentUser
     var family by remember(familyId){mutableStateOf<FamilyRecord?>(null)}
@@ -225,7 +225,7 @@ fun FamilyProfile(familyId:String,onBack:()->Unit,onOpenChat:(String,String,Stri
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp).clip(RoundedCornerShape(12.dp)).background(bg).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                         Text("TOP ${index+1}",color=Color.White,fontWeight=FontWeight.Black,fontSize=12.sp,modifier=Modifier.width(52.dp))
                         Box(Modifier.size(52.dp)){
-                            AsyncImage(model=m.image.ifBlank{FAMILY_ASSETS+"IMG_20261116_162146.png"},contentDescription=m.name,modifier=Modifier.size(40.dp).align(Alignment.Center).clip(CircleShape).clickable { if(m.uid==auth?.uid || isOwner || isAdmin) selectedMember=m },contentScale=ContentScale.Crop)
+                            AsyncImage(model=m.image.ifBlank{FAMILY_ASSETS+"IMG_20261116_162146.png"},contentDescription=m.name,modifier=Modifier.size(40.dp).align(Alignment.Center).clip(CircleShape).clickable { onOpenProfile(RoomProfileUser(id=m.accountId.ifBlank { m.uid }, uid=m.uid, accountId=m.accountId.ifBlank { m.uid }, name=m.name, image=m.image, gender=m.gender)) },contentScale=ContentScale.Crop)
                             AsyncImage(model=FAMILY_ASSETS+when(index){0->"IMG_20261115_135339.png";1->"IMG_20261115_135356.png";else->"IMG_20261115_135419.png"},contentDescription="Rank frame",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                             if(m.role=="admin") Box(Modifier.align(Alignment.BottomCenter).offset(y=2.dp).width(32.dp).height(12.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2588F5)).border(1.dp,Color.White,RoundedCornerShape(50)),contentAlignment=Alignment.Center){Text("Admin",modifier=Modifier.fillMaxWidth(),color=Color.White,fontSize=6.sp,lineHeight=8.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)}
                         }
