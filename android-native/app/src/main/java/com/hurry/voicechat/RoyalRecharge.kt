@@ -1,13 +1,11 @@
 package com.hurry.voicechat
 
-import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +26,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -36,21 +33,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
-private val BgDarkPurple = Color(0xFF1A0224)
-private val CardTopPurple = Color(0xFF42075B)
-private val CardBottomPurple = Color(0xFF390550)
-private val CardBorderLavender = Color(0xFF9F74B8)
-private val DarkPillBg = Color(0xFF21022E)
-private val DarkPillBorder = Color(0xFF5A2A73)
+private const val BASE_IMAGE_URL =
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val TOP_BANNER_URL =
+    "${BASE_IMAGE_URL}file_000000003580821182d6c10760b020c5.png"
+private const val STAR_PNG_URL =
+    "${BASE_IMAGE_URL}file_00000000477c8211931ad75d3a1cebb6.png"
+
+// Screen & Big Card exact palette
+private val BgDarkPurple = Color(0xFF190223)
+private val BigCardGradTop = Color(0xFF43085D)
+private val BigCardGradMid = Color(0xFF36054C)
+private val BigCardGradBottom = Color(0xFF2B033E)
+private val BigCardBorderTop = Color(0xFFC59EDB)
+private val BigCardBorderMid = Color(0xFF8C5EA6)
+private val BigCardBorderBottom = Color(0xFFA778C2)
+
+// Recessed Level Pill palette
+private val PillGradTop = Color(0xFF190124)
+private val PillGradBottom = Color(0xFF250335)
+private val PillBorderTop = Color(0xFF47185E)
+private val PillBorderBottom = Color(0xFF7D4B97)
+
 private val GoldQuoteText = Color(0xFFEBD07C)
-private val AvatarGoldRing = Color(0xFFE9C97C)
 
-// Reward box exact colors from zoomed card image
+// Small Reward Box exact palette
 private val RewardBoxBgTop = Color(0xFF230433)
 private val RewardBoxBgBottom = Color(0xFF170223)
 private val RewardOuterGold = Color(0xFFE2C084)
@@ -69,51 +82,44 @@ private data class EventLevelTier(
     val rewards: List<EventRewardItem>
 )
 
-private fun loadAssetBitmap(context: Context, paths: List<String>): ImageBitmap? {
-    for (path in paths) {
-        try {
-            context.assets.open(path).use { stream ->
-                val bmp = BitmapFactory.decodeStream(stream)
-                if (bmp != null) return bmp.asImageBitmap()
+@Composable
+private fun rememberRemoteImageBitmap(url: String): ImageBitmap? {
+    var imageBitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(url) {
+        imageBitmap = withContext(Dispatchers.IO) {
+            try {
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Android")
+                }
+                connection.connect()
+                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                    connection.inputStream.use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    }
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
             }
-        } catch (_: Exception) {
-            // Next path try hoga
         }
     }
-    return null
+
+    return imageBitmap
 }
 
 @Composable
 fun RoyalRecharge(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
 
-    val context = LocalContext.current
+    val topBannerBitmap = rememberRemoteImageBitmap(TOP_BANNER_URL)
+    val starBitmap = rememberRemoteImageBitmap(STAR_PNG_URL)
 
-    // Top background image (public/file_000000003580821182d6c10760b020c5.png)
-    val topBannerBitmap = remember {
-        loadAssetBitmap(
-            context,
-            listOf(
-                "public/file_000000003580821182d6c10760b020c5.png",
-                "Public/file_000000003580821182d6c10760b020c5.png",
-                "file_000000003580821182d6c10760b020c5.png"
-            )
-        )
-    }
-
-    // Star icon image (Public/file_00000000477c8211931ad75d3a1cebb6.png)
-    val starBitmap = remember {
-        loadAssetBitmap(
-            context,
-            listOf(
-                "Public/file_00000000477c8211931ad75d3a1cebb6.png",
-                "public/file_00000000477c8211931ad75d3a1cebb6.png",
-                "file_00000000477c8211931ad75d3a1cebb6.png"
-            )
-        )
-    }
-
-    // User state (Apne room/user state se bind kar sakte hain)
+    // User state (Apne room/user data se connect kar sakte hain)
     val userName = "Shubh"
     val userId = "563021252"
     val currentLevel = 0
@@ -136,7 +142,7 @@ fun RoyalRecharge(onBack: () -> Unit) {
         String.format("%02d:%02d:%02d", h, m, s)
     }
 
-    // Lv.1 to Lv.8 rewards list (Cards andar se khali rahenge, neeche text rahega)
+    // Lv.1 to Lv.8 cards (Reward boxes andar se khali, neeche naam likhe hain)
     val levels = remember {
         listOf(
             EventLevelTier(
@@ -217,239 +223,292 @@ fun RoyalRecharge(onBack: () -> Unit) {
 
     val progressFraction = (currentPoints.toFloat() / targetPoints.toFloat()).coerceIn(0f, 1f)
 
-    Box(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgDarkPurple)
+            .background(BgDarkPurple),
+        contentPadding = PaddingValues(bottom = 28.dp)
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 28.dp)
-        ) {
-            // 1. Top Background Image with Exact 5% Bottom Mix Fade
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(430.dp)
-                ) {
-                    if (topBannerBitmap != null) {
-                        Image(
-                            bitmap = topBannerBitmap,
-                            contentDescription = "The Royal Recharger Banner",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color(0xFF4B1966), BgDarkPurple)
-                                    )
-                                )
-                        )
-                    }
-
-                    // Bottom 5% mix fade into BgDarkPurple
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    0.95f to Color.Transparent,
-                                    1.00f to BgDarkPurple
-                                )
-                            )
+        // 1. Top Banner Image with 5% Bottom Mix Fade (No Back Icon)
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(430.dp)
+            ) {
+                if (topBannerBitmap != null) {
+                    Image(
+                        bitmap = topBannerBitmap,
+                        contentDescription = "The Royal Recharger Banner",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
-            }
 
-            // 2. Quote Text
-            item {
-                Text(
-                    text = "\"Welcome to The Royal Recharger.\n" +
-                        "You can earn points by recharging\n" +
-                        "1coin = 1point\n" +
-                        "Anyone who reaches the corresponding point\n" +
-                        "level will receive the mentioned rewards\"",
-                    color = GoldQuoteText,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    textAlign = TextAlign.Center,
+                // Bottom 5% mix fade into BgDarkPurple
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
-                )
-            }
-
-            // 3. User Status Card
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .matchParentSize()
                         .background(
-                            Brush.verticalGradient(listOf(CardTopPurple, CardBottomPurple))
+                            Brush.verticalGradient(
+                                0.00f to Color.Transparent,
+                                0.95f to Color.Transparent,
+                                1.00f to BgDarkPurple
+                            )
                         )
-                        .border(1.dp, CardBorderLavender, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(70.dp)
-                                .clip(CircleShape)
-                                .border(2.5.dp, AvatarGoldRing, CircleShape)
-                                .padding(3.dp)
-                                .clip(CircleShape)
-                                .border(1.5.dp, Color.White, CircleShape)
-                                .background(Color(0xFF2B103A)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = userName.take(1).uppercase(),
-                                color = GoldQuoteText,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Column {
-                            Text(
-                                text = userName,
-                                color = Color.White,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = FontFamily.Serif
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "ID: $userId",
-                                color = Color.White.copy(alpha = 0.94f),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Normal
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Countdown Pill
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(DarkPillBg)
-                            .border(0.7.dp, DarkPillBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        ClockIcon(size = 15.dp, color = Color.White)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Ends in: $formattedTimer",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Lv.0 & Star + 0/40000
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Lv.$currentLevel",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RoyalStarIcon(bitmap = starBitmap, size = 18.dp)
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "$currentPoints/$targetPoints",
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Normal
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Progress Bar Track
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(DarkPillBg)
-                    ) {
-                        if (progressFraction > 0f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(progressFraction)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFFFFDE7A), Color(0xFFF3A724))
-                                        )
-                                    )
-                            )
-                        }
-                    }
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(18.dp)) }
-
-            // 4. Level Cards (Lv.1 to Lv.8) with Empty Ornate Reward Frames + Text Below
-            items(levels, key = { it.level }) { tier ->
-                LevelTierCard(
-                    tier = tier,
-                    starBitmap = starBitmap
                 )
-                Spacer(modifier = Modifier.height(18.dp))
             }
         }
 
-        // Top-left Back Button
+        // 2. Event Description Quote
+        item {
+            Text(
+                text = "\"Welcome to The Royal Recharger.\n" +
+                    "You can earn points by recharging\n" +
+                    "1coin = 1point\n" +
+                    "Anyone who reaches the corresponding point\n" +
+                    "level will receive the mentioned rewards\"",
+                color = GoldQuoteText,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            )
+        }
+
+        // 3. User Status Big Card (Same metallic gold avatar border + big card style)
+        item {
+            RoyalBigCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    // Exact 3D Metallic Gold Avatar Border from Image 1
+                    ShubhMetallicGoldAvatar(
+                        size = 74.dp,
+                        fallbackInitial = userName.take(1).uppercase()
+                    )
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column {
+                        Text(
+                            text = userName,
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Serif
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "ID: $userId",
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Countdown Pill
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.verticalGradient(listOf(PillGradTop, PillGradBottom))
+                        )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(listOf(PillBorderTop, PillBorderBottom)),
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    ClockIcon(size = 15.dp, color = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Ends in: $formattedTimer",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Lv.0 & Star PNG + 0/40000
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Lv.$currentLevel",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StarPngIcon(bitmap = starBitmap, size = 20.dp)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "$currentPoints/$targetPoints",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Progress Bar Track
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(PillGradTop)
+                ) {
+                    if (progressFraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progressFraction)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFFFFDE7A), Color(0xFFF3A724))
+                                    )
+                                )
+                        )
+                    }
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(18.dp)) }
+
+        // 4. Big Level Cards (Lv.1 to Lv.8) matching Image 2
+        items(levels, key = { it.level }) { tier ->
+            LevelTierCard(
+                tier = tier,
+                starBitmap = starBitmap
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun RoyalBigCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cardShape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(BigCardGradTop, BigCardGradMid, BigCardGradBottom)
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(BigCardBorderTop, BigCardBorderMid, BigCardBorderBottom)
+                ),
+                shape = cardShape
+            )
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
+}
+
+@Composable
+private fun ShubhMetallicGoldAvatar(
+    size: Dp,
+    fallbackInitial: String,
+    avatarContent: (@Composable BoxScope.() -> Unit)? = null
+) {
+    Box(
+        modifier = Modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        // Thick 3D Metallic Gold Ring matching Image 1
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val ringStroke = 4.8.dp.toPx()
+            val radius = (this.size.minDimension - ringStroke) / 2f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+
+            // Main metallic gold ring gradient
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFFFFF5C3),
+                        Color(0xFFD6A245),
+                        Color(0xFFFFF1B2),
+                        Color(0xFF9F6F22),
+                        Color(0xFFE7BC64),
+                        Color(0xFFFFF5C3)
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(this.size.width, this.size.height)
+                ),
+                radius = radius,
+                center = center,
+                style = Stroke(width = ringStroke)
+            )
+
+            // Outer crisp golden rim highlight
+            drawCircle(
+                color = Color(0xFFFFF7D4),
+                radius = radius + ringStroke * 0.45f,
+                center = center,
+                style = Stroke(width = 0.7.dp.toPx())
+            )
+
+            // Inner metallic bevel shadow
+            drawCircle(
+                color = Color(0xFF7D5214),
+                radius = radius - ringStroke * 0.45f,
+                center = center,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+        }
+
+        // Inner dark purple gap + circular avatar slot
         Box(
             modifier = Modifier
-                .statusBarsPadding()
-                .padding(start = 12.dp, top = 8.dp)
-                .size(36.dp)
+                .fillMaxSize()
+                .padding(7.5.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
-                .clickable { onBack() },
+                .background(Color(0xFF2F0C42)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "‹",
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.offset(y = (-1).dp)
-            )
+            if (avatarContent != null) {
+                avatarContent()
+            } else {
+                Text(
+                    text = fallbackInitial,
+                    color = GoldQuoteText,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
     }
 }
@@ -459,27 +518,26 @@ private fun LevelTierCard(
     tier: EventLevelTier,
     starBitmap: ImageBitmap?
 ) {
-    Column(
+    RoyalBigCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(listOf(CardTopPurple, CardBottomPurple))
-            )
-            .border(1.dp, CardBorderLavender, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Level Header Pill: "Lv.1: [star] 40000"
+        // Recessed Dark Header Pill: "Lv.5: [Star PNG] 200000"
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(DarkPillBg)
-                .border(0.7.dp, DarkPillBorder, RoundedCornerShape(50))
-                .padding(horizontal = 22.dp, vertical = 6.dp)
+                .background(
+                    Brush.verticalGradient(listOf(PillGradTop, PillGradBottom))
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(listOf(PillBorderTop, PillBorderBottom)),
+                    shape = RoundedCornerShape(50)
+                )
+                .padding(horizontal = 24.dp, vertical = 7.dp)
         ) {
             Text(
                 text = "Lv.${tier.level}:",
@@ -488,7 +546,7 @@ private fun LevelTierCard(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.width(8.dp))
-            RoyalStarIcon(bitmap = starBitmap, size = 22.dp)
+            StarPngIcon(bitmap = starBitmap, size = 24.dp)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = tier.points.toString(),
@@ -500,6 +558,7 @@ private fun LevelTierCard(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Reward Cards Row (Empty ornate boxes + text labels below)
         if (tier.rewards.size <= 2) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -516,7 +575,7 @@ private fun LevelTierCard(
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 tier.rewards.forEach { reward ->
@@ -540,14 +599,13 @@ private fun RewardItemSlot(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Exact Ornate Double-Gold Square Card (Andar se bilkul khali, aap baad me content daal sakte hain)
+        // Ornate Double-Gold Square Card (Andar se khali, baad me apni image daal sakte hain)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
             contentAlignment = Alignment.Center
         ) {
-            // Inner dark background + empty slot for your future reward image
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -561,7 +619,6 @@ private fun RewardItemSlot(
                 content = content
             )
 
-            // Double Gold Frame + 4 Edge 3D Faceted Golden Ornaments (Exact match to zoomed image)
             Canvas(modifier = Modifier.matchParentSize()) {
                 val pad = 4.dp.toPx()
                 val left = pad
@@ -575,7 +632,6 @@ private fun RewardItemSlot(
                 val innerGap = 2.6.dp.toPx()
                 val innerStroke = 0.85.dp.toPx()
 
-                // 1. Outer champagne-gold border
                 drawRect(
                     color = RewardOuterGold,
                     topLeft = Offset(left, top),
@@ -583,7 +639,6 @@ private fun RewardItemSlot(
                     style = Stroke(width = outerStroke)
                 )
 
-                // 2. Inner thin gold border
                 drawRect(
                     color = RewardInnerGold,
                     topLeft = Offset(left + innerGap, top + innerGap),
@@ -591,7 +646,6 @@ private fun RewardItemSlot(
                     style = Stroke(width = innerStroke)
                 )
 
-                // 3. Four-sided 3D faceted triangular ornaments on top, bottom, left, right
                 val halfBase = 6.5.dp.toPx()
                 val tipOut = 3.6.dp.toPx()
                 val midX = size.width / 2f
@@ -681,7 +735,6 @@ private fun RewardItemSlot(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Reward Name (e.g., Coins, Theme, Bubble, Frame)
         Text(
             text = item.title,
             color = Color.White,
@@ -694,7 +747,6 @@ private fun RewardItemSlot(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Reward Value / Duration (e.g., 400, 1 Days)
         Text(
             text = item.subtitle,
             color = Color.White.copy(alpha = 0.94f),
@@ -708,42 +760,19 @@ private fun RewardItemSlot(
 }
 
 @Composable
-private fun RoyalStarIcon(
+private fun StarPngIcon(
     bitmap: ImageBitmap?,
     size: Dp
 ) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
-            contentDescription = "Royal Star",
+            contentDescription = "Star",
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(size)
         )
     } else {
-        Canvas(modifier = Modifier.size(size)) {
-            val cx = this.size.width / 2f
-            val cy = this.size.height / 2f
-            val outerR = this.size.minDimension / 2f
-            val innerR = outerR * 0.46f
-            val path = Path()
-            for (i in 0 until 10) {
-                val angle = (-90.0 + i * 36.0) * PI / 180.0
-                val r = if (i % 2 == 0) outerR else innerR
-                val x = cx + (r * cos(angle)).toFloat()
-                val y = cy + (r * sin(angle)).toFloat()
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            path.close()
-            drawPath(
-                path = path,
-                brush = Brush.verticalGradient(listOf(Color(0xFFA8F2FF), Color(0xFF4CA8FF)))
-            )
-            drawPath(
-                path = path,
-                color = Color(0xFFF6D265),
-                style = Stroke(width = size.toPx() * 0.09f)
-            )
-        }
+        Spacer(modifier = Modifier.size(size))
     }
 }
 
