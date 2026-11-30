@@ -4976,7 +4976,7 @@ app.post("/api/daily-checkin", async (req, res) => {
           {
             $setOnInsert: {
               ...inventoryItem,
-              itemId: `${item.itemId}:${today}`,
+              itemId: item.itemId,
               userId,
               duration: `${durationDays} Days`,
               purchasedAt: grantedAt,
