@@ -79,6 +79,9 @@ object SocialFollowApi {
         if(userId.isBlank())return@withContext emptyList()
         val key="social_list:$userId:$type"
         val cachedRows=cachedList(context,userId,type)
+        val db = NativeIndexDatabase(context)
+        val cacheFresh = runCatching { db.isProfileFresh(listOf(key), maxAgeMs = 120_000L) }.getOrDefault(false)
+        if (cacheFresh) return@withContext cachedRows
         runCatching {
             // The backend's canonical fans endpoint is targetUid + followerList.
             // The previous userId/type query was not implemented server-side and
