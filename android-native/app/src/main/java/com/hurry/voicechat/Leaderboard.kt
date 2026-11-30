@@ -910,6 +910,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                         }
                                     }
                                 }
+                                }
 
                             // Rank 3 Column (Avatar + Frame overlapping, Info below frame same as Top 1)
                             val rank3 = leaderboardRows.getOrNull(2)
