@@ -1675,12 +1675,17 @@ private fun rememberPkRemoteBitmap(url: String): ImageBitmap? {
         if (bitmap == null) {
             val loaded = withContext(Dispatchers.IO) {
                 try {
-                    // Persistent app-private cache: PK artwork remains available after app restart.
-                    val directory = java.io.File(context.cacheDir, "zyora_pk_images").apply { mkdirs() }
-                    val cachedFile = java.io.File(directory, "${url.hashCode().toUInt().toString(16)}.img")
+                    // Permanent app-private cache: same URL is never refreshed.
+                    // Changed URLs automatically receive separate cache files.
+                    val directory = java.io.File(context.filesDir, "zyora_pk_images").apply { mkdirs() }
+                    val key = java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(url.toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(it) }
+                    val cachedFile = java.io.File(directory, "$key.img")
                     val cachedBitmap = if (cachedFile.isFile && cachedFile.length() > 0L) {
                         BitmapFactory.decodeFile(cachedFile.absolutePath)
                     } else null
+
                     val result = cachedBitmap ?: run {
                         val conn = URL(url).openConnection() as HttpURLConnection
                         conn.connectTimeout = 8000
@@ -1690,8 +1695,16 @@ private fun rememberPkRemoteBitmap(url: String): ImageBitmap? {
                             conn.connect()
                             val bytes = conn.inputStream.use { it.readBytes() }
                             if (bytes.isEmpty()) null else {
-                                runCatching { cachedFile.writeBytes(bytes) }
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (decoded != null) {
+                                    val tempFile = java.io.File(directory, "$key.tmp")
+                                    runCatching {
+                                        tempFile.writeBytes(bytes)
+                                        if (cachedFile.exists()) cachedFile.delete()
+                                        tempFile.renameTo(cachedFile)
+                                    }
+                                }
+                                decoded
                             }
                         } finally {
                             conn.disconnect()
