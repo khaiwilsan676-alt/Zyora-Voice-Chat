@@ -137,7 +137,7 @@ private suspend fun recordTransaction(context: Context, userId: String, title: S
 private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
         val encoded = URLEncoder.encode(userId, "UTF-8")
-        val connection = (URL("https://zyora-server.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
             connectTimeout = 12000
             readTimeout = 12000
             setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -152,7 +152,7 @@ private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withCont
 
 private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL("https://zyora-server.onrender.com/api/wallet/demo-recharge").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/demo-recharge").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
@@ -171,7 +171,7 @@ private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObj
 
 private suspend fun exchangeCanonicalWallet(userId: String, diamonds: Long): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL("https://zyora-server.onrender.com/api/wallet/exchange").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/exchange").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
@@ -220,7 +220,7 @@ private fun JSONObject.firstAgentValue(vararg keys: String): String =
 
 private suspend fun fetchWalletAgentSellers(): List<WalletAgentSeller>? = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL("https://zyora-server.onrender.com/api/users?sellers=true").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/users?sellers=true").openConnection() as HttpURLConnection).apply {
             connectTimeout = 12000
             readTimeout = 20000
         }
@@ -255,7 +255,7 @@ private suspend fun fetchWalletAgentSellers(): List<WalletAgentSeller>? = withCo
                     // Read the dedicated Seller Center wallet, not the user's Coins wallet.
                     val encodedSellerId = URLEncoder.encode(seller.uid, "UTF-8")
                     val sellerWallet = runCatching {
-                        val connection = (URL("https://zyora-server.onrender.com/api/seller/wallet/$encodedSellerId").openConnection() as HttpURLConnection).apply {
+                        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/seller/wallet/$encodedSellerId").openConnection() as HttpURLConnection).apply {
                             connectTimeout = 12000
                             readTimeout = 12000
                             setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -301,7 +301,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     }
     val walletSocket = remember(walletUserId, walletAccountId) {
         runCatching {
-            IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
             })
@@ -888,7 +888,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
     var presenceSocket by remember { mutableStateOf<Socket?>(null) }
     DisposableEffect(Unit) {
         val socket = runCatching {
-            IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
