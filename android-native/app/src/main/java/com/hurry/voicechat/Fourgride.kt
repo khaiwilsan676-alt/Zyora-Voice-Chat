@@ -13,9 +13,11 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,6 +45,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -77,7 +81,7 @@ private fun formatMusicDuration(ms: Long): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val min = totalSec / 60
     val sec = totalSec % 60
-    return "%d:%02d".format(min, sec)
+    return "%02d:%02d".format(min, sec)
 }
 
 private fun queryDeviceMusic(context: android.content.Context): List<DeviceMusicItem> {
@@ -104,10 +108,20 @@ private fun queryDeviceMusic(context: android.content.Context): List<DeviceMusic
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val rawName = cursor.getString(nameCol).orEmpty()
                 val title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() }
-                    ?: cursor.getString(nameCol)?.takeIf { it.isNotBlank() }
+                    ?: rawName.takeIf { it.isNotBlank() }
                     ?: "Music"
                 val duration = cursor.getLong(durationCol)
+
+                // 00:00 (1 second se kam) aur .vm / .tmp faltu files ko skip karo
+                if (duration < 1000L) continue
+                if (rawName.endsWith(".vm", ignoreCase = true) ||
+                    rawName.endsWith(".tmp", ignoreCase = true) ||
+                    title.endsWith(".vm", ignoreCase = true) ||
+                    title.endsWith(".tmp", ignoreCase = true)
+                ) continue
+
                 val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                 list.add(DeviceMusicItem(id.toString(), title, uri.toString(), duration))
             }
@@ -156,15 +170,41 @@ fun Fourgride(
     val musicPrefs = remember { context.getSharedPreferences("zyora_phone_music", android.content.Context.MODE_PRIVATE) }
     var musicTracks by remember { mutableStateOf(emptyList<NativeMusicTrack>()) }
 
+    // Image wala dark greenish-charcoal background color (Fourgride + Music dono ke liye)
+    val sheetBgColor = Color(0xFF121A17)
+    val closeBadgeBg = Color(0xFF232D29)
+    val subtitleColor = Color(0xFF8E9994)
+    val activePauseColor = Color(0xFF149B65)
+
     LaunchedEffect(Unit) {
-        musicTracks = musicPrefs.getStringSet("uris", emptySet()).orEmpty().mapNotNull { raw ->
-            runCatching {
-                val uri = Uri.parse(raw)
-                val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
-                } ?: uri.lastPathSegment ?: "Music"
-                NativeMusicTrack(raw, name, raw)
-            }.getOrNull()
+        musicTracks = withContext(Dispatchers.IO) {
+            musicPrefs.getStringSet("uris", emptySet()).orEmpty().mapNotNull { raw ->
+                runCatching {
+                    val uri = Uri.parse(raw)
+                    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: uri.lastPathSegment ?: "Music"
+
+                    if (name.endsWith(".vm", ignoreCase = true) || name.endsWith(".tmp", ignoreCase = true)) {
+                        return@runCatching null
+                    }
+
+                    val dur = runCatching {
+                        val mmr = MediaMetadataRetriever()
+                        try {
+                            mmr.setDataSource(context, uri)
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        } finally {
+                            runCatching { mmr.release() }
+                        }
+                    }.getOrDefault(0L)
+
+                    if (dur < 1000L) return@runCatching null
+
+                    val cleanName = name.substringBeforeLast('.').ifBlank { name }
+                    NativeMusicTrack(raw, cleanName, raw, dur)
+                }.getOrNull()
+            }
         }
     }
     var showMusic by remember { mutableStateOf(false) }
@@ -175,7 +215,7 @@ fun Fourgride(
     var deviceMusicTracks by remember { mutableStateOf<List<DeviceMusicItem>>(emptyList()) }
     var addedDeviceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var deviceMusicLoading by remember { mutableStateOf(false) }
-    var musicDurations by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var musicDurations by remember { mutableStateOf>(emptyMap()) }
 
     val audioPermission = if (Build.VERSION.SDK_INT >= 33)
         Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -264,7 +304,7 @@ fun Fourgride(
             Column(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                    .background(Color.Black.copy(alpha = 0.96f))
+                    .background(sheetBgColor)
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)
                     .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.70f)
             ) {
@@ -279,13 +319,10 @@ fun Fourgride(
                             val cellModifier = Modifier.weight(1f)
                             when (type) {
                                 TopToolType.CLEAR_CHAT -> ToolCell(cellModifier, "Clear-Chat", base + "IMG_20261028_182124.png", onClick = onClearChat)
-                                // ✅ Yahan publicMsgOff logic bilkul waisa hi hai, toggle = !publicMsgOff (By default ON rhega)
                                 TopToolType.PUBLIC_MSG -> ToolCell(cellModifier, "Public msg", base + "IMG_20261028_182153.png", toggle = !publicMsgOff, onClick = onTogglePublicMsg)
                                 TopToolType.ENTRY_EFFECT -> ToolCell(cellModifier, "Entry Effect", base + "IMG_20261028_182218.png", toggle = entryEffect, onClick = onToggleEntryEffect)
                                 TopToolType.GIFT_EFFECT -> ToolCell(cellModifier, "Gift Effect", base + "IMG_20261028_182239.png", toggle = giftEffect, onClick = onToggleGiftEffect)
                                 TopToolType.MUSIC -> ToolCell(cellModifier, "Music", base + "IMG_20261028_182305.png", wholeCellClickable = true, onClick = {
-                                    // Reopen the last selected song directly in the room mini-controller.
-                                    // Only show the full picker when there is no previous song to restore.
                                     val previousTrack = MusicPlaybackState.currentTrack
                                         ?: musicTracks.firstOrNull { it.url == MusicPlaybackState.currentPlayingUri }
                                     if (previousTrack != null) {
@@ -312,7 +349,6 @@ fun Fourgride(
                                 TopToolType.MY_ITEM -> ToolCell(cellModifier, "My-Iteam", base + "IMG_20261028_182358.png", onClick = { onOpenStore?.invoke("bag") })
                             }
                         }
-                        // Add empty spacers to maintain the 4-column layout if items are less than 4
                         repeat(4 - rowItems.size) {
                             Spacer(Modifier.weight(1f))
                         }
@@ -321,7 +357,7 @@ fun Fourgride(
 
                 Text("Play Tools", modifier = Modifier.padding(top = 8.dp, bottom = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 
-                // Render Play Tools strictly 4 in a row (Lucky bag 1st column, PK 2nd column)
+                // Render Play Tools strictly 4 in a row
                 playTools.chunked(4).forEach { rowItems ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         rowItems.forEach { type ->
@@ -331,7 +367,6 @@ fun Fourgride(
                                 PlayToolType.PK_BATTLE -> ToolCell(cellModifier, "Pk Battle", base + "IMG_20261126_214316.png", onClick = { onClose(); onOpenPk() })
                             }
                         }
-                        // Fill the 3rd and 4th column spaces properly so 1st and 2nd won't stretch awkwardly
                         repeat(4 - rowItems.size) {
                             Spacer(Modifier.weight(1f))
                         }
@@ -355,7 +390,7 @@ fun Fourgride(
             MusicPlaybackState.isMusicPageOpen = false
             onClose()
         }
-        Box(Modifier.fillMaxSize().background(Color(0xFF141414))) {
+        Box(Modifier.fillMaxSize().background(sheetBgColor)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Box(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                     IconButton(
@@ -391,52 +426,130 @@ fun Fourgride(
                             contentScale = ContentScale.Fit
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("You have no music now", color = Color.White.copy(alpha = .45f), fontSize = 13.sp)
+                        Text("You have no music now", color = subtitleColor, fontSize = 13.sp)
                     }
                 } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
                         items(musicTracks, key = { it.id }) { track ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(track.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val isCurrentPlaying = MusicPlaybackState.currentPlayingUri == track.url && MusicPlaybackState.isPlaying
+
+                            fun toggleTrackPlayback() {
+                                if (isCurrentPlaying) {
+                                    context.startService(Intent(context, RoomMusicService::class.java).setAction(RoomMusicService.ACTION_PAUSE))
+                                    MusicPlaybackState.isPlaying = false
+                                    MusicPlaybackState.currentTrack = track
+                                    onMusicPlaybackChanged?.invoke(track, false)
+                                } else {
+                                    val playIntent = Intent(context, RoomMusicService::class.java)
+                                        .setAction(RoomMusicService.ACTION_PLAY)
+                                        .putExtra(RoomMusicService.EXTRA_URI, track.url)
+                                        .putExtra(RoomMusicService.EXTRA_TITLE, track.name)
+                                    ContextCompat.startForegroundService(context, playIntent)
+                                    MusicPlaybackState.currentPlayingUri = track.url
+                                    MusicPlaybackState.isPlaying = true
+                                    MusicPlaybackState.currentTrack = track
+                                    onMusicPlay?.invoke(track)
+                                    onMusicPlaybackChanged?.invoke(track, true)
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { toggleTrackPlayback() },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Left: Title + "02:03 | <unknown>" (image jaisa exact)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp)
+                                ) {
                                     Text(
-                                        formatMusicDuration(musicDurations[track.id] ?: track.duration),
-                                        color = Color.White.copy(alpha = .55f),
-                                        fontSize = 11.sp
+                                        text = track.name,
+                                        color = Color.White,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "${formatMusicDuration(musicDurations[track.id] ?: track.duration)}  |  <unknown>",
+                                        color = subtitleColor,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(onClick = {
-                                    if (MusicPlaybackState.currentPlayingUri == track.url && MusicPlaybackState.isPlaying) {
-                                        context.startService(Intent(context, RoomMusicService::class.java).setAction(RoomMusicService.ACTION_PAUSE))
-                                        MusicPlaybackState.isPlaying = false
-                                        MusicPlaybackState.currentTrack = track
-                                        onMusicPlaybackChanged?.invoke(track, false)
-                                    } else {
-                                        val playIntent = Intent(context, RoomMusicService::class.java)
-                                            .setAction(RoomMusicService.ACTION_PLAY)
-                                            .putExtra(RoomMusicService.EXTRA_URI, track.url)
-                                            .putExtra(RoomMusicService.EXTRA_TITLE, track.name)
-                                        ContextCompat.startForegroundService(context, playIntent)
-                                        MusicPlaybackState.currentPlayingUri = track.url
-                                        MusicPlaybackState.isPlaying = true
-                                        MusicPlaybackState.currentTrack = track
-                                        onMusicPlay?.invoke(track)
-                                        onMusicPlaybackChanged?.invoke(track, true)
-                                    }
-                                }) {
-                                    Icon(if (MusicPlaybackState.currentPlayingUri == track.url && MusicPlaybackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play music", tint = Color.White)
+
+                                // Right 1: Circular Cross (×) button (image jaisa exact)
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(closeBadgeBg)
+                                        .clickable {
+                                            if (MusicPlaybackState.currentPlayingUri == track.url) {
+                                                context.startService(Intent(context, RoomMusicService::class.java).setAction(RoomMusicService.ACTION_STOP))
+                                                MusicPlaybackState.currentPlayingUri = null
+                                                MusicPlaybackState.isPlaying = false
+                                                MusicPlaybackState.currentTrack = null
+                                            }
+                                            musicTracks = musicTracks.filterNot { it.id == track.id }
+                                            musicPrefs.edit().putStringSet("uris", musicTracks.map { it.id }.toSet()).apply()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove music",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
                                 }
-                                IconButton(onClick = {
-                                    if (MusicPlaybackState.currentPlayingUri == track.url) {
-                                        context.startService(Intent(context, RoomMusicService::class.java).setAction(RoomMusicService.ACTION_STOP))
-                                        MusicPlaybackState.currentPlayingUri = null
-                                        MusicPlaybackState.isPlaying = false
-                                        MusicPlaybackState.currentTrack = null
+
+                                Spacer(modifier = Modifier.width(18.dp))
+
+                                // Right 2: Play / Pause button (image jaisa exact)
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clickable { toggleTrackPlayback() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isCurrentPlaying) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(4.dp)
+                                                    .height(15.dp)
+                                                    .clip(RoundedCornerShape(1.5.dp))
+                                                    .background(activePauseColor)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(4.dp)
+                                                    .height(15.dp)
+                                                    .clip(RoundedCornerShape(1.5.dp))
+                                                    .background(activePauseColor)
+                                            )
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = "Play music",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(26.dp)
+                                        )
                                     }
-                                    musicTracks = musicTracks.filterNot { it.id == track.id }
-                                    musicPrefs.edit().putStringSet("uris", musicTracks.map { it.id }.toSet()).apply()
-                                }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Remove music", tint = Color.White.copy(alpha = .8f))
                                 }
                             }
                         }
@@ -450,7 +563,7 @@ fun Fourgride(
                             permissionLauncher.launch(audioPermission)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).height(50.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))
                 ) {
@@ -464,7 +577,7 @@ fun Fourgride(
 
     if (showDeviceMusic) {
         BackHandler(enabled = true) { showDeviceMusic = false }
-        Box(Modifier.fillMaxSize().background(Color(0xFF141414))) {
+        Box(Modifier.fillMaxSize().background(sheetBgColor)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Box(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                     IconButton(onClick = { showDeviceMusic = false }, modifier = Modifier.align(Alignment.CenterStart)) {
@@ -479,10 +592,10 @@ fun Fourgride(
                     }
                 } else if (deviceMusicTracks.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                        Text("No music found on device.", color = Color.White.copy(alpha = .45f), fontSize = 13.sp)
+                        Text("No music found on device.", color = subtitleColor, fontSize = 13.sp)
                     }
                 } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
                         items(deviceMusicTracks, key = { it.id }) { device ->
                             val isAdded = device.id in addedDeviceIds
                             Row(
@@ -490,15 +603,17 @@ fun Fourgride(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(device.name, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(device.name, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        formatMusicDuration(device.duration),
-                                        color = Color.White.copy(alpha = .55f),
-                                        fontSize = 11.sp
+                                        "${formatMusicDuration(device.duration)}  |  <unknown>",
+                                        color = subtitleColor,
+                                        fontSize = 12.sp
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                Button(
+                                ThreeDMusicAddButton(
+                                    isAdded = isAdded,
                                     onClick = {
                                         if (!isAdded) {
                                             val newTrack = NativeMusicTrack(device.uri, device.name, device.uri, device.duration)
@@ -507,16 +622,8 @@ fun Fourgride(
                                             musicPrefs.edit().putStringSet("uris", updated.map { it.id }.toSet()).apply()
                                             addedDeviceIds = addedDeviceIds + device.id
                                         }
-                                    },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isAdded) Color.White.copy(alpha = 0.1f) else Color(0xFF3B82F6)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                    enabled = !isAdded
-                                ) {
-                                    Text(if (isAdded) "Added" else "Add", color = if (isAdded) Color.White.copy(alpha = 0.5f) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
+                                    }
+                                )
                             }
                         }
                     }
@@ -535,14 +642,18 @@ fun Fourgride(
                             addedDeviceIds = addedDeviceIds + newTracks.map { it.id }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).height(50.dp),
                     shape = RoundedCornerShape(12.dp),
+                    border = if (allAdded) BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)) else null,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (allAdded) Color.White.copy(alpha = 0.1f) else Color(0xFF3B82F6)
+                        containerColor = Color(0xFF3B82F6),
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF22302B),
+                        disabledContentColor = Color(0xFFD1D5DB)
                     ),
                     enabled = !allAdded
                 ) {
-                    Text(if (allAdded) "All Added" else "Add All", color = if (allAdded) Color.White.copy(alpha = 0.5f) else Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(if (allAdded) "All Added" else "Add All", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -550,6 +661,53 @@ fun Fourgride(
 
     if (showLuckyBag) {
         LuckyBag(senderId = luckyBagSenderId, senderName = luckyBagSenderName, senderImage = luckyBagSenderImage, roomId = luckyBagRoomId, roomName = luckyBagRoomName, onClose = { showLuckyBag = false; onClose() }, onSent = { name, image, amount, recipients, bagId, expiresAt -> onLuckyBagSent?.invoke(name, image, amount, recipients, bagId, expiresAt) })
+    }
+}
+
+@Composable
+private fun ThreeDMusicAddButton(
+    isAdded: Boolean,
+    onClick: () -> Unit
+) {
+    val pillShape = RoundedCornerShape(50)
+    val baseLipColor = if (isAdded) Color(0xFF0E1512) else Color(0xFF1D4ED8)
+    val topBrush = if (isAdded) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF2B3A34), Color(0xFF1F2B27))
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF60A5FA), Color(0xFF3B82F6), Color(0xFF2563EB))
+        )
+    }
+    val borderColor = if (isAdded) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.35f)
+    val labelColor = if (isAdded) Color(0xFFD1D5DB) else Color.White
+
+    Box(
+        modifier = Modifier
+            .shadow(elevation = if (isAdded) 2.dp else 6.dp, shape = pillShape)
+            .clip(pillShape)
+            .background(baseLipColor)
+            .then(
+                if (!isAdded) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(bottom = 3.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(pillShape)
+                .background(topBrush)
+                .border(width = 1.dp, color = borderColor, shape = pillShape)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (isAdded) "Added" else "Add",
+                color = labelColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
