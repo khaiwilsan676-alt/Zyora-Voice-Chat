@@ -68,6 +68,29 @@ internal object FamilyProfileApi {
         val rows=(0 until a.length()).mapNotNull{i->a.optJSONObject(i)?.let{m->FamilyMemberRow(m.optString("uid",m.optString("id")),m.optString("accountId"),m.optString("name","User"),m.optString("image"),m.optString("gender"),m.optLong("coinsSent").coerceAtLeast(0),m.optString("tag"),m.optString("role","member"))}}.sortedByDescending{it.coins}
         return FamilyRecord(f.optString("familyId"),f.optString("name"),f.optString("image"),f.optString("announcement"),f.optString("ownerUid"),rows,f.optLong("totalCoinsSent",0L),f.optString("ownerAccountId",f.optString("creatorAccountId")))
     }
+    fun cachedFamily(context: Context, id: String): FamilyRecord? = runCatching {
+        val raw = context.getSharedPreferences("zyora_family_cache", Context.MODE_PRIVATE)
+            .getString("family_$id", null) ?: return null
+        parse(JSONObject(raw))
+    }.getOrNull()
+
+    fun saveFamilyCache(context: Context, family: FamilyRecord) {
+        runCatching {
+            val members = JSONArray()
+            family.members.forEach { member ->
+                members.put(JSONObject().put("uid", member.uid).put("accountId", member.accountId)
+                    .put("name", member.name).put("image", member.image).put("gender", member.gender)
+                    .put("coinsSent", member.coins).put("tag", member.tag).put("role", member.role))
+            }
+            val snapshot = JSONObject().put("familyId", family.id).put("name", family.name)
+                .put("image", family.image).put("announcement", family.announcement)
+                .put("ownerUid", family.ownerUid).put("ownerAccountId", family.ownerAccountId)
+                .put("totalCoinsSent", family.totalCoinsSent).put("members", members)
+            context.getSharedPreferences("zyora_family_cache", Context.MODE_PRIVATE)
+                .edit().putString("family_${family.id}", snapshot.toString()).apply()
+        }
+    }
+
     suspend fun create(id:String,name:String,image:String,announcement:String)=request("/api/families","POST",JSONObject().put("familyId",id).put("name",name).put("image",image).put("announcement",announcement))
     suspend fun load(id:String)=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}"))
     suspend fun memberCount(id:String):Int=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}")).members.size
@@ -152,7 +175,14 @@ fun FamilyProfile(familyId:String,onBack:()->Unit,onOpenChat:(String,String,Stri
     val currentMember=family?.members?.firstOrNull{it.uid==auth?.uid}
     val isAdmin=currentMember?.role=="admin"
     val isMember=family?.members?.any{it.uid==auth?.uid}==true
-    fun reload(){scope.launch{loading=true;runCatching{FamilyProfileApi.load(familyId)}.onSuccess{family=it;error=""}.onFailure{error=it.message?:"Could not load Family."};if(isOwner||isAdmin)runCatching{FamilyProfileApi.applications(familyId)}.onSuccess{applications=it};loading=false}}
+    fun reload(){scope.launch{
+        FamilyProfileApi.cachedFamily(context, familyId)?.let { family = it; loading = false }
+        runCatching{FamilyProfileApi.load(familyId)}
+            .onSuccess{latest -> family=latest; FamilyProfileApi.saveFamilyCache(context, latest); error=""}
+            .onFailure{error=if(family==null) it.message?:"Could not load Family." else ""}
+        if(isOwner||isAdmin)runCatching{FamilyProfileApi.applications(familyId)}.onSuccess{applications=it}
+        loading=false
+    }}
     LaunchedEffect(familyId){reload()}
     LaunchedEffect(inviteSheet,isOwner,isAdmin){if(inviteSheet&&(isOwner||isAdmin))runCatching{FamilyProfileApi.applications(familyId)}.onSuccess{applications=it}}
     Box(Modifier.fillMaxSize().background(Color(0xFFF1F2F4))){
