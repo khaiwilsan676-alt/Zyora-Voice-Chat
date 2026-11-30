@@ -45,12 +45,27 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val LEVEL_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 private fun levelAsset(file: String) = LEVEL_ASSET_BASE + file
+
+@Composable
+private fun rememberLevelImageRequest(data: Any): ImageRequest {
+    val context = LocalContext.current
+    return remember(data, context) {
+        ImageRequest.Builder(context)
+            .data(data)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .networkCachePolicy(CachePolicy.ENABLED)
+            .build()
+    }
+}
 
 private data class NativeLevelTier(
     val range: String,
@@ -135,7 +150,7 @@ private fun StarRow(starCount: Int, modifier: Modifier = Modifier) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
         repeat(starCount) {
             AsyncImage(
-                model = levelAsset("file_0000000004e881fa84e61b8616f8eaf8.png"),
+                model = rememberLevelImageRequest(levelAsset("file_0000000004e881fa84e61b8616f8eaf8.png")),
                 contentDescription = "Star",
                 modifier = Modifier.size(14.dp)
             )
@@ -211,7 +226,7 @@ private fun LevelMedalPreviewDialog(
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = levelAsset(medal.imageFile),
+                    model = rememberLevelImageRequest(levelAsset(medal.imageFile)),
                     contentDescription = "${medal.levelText} Medal",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -332,7 +347,7 @@ private fun FullScreenVideoDialog(videoUrl: String, isMedal: Boolean, overlayIma
 
             if (overlayImageUrl != null) {
                 AsyncImage(
-                    model = overlayImageUrl,
+                    model = rememberLevelImageRequest(overlayImageUrl),
                     contentDescription = null,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -524,7 +539,7 @@ fun Level(onBack: () -> Unit = {}) {
         }
     }
 
-    val profilePainter = rememberAsyncImagePainter(model = levelAsset("file_0000000074a4821189d05fde51ca98f9.png"))
+    val profilePainter = rememberAsyncImagePainter(model = rememberLevelImageRequest(levelAsset("file_0000000074a4821189d05fde51ca98f9.png")))
     val displayName = profileName.takeIf { it.isNotBlank() && it.lowercase() !in listOf("guest", "user", "null", "undefined") }
         ?: userName ?: userUid.take(8).ifBlank { "User" }
     val displayPhoto = profilePhoto.ifBlank { userPhoto }
@@ -568,7 +583,7 @@ fun Level(onBack: () -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF04060A))) {
-        AsyncImage(model = levelAsset("file_00000000e02481f4bb2153e2714aca47.png"), contentDescription = null, Modifier.fillMaxWidth().height(280.dp).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
+        AsyncImage(model = rememberLevelImageRequest(levelAsset("file_00000000e02481f4bb2153e2714aca47.png")), contentDescription = null, Modifier.fillMaxWidth().height(280.dp).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
         Box(
             Modifier.align(Alignment.TopStart).offset(x = (-40).dp, y = (-40).dp).size(260.dp)
                 .blur(90.dp).clip(CircleShape).background(Color(0x4D1D4ED8))
@@ -603,7 +618,7 @@ fun Level(onBack: () -> Unit = {}) {
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Color(0xFF626A75)), contentAlignment = Alignment.Center) {
                             if (displayPhoto.isNotBlank()) {
                                 AsyncImage(
-                                    model = displayPhoto,
+                                    model = rememberLevelImageRequest(displayPhoto),
                                     contentDescription = "User",
                                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                                     contentScale = ContentScale.Crop
@@ -630,7 +645,7 @@ fun Level(onBack: () -> Unit = {}) {
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     AsyncImage(
-                                        model = levelAsset(levelTiers[0].badge),
+                                        model = rememberLevelImageRequest(levelAsset(levelTiers[0].badge)),
                                         contentDescription = null,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -694,7 +709,7 @@ fun Level(onBack: () -> Unit = {}) {
                                     .padding(8.dp)
                             ) {
                                 AsyncImage(
-                                    model = levelAsset(tier.badge),
+                                    model = rememberLevelImageRequest(levelAsset(tier.badge)),
                                     contentDescription = null,
                                     modifier = Modifier.height(38.dp).align(Alignment.Center)
                                 )
@@ -775,7 +790,7 @@ fun Level(onBack: () -> Unit = {}) {
                                 }
 
                                 AsyncImage(
-                                    model = levelAsset("file_00000000b2d481fd8cd233482dbeb9ef.png"),
+                                    model = rememberLevelImageRequest(levelAsset("file_00000000b2d481fd8cd233482dbeb9ef.png")),
                                     contentDescription = null,
                                     modifier = Modifier.size(56.dp).align(Alignment.Center)
                                 )
@@ -855,7 +870,7 @@ fun Level(onBack: () -> Unit = {}) {
                                 }
 
                                 AsyncImage(
-                                    model = levelAsset(frame.imageFile),
+                                    model = rememberLevelImageRequest(levelAsset(frame.imageFile)),
                                     contentDescription = null,
                                     modifier = Modifier.size(110.dp).align(Alignment.Center).offset(y = (-15).dp)
                                 )
@@ -945,7 +960,7 @@ fun Level(onBack: () -> Unit = {}) {
                                 }
 
                                 AsyncImage(
-                                    model = levelAsset(medal.imageFile),
+                                    model = rememberLevelImageRequest(levelAsset(medal.imageFile)),
                                     contentDescription = null,
                                     modifier = Modifier.size(90.dp).align(Alignment.Center)
                                 )
@@ -1035,7 +1050,7 @@ fun Level(onBack: () -> Unit = {}) {
                                 }
 
                                 AsyncImage(
-                                    model = levelAsset(vehicle.imageFile),
+                                    model = rememberLevelImageRequest(levelAsset(vehicle.imageFile)),
                                     contentDescription = null,
                                     modifier = Modifier.size(110.dp).align(Alignment.Center).offset(y = (-15).dp)
                                 )
@@ -1105,7 +1120,7 @@ fun Level(onBack: () -> Unit = {}) {
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             AsyncImage(
-                                model = levelAsset(profileBgImages[page]),
+                                model = rememberLevelImageRequest(levelAsset(profileBgImages[page])),
                                 contentDescription = null,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
@@ -1180,7 +1195,7 @@ fun Level(onBack: () -> Unit = {}) {
                                 modifier = Modifier.fillMaxSize()
                             ) { page ->
                                 AsyncImage(
-                                    model = levelAsset(themeBgImages[page]),
+                                    model = rememberLevelImageRequest(levelAsset(themeBgImages[page])),
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit
