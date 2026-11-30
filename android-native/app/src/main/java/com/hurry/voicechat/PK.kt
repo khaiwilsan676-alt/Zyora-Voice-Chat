@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +60,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -1665,22 +1668,49 @@ private fun PkOptionChip(
 
 @Composable
 private fun rememberPkRemoteBitmap(url: String): ImageBitmap? {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var bitmap by remember(url) { mutableStateOf(pkImageCache[url]) }
 
     LaunchedEffect(url) {
         if (bitmap == null) {
             val loaded = withContext(Dispatchers.IO) {
-                try {
-                    val conn = URL(url).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 8000
-                    conn.readTimeout = 8000
-                    conn.doInput = true
-                    conn.connect()
-                    conn.inputStream.use { input ->
-                        BitmapFactory.decodeStream(input)?.asImageBitmap()
+                // Keep PK artwork on-device so reopening the PK sheet does not
+                // download and decode the same images on every visit.
+                val cacheDir = File(context.cacheDir, "zyora_pk_images").apply { mkdirs() }
+                val key = MessageDigest.getInstance("SHA-256")
+                    .digest(url.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                val cachedFile = File(cacheDir, "$key.img")
+                val cacheFresh = cachedFile.isFile &&
+                    System.currentTimeMillis() - cachedFile.lastModified() < 24L * 60L * 60L * 1000L
+
+                val cachedBitmap = if (cacheFresh) BitmapFactory.decodeFile(cachedFile.absolutePath) else null
+                if (cachedBitmap != null) {
+                    cachedBitmap.asImageBitmap()
+                } else {
+                    try {
+                        val conn = URL(url).openConnection() as HttpURLConnection
+                        conn.connectTimeout = 8000
+                        conn.readTimeout = 8000
+                        conn.doInput = true
+                        conn.connect()
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (decoded != null) {
+                            val tempFile = File(cacheDir, "$key.tmp")
+                            runCatching {
+                                tempFile.writeBytes(bytes)
+                                if (cachedFile.exists()) cachedFile.delete()
+                                tempFile.renameTo(cachedFile)
+                            }
+                            decoded.asImageBitmap()
+                        } else {
+                            // If refresh fails, keep showing the previous on-device copy.
+                            BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
+                        }
+                    } catch (_: Exception) {
+                        BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
                     }
-                } catch (_: Exception) {
-                    null
                 }
             }
             if (loaded != null) {
