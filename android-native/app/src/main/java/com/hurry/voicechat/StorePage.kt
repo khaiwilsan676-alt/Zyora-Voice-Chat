@@ -1494,7 +1494,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                             removeGreenScreen = removeGreen,
                                             mute = item.id == "a8",
                                             loop = !isVehicle,
-                                            cacheVideo = isVehicle
+                                            cacheVideo = true
                                         )
                                     } else {
                                         val mediaModifier = Modifier.fillMaxWidth().height(if (isVehicle || isFrame) 120.dp else 80.dp)
@@ -1813,7 +1813,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                         removeGreenScreen = true,
                                         mute = item.id == "a8",
                                         loop = item.tab != "Vehicle",
-                                        cacheVideo = item.tab == "Vehicle"
+                                        cacheVideo = true
                                     )
                                 } else {
                                     AsyncImage(model = StoreAssetBase + source, contentDescription = null, modifier = Modifier.fillMaxSize())
@@ -2038,20 +2038,37 @@ private fun StoreChromaImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit
 ) {
+    val context = LocalContext.current.applicationContext
     var bitmap by remember(url) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(url) {
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
-                val connection = (URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 7_000
-                    readTimeout = 9_000
-                    useCaches = true
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(url.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                val cachedFile = File(context.filesDir, "store-image-$digest.img")
+                if (!cachedFile.isFile || cachedFile.length() <= 0L) {
+                    val tempFile = File.createTempFile("store-image-$digest-", ".tmp", context.filesDir)
+                    try {
+                        val connection = (URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                            connectTimeout = 7_000
+                            readTimeout = 15_000
+                            useCaches = true
+                        }
+                        try {
+                            connection.inputStream.use { input ->
+                                tempFile.outputStream().use { output -> input.copyTo(output) }
+                            }
+                        } finally {
+                            connection.disconnect()
+                        }
+                        check(tempFile.length() > 0L) { "Store image download was empty" }
+                        if (!tempFile.renameTo(cachedFile)) tempFile.copyTo(cachedFile, overwrite = true)
+                    } finally {
+                        tempFile.delete()
+                    }
                 }
-                val original = try {
-                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                } finally {
-                    connection.disconnect()
-                }
+                val original = BitmapFactory.decodeFile(cachedFile.absolutePath)
                 if (original == null) null else {
                     val pixels = IntArray(original.width * original.height)
                     original.getPixels(pixels, 0, original.width, 0, 0, original.width, original.height)
