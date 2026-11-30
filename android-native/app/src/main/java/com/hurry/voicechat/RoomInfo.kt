@@ -65,6 +65,46 @@ fun RoomInfo(
 ) {
     if (!isOpen && !openShareRequest) return
     val context = LocalContext.current
+    // Room details are rendered from memory immediately, hydrated from the device
+    // cache when needed, and replaced whenever fresh RoomPage/server data arrives.
+    var displayedRoomData by remember(roomData.roomId) { mutableStateOf(roomData) }
+    LaunchedEffect(roomData.roomId) {
+        val roomId = roomData.roomId.trim()
+        if (roomId.isNotBlank()) {
+            val cached = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { NativeIndexDatabase(context).loadProfile("room_info_data:$roomId") }.getOrNull()
+            }
+            if (cached != null) {
+                val current = displayedRoomData
+                displayedRoomData = RoomInfoData(
+                    roomName = current.roomName.ifBlank { cached.optString("roomName") },
+                    roomDp = current.roomDp.ifBlank { cached.optString("roomDp") },
+                    roomAnnouncement = current.roomAnnouncement.ifBlank { cached.optString("roomAnnouncement") },
+                    roomId = current.roomId.ifBlank { cached.optString("roomId", roomId) }
+                )
+            }
+        }
+    }
+    LaunchedEffect(roomData) {
+        displayedRoomData = roomData
+        val roomId = roomData.roomId.trim()
+        if (roomId.isNotBlank() && (roomData.roomName.isNotBlank() || roomData.roomDp.isNotBlank() || roomData.roomAnnouncement.isNotBlank())) {
+            withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val db = NativeIndexDatabase(context)
+                    val saved = db.loadProfile("room_info_data:$roomId") ?: org.json.JSONObject()
+                    db.saveProfile(
+                        "room_info_data:$roomId",
+                        saved.put("roomName", roomData.roomName)
+                            .put("roomDp", roomData.roomDp)
+                            .put("roomAnnouncement", roomData.roomAnnouncement)
+                            .put("roomId", roomId)
+                            .put("updatedAt", System.currentTimeMillis())
+                    )
+                }
+            }
+        }
+    }
     var tab by remember { mutableStateOf(0) }
     
     var showShareSheet by remember { mutableStateOf(false) }
