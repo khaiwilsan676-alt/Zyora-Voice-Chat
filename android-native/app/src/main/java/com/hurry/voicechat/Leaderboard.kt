@@ -530,6 +530,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
     var ownRoomName by remember { mutableStateOf(ownName) }
     var ownRoomAvatar by remember { mutableStateOf(ownAvatar) }
+    var ownRoomId by remember { mutableStateOf(authPrefs.getString("roomId", "").orEmpty()) }
     LaunchedEffect(tab, ownUserId) {
         if (tab == "room" && ownUserId.isNotBlank()) {
             runCatching {
@@ -545,6 +546,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                             val name = room.optString("name", room.optString("roomName", ownName)).ifBlank { ownName }
                             val image = sequenceOf("dp", "image", "roomDp", "roomImage", "avatar").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
                             ownRoomName = name
+                            ownRoomId = sequenceOf("roomId", "id", "_id").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: ownUserId
                             if (image.isNotBlank()) ownRoomAvatar = leaderboardAvatarUrl(image, raw)
                         }
                     }
@@ -554,7 +556,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
-    val ownRoomIndex = leaderboardRows.indexOfFirst { ownUserId.isNotBlank() && it.id == ownUserId }
+    val ownRoomIndex = leaderboardRows.indexOfFirst { ownRoomId.isNotBlank() && it.id == ownRoomId }
     val ownRoomRank = leaderboardRows.getOrNull(ownRoomIndex)
     val ownRankText = if (tab == "room") { if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-" } else if (ownIndex >= 0) "${ownIndex + 1}" else "-"
     val ownCoins = if (tab == "room" && ownRoomRank != null) ownRoomRank.coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
