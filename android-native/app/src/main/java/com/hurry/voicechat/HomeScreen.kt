@@ -411,17 +411,19 @@ fun HomeScreen(
             }
         }
 
-        // One process-wide refresh at a time. Keep the warm Room DB/memory snapshot
-        // visible and throttle a full room-list refresh when Home is recreated by tab changes.
-        // The refresh remains a full snapshot so deleted rooms are still removed correctly.
-        // Keep the cached Room/DB snapshot on screen; refresh the full server snapshot
-        // less frequently so background network traffic does not compete with scrolling.
+        // Keep the warm Room DB/memory snapshot visible and persist the sync throttle
+        // across app restarts. Incremental requests fetch only changed rooms; a periodic
+        // full snapshot reconciles deletions from the server.
         val refreshIntervalMs = 150_000L
+        val fullSnapshotIntervalMs = 600_000L
+        if (NativeRoomMemoryCache.lastRefreshAt <= 0L) {
+            NativeRoomMemoryCache.lastRefreshAt = roomSyncPrefs.getLong("last_sync_at", 0L)
+        }
         var forceRefresh = false
         while (true) {
             val lastRefreshAt = NativeRoomMemoryCache.lastRefreshAt
             val elapsedSinceRefresh = System.currentTimeMillis() - lastRefreshAt
-            if (!forceRefresh && lastRefreshAt > 0L && NativeRoomMemoryCache.rooms != null && elapsedSinceRefresh < refreshIntervalMs) {
+            if (!forceRefresh && lastRefreshAt > 0L && NativeRoomMemoryCache.rooms != null && elapsedSinceRefresh in 0 until refreshIntervalMs) {
                 // A manual refresh must bypass the throttle. Previously the signal was
                 // consumed and the loop immediately re-entered this wait, so refresh
                 // never happened until the five-minute timer expired.
@@ -441,18 +443,26 @@ fun HomeScreen(
             NativeRoomMemoryCache.isRefreshing = true
             var refreshSucceeded = false
             try {
-                val update = HurryApi.roomsUpdatedSince(0L)
+                val now = System.currentTimeMillis()
+                val lastFullSyncAt = roomSyncPrefs.getLong("last_full_sync_at", 0L)
+                val needsFullSnapshot = lastFullSyncAt <= 0L || now - lastFullSyncAt >= fullSnapshotIntervalMs
+                val syncCursor = if (needsFullSnapshot) 0L else roomSyncPrefs.getLong("last_server_updated_at", 0L)
+                val update = HurryApi.roomsUpdatedSince(syncCursor)
                 if (update != null) {
                     refreshSucceeded = true
-                    val fresh = update.rooms.distinctBy { it.id }
-                    NativeRoomMemoryCache.rooms = fresh
-                    NativeRoomMemoryCache.lastRefreshAt = System.currentTimeMillis()
+                    val changed = update.rooms.distinctBy { it.id }
+                    val current = NativeRoomMemoryCache.rooms.orEmpty()
+                    // Incremental endpoint returns only changed rooms; merge unchanged cached rows.
+                    val merged = if (needsFullSnapshot) changed else
+                        (current.filterNot { old -> changed.any { it.id == old.id } } + changed)
+                    NativeRoomMemoryCache.rooms = merged
+                    NativeRoomMemoryCache.lastRefreshAt = now
                     if (dao != null) {
                         runCatching {
                             withContext(Dispatchers.IO) {
-                                dao.clearAll()
-                                if (fresh.isNotEmpty()) {
-                                    dao.insertAll(fresh.map {
+                                if (needsFullSnapshot) dao.clearAll()
+                                if (merged.isNotEmpty()) {
+                                    dao.insertAll(merged.map {
                                         RoomEntity(
                                             id = it.id,
                                             name = it.name,
@@ -466,9 +476,13 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (update.serverTime > 0L) {
-                        roomSyncPrefs.edit().putLong("last_server_updated_at", update.serverTime).apply()
-                    }
+                    roomSyncPrefs.edit()
+                        .putLong("last_sync_at", now)
+                        .apply {
+                            if (needsFullSnapshot) putLong("last_full_sync_at", now)
+                            if (update.serverTime > 0L) putLong("last_server_updated_at", update.serverTime)
+                        }
+                        .apply()
                 }
                 // A failed/timeout request never replaces a confirmed snapshot with [].
             } finally {
