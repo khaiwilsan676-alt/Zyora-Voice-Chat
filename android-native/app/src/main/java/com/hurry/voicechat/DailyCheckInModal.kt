@@ -41,7 +41,7 @@ fun DailyCheckInModal(
     isOpen: Boolean,
     onClose: () -> Unit,
     currentDay: Int,
-    onSignIn: () -> Unit,
+    onSignIn: (onResult: (Boolean) -> Unit) -> Unit,
     claimedToday: Boolean = false
 ) {
     if (!isOpen) return
@@ -163,8 +163,9 @@ fun DailyCheckInModal(
 
                             Button(
                                 onClick = {
-                                    onSignIn()
-                                    showSuccess = true // Isko true karte hi main card hide ho jayega
+                                    onSignIn { success ->
+                                        if (success) showSuccess = true
+                                    }
                                 },
                                 enabled = !isButtonDisabled,
                                 colors = ButtonDefaults.buttonColors(
