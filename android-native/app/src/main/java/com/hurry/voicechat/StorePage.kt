@@ -672,6 +672,7 @@ fun RoyalGoldChatBubble(
 
         // Bottom Right corner: public/IMG_20261130_221524.png
         val bottomRightSizePx = pillHeightPx * 0.68f
+        val bottomRightSizeDp = with(density) { bottomRightSizePx.toDp() } - 3.dp
         val bottomRightXPx = (pillRightPx - pillHeightPx * 0.48f).coerceAtMost((boxW - bottomRightSizePx).coerceAtLeast(0f))
         val bottomRightYPx = (pillBottomPx - pillHeightPx * 0.56f).coerceAtMost((boxH - bottomRightSizePx).coerceAtLeast(0f))
         BubbleCornerAssetImage(
@@ -682,7 +683,7 @@ fun RoyalGoldChatBubble(
                     x = with(density) { bottomRightXPx.toDp() },
                     y = with(density) { bottomRightYPx.toDp() }
                 )
-                .size(with(density) { bottomRightSizePx.toDp() })
+                .size(bottomRightSizeDp)
         )
     }
 }
