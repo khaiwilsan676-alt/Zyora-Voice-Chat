@@ -601,11 +601,13 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
     var openedInvite by remember { mutableStateOf(false) }
     var openedSearch by remember { mutableStateOf(false) }
     var openedRoomSupport by remember { mutableStateOf(false) }
+    var openedRoyalRecharge by remember { mutableStateOf(false) }
     var openedPublicProfile by remember { mutableStateOf<RoomProfileUser?>(null) }
     var openedFamilyId by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = true) {
         when {
+            openedRoyalRecharge -> openedRoyalRecharge = false
             openedFamilyId != null -> openedFamilyId = null
             discoverPage -> discoverPage = false
             openedPublicProfile != null -> openedPublicProfile = null
@@ -629,7 +631,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                 Box(if (openedRoom != null) Modifier.fillMaxSize() else Modifier.size(1.dp).alpha(0f)) {
                     key(roomSession!!.id) {
                 RoomPage(
-                    isCovered = (openedRoom == null || openedFamilyId != null || openedPublicProfile != null || openedRoomSupport || openedSearch || openedLeaderboard != null || openedInvite || openedChat != null || openedMePage != null),
+                    isCovered = (openedRoom == null || openedFamilyId != null || openedRoyalRecharge || openedPublicProfile != null || openedRoomSupport || openedSearch || openedLeaderboard != null || openedInvite || openedChat != null || openedMePage != null),
                     roomOwner = RoomPageOwner(
                         id = roomSession!!.id,
                         accountId = roomSession!!.accountId.ifBlank { roomSession!!.id },
@@ -686,7 +688,9 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                     }
                 }
             }
-            if (openedFamilyId != null) {
+            if (openedRoyalRecharge) {
+                RoyalRecharge(onBack = { openedRoyalRecharge = false })
+            } else if (openedFamilyId != null) {
                 FamilyProfile(familyId = openedFamilyId!!, onBack = { openedFamilyId = null }, onOpenChat = { uid, name, image -> openedFamilyId = null; openedChat = Triple(uid, name, image) }, onOpenProfile = { profile -> openedFamilyId = null; openedPublicProfile = profile })
             } else if (openedPublicProfile != null) {
                 PublicProfile(user=openedPublicProfile!!,onBack={openedPublicProfile=null},onMessage={ val profile = openedPublicProfile!!; val receiverId = profile.accountId?.takeIf { it.isNotBlank() } ?: profile.id?.takeIf { it.isNotBlank() } ?: profile.uid.orEmpty(); if (receiverId.isNotBlank() && receiverId != userId) { openedChat = Triple(receiverId, profile.name, profile.image); openedPublicProfile = null } },currentUserId=userId,onJoinRoom={ targetRoomId -> openedPublicProfile=null; tryOpenRoomById(targetRoomId) },onOpenFamily={ id -> openedFamilyId=id; openedPublicProfile=null })
@@ -739,6 +743,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                     tab = HurryTab.ME
                                     openedMePage = "Family"
                                 },
+                                onRoyalRecharge = { openedRoyalRecharge = true },
                                 onCreateMineRoom = {
                                     // A room is keyed to the user's stable account ID, not to each tap.
                                     // Once saved locally, every tap only reopens this same room.
