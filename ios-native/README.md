@@ -10,7 +10,7 @@ Native SwiftUI iOS target kept separate from the existing Android application.
 - Bundle identifier: `com.zyora.voicechat`
 - Minimum iOS: 16.0
 - Firebase project: the same Zyora Firebase project used by Android
-- Backend: `https://zyora-server.onrender.com`
+- Backend: `https://zyora-server-xhfp.onrender.com`
 
 ## Build
 
