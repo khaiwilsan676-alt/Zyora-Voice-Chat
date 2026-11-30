@@ -242,6 +242,7 @@ fun HomeScreen(
     onSearch: () -> Unit = {},
     onRoomSupport: () -> Unit = {},
     onFamily: () -> Unit = {},
+    onRoyalRecharge: () -> Unit = {},
     onCreateMineRoom: () -> Unit = {},
     mineCreatedRoom: HurryRoom? = null,
     mineSelected: Boolean = false,
@@ -514,7 +515,8 @@ fun HomeScreen(
     }
 
     val banners = listOf(
-        RAW + "file_00000000bde08211954f8a41b2b5e32e.png",
+        RAW + "file_0000000076748211956d089fccef8b2d.png",
+        RAW + "file_00000000e44c8211a42bb300082ad413.png",
         RAW + "file_0000000033348246b73ea85588488c24.png"
     )
     val pager = rememberPagerState(pageCount = { banners.size })
@@ -788,8 +790,11 @@ fun HomeScreen(
                                                 indication = null, 
                                                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                             ) { 
-                                                if (page == 0) onFamily()
-                                                else onRoomSupport()
+                                                when (page) {
+                                                    0 -> onFamily()
+                                                    1 -> onRoyalRecharge()
+                                                    else -> onRoomSupport()
+                                                }
                                             },
                                             contentScale = ContentScale.Crop
                                         )
