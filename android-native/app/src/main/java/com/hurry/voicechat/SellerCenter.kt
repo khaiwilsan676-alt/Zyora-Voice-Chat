@@ -40,7 +40,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
 
-private const val SellerApi = "https://zyora-server.onrender.com"
+private const val SellerApi = "https://zyora-server-xhfp.onrender.com"
 private val SellerText = Color(0xFF1F2937)
 private val SellerMuted = Color(0xFF9CA3AF)
 private val SellerBlue = Color(0xFF60A5FA)
