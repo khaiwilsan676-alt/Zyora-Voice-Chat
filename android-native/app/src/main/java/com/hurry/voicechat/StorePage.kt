@@ -1361,7 +1361,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                         StoreAssetBase + tab.icon
                     }
                     Box(
-                        Modifier.weight(1f).height(90.dp).clip(RoundedCornerShape(6.dp))
+                        Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(6.dp))
                             .background(if (active) Color.Transparent else Color(0x33FFFFFF))
                             .clickable { activeTab = tab.id },
                         contentAlignment = Alignment.Center
