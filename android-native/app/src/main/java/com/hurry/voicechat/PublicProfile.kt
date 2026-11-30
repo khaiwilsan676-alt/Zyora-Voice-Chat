@@ -386,13 +386,10 @@ fun PublicProfileScreen(
         val cached = withContext(Dispatchers.IO) {
             profileCacheKeys.firstNotNullOfOrNull { key -> runCatching { cache.loadProfile(key) }.getOrNull() }
         }
-        // Cache-first profile opening: avoid another API/Mongo read when this
-        // account's profile snapshot was synchronized recently. Expired/missing
-        // snapshots are revalidated from the server and then replace the cache.
-        val cacheFresh = withContext(Dispatchers.IO) {
-            cache.isProfileFresh(profileCacheKeys, maxAgeMs = 120_000L)
-        }
-        val remote = if (cached != null && cacheFresh) null else ProfilePersistence.load(targetUser)
+        // Permanent cache-first profile opening: fetch the complete profile only
+        // once, when this account has no local snapshot. Reopening the profile must
+        // never trigger another full-profile API/Mongo read.
+        val remote = if (cached == null) ProfilePersistence.load(targetUser) else null
         // Republish families created by older app builds only during a real
         // server refresh, never on every cache-first profile open.
         if (remote != null && !isOtherUser && familyPrefs.getBoolean("familyCreated", false) && remote.optBoolean("familyCreated", false) != true) {
@@ -456,22 +453,23 @@ fun PublicProfileScreen(
         remote?.let { latest ->
             val remoteName = sequenceOf("name", "displayName", "userName", "nickname").map { latest.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && !it.equals("User", ignoreCase = true) }
             val remoteAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { latest.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
-            if (!remoteName.isNullOrBlank()) {
+            if (!remoteName.isNullOrBlank() && !merged.has("name")) {
                 merged.put("name", remoteName)
                 merged.put("displayName", remoteName)
                 merged.put("userName", remoteName)
             }
-            if (!remoteAvatar.isNullOrBlank()) {
+            if (!remoteAvatar.isNullOrBlank() && !merged.has("image")) {
                 merged.put("image", remoteAvatar)
                 merged.put("photo", remoteAvatar)
             }
             val keysToSync = listOf("coverPhotos", "coverPhoto", "albumImages", "bio", "age", "gender", "country", "countryName", "countryCode", "country_code", "nationality", "location", "officialHeadTag", "officialTag", "adminTag", "serviceTag", "csTag", "hostTag", "isHost", "coinSellerTag", "coinSeller", "sellerTag", "vipId", "vipIdDays", "vipIdAssignedAt", "vipIdExpiresAt", "vipIdBadge", "vipIdBadgeType", "ownerImageTag", "ownerImageTagExpiresAt", "familyRewardTagImage", "familyRewardTagExpiresAt", "familyRewardTagRank", "familyRewardTagWeekStart", "familyCreated", "familyName", "familyImage", "familyCreatorId", "familyCode", "familyAnnouncement")
             keysToSync.forEach { key ->
-                if (latest.has(key)) {
+                // Add only fields not already present locally. Existing cached
+                // profile data is immutable here: a bulk server snapshot must not
+                // overwrite or clear previously saved values.
+                if (latest.has(key) && !merged.has(key)) {
                     val value = latest.optString(key, "")
-                    if (value.isBlank() || value == "null" || value == "[]") {
-                        merged.remove(key)
-                    } else {
+                    if (value.isNotBlank() && value != "null" && value != "[]") {
                         merged.put(key, value)
                     }
                 }
@@ -480,7 +478,7 @@ fun PublicProfileScreen(
             // receivedGifts is an array, not a scalar profile string.
             // Preserve the server's array (including an empty array) so stale
             // cached gifts cannot reappear after a user has no received gifts.
-            if (latest.has("receivedGifts")) {
+            if (latest.has("receivedGifts") && !merged.has("receivedGifts")) {
                 val serverGifts = latest.opt("receivedGifts")
                 val normalizedGifts = when (serverGifts) {
                     is org.json.JSONArray -> serverGifts
