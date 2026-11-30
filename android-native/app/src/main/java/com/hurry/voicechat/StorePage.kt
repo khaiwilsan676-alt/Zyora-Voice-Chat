@@ -30,11 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorFilter
@@ -42,7 +45,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,9 +152,540 @@ private fun updateNativeStoreCachedEquip(context: android.content.Context, userI
     writeNativeStoreInventoryCache(context, userId, updated)
 }
 
-private data class NativeEquippedChatBubble(val image: String, val expiresAt: Long)
+private data class NativeEquippedChatBubble(val itemId: String, val image: String, val expiresAt: Long)
 private val nativeChatBubbleByUser = mutableStateMapOf<String, NativeEquippedChatBubble>()
 private val nativeChatBubbleLoads = mutableSetOf<String>()
+
+private fun DrawScope.drawGlossyPinkHeart(
+    center: Offset,
+    heartSize: Float,
+    rotationDeg: Float
+) {
+    val s = heartSize / 2f
+    if (s <= 0.5f) return
+
+    val heartPath = Path().apply {
+        moveTo(0f, -s * 0.42f)
+        cubicTo(-s * 0.16f, -s * 0.94f, -s * 1.04f, -s * 0.88f, -s * 1.00f, -s * 0.14f)
+        cubicTo(-s * 0.96f, s * 0.42f, -s * 0.34f, s * 0.78f, 0f, s * 0.96f)
+        cubicTo(s * 0.34f, s * 0.78f, s * 0.96f, s * 0.42f, s * 1.00f, -s * 0.14f)
+        cubicTo(s * 1.04f, -s * 0.88f, s * 0.16f, -s * 0.94f, 0f, -s * 0.42f)
+        close()
+    }
+
+    translate(left = center.x, top = center.y) {
+        rotate(degrees = rotationDeg, pivot = Offset.Zero) {
+            // Soft outer rosy drop glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFF4D80).copy(alpha = 0.42f),
+                        Color(0xFFFF4D80).copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(s * 0.08f, s * 0.16f),
+                    radius = s * 1.55f
+                ),
+                radius = s * 1.55f,
+                center = Offset(s * 0.08f, s * 0.16f)
+            )
+
+            // Main 3D plump pink heart body
+            drawPath(
+                path = heartPath,
+                brush = Brush.radialGradient(
+                    0.00f to Color(0xFFFFE6EF),
+                    0.24f to Color(0xFFFFAFC8),
+                    0.56f to Color(0xFFFF7096),
+                    0.84f to Color(0xFFEA4270),
+                    1.00f to Color(0xFFCC2354),
+                    center = Offset(-s * 0.28f, -s * 0.36f),
+                    radius = s * 1.70f
+                )
+            )
+
+            // Subtle warm bottom-right bounce tint
+            drawPath(
+                path = heartPath,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFFD91E53).copy(alpha = 0.26f)
+                    ),
+                    start = Offset(-s * 0.5f, -s * 0.5f),
+                    end = Offset(s * 0.8f, s * 0.9f)
+                )
+            )
+
+            // Upper-left primary glossy specular highlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        Color(0xFFFFD6E5).copy(alpha = 0.40f),
+                        Color.Transparent
+                    ),
+                    center = Offset(-s * 0.40f, -s * 0.36f),
+                    radius = s * 0.44f
+                ),
+                radius = s * 0.44f,
+                center = Offset(-s * 0.40f, -s * 0.36f)
+            )
+
+            // Upper-right secondary glossy specular highlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.48f),
+                        Color.Transparent
+                    ),
+                    center = Offset(s * 0.38f, -s * 0.34f),
+                    radius = s * 0.28f
+                ),
+                radius = s * 0.28f,
+                center = Offset(s * 0.38f, -s * 0.34f)
+            )
+
+            // Delicate luminous rim
+            drawPath(
+                path = heartPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFFFEEF4).copy(alpha = 0.55f),
+                        Color(0xFFFF9EBA).copy(alpha = 0.25f)
+                    ),
+                    startY = -s,
+                    endY = s
+                ),
+                style = Stroke(width = (s * 0.055f).coerceAtLeast(0.8f))
+            )
+        }
+    }
+}
+
+@Composable
+fun PinkHeartChatBubble(
+    showWelcomeText: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier) {
+        val boxW = with(density) { maxWidth.toPx() }
+        val boxH = with(density) { maxHeight.toPx() }
+        val pillLeftPx = boxW * 0.035f
+        val pillRightPx = boxW * 0.885f
+        val pillTopPx = boxH * 0.19f
+        val pillBottomPx = boxH * 0.87f
+        val pillWidthPx = (pillRightPx - pillLeftPx).coerceAtLeast(1f)
+        val pillHeightPx = (pillBottomPx - pillTopPx).coerceAtLeast(1f)
+
+        // 1. Glossy 3D Pink-Crimson Pill Base
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val pLeft = w * 0.035f
+            val pRight = w * 0.885f
+            val pTop = h * 0.19f
+            val pBottom = h * 0.87f
+            val pW = pRight - pLeft
+            val pH = pBottom - pTop
+            if (pW <= 2f || pH <= 2f) return@Canvas
+            val corner = CornerRadius(pH / 2f, pH / 2f)
+
+            // Subtle ambient rosy shadow beneath pill
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFFC9184A).copy(alpha = 0.22f)
+                    ),
+                    startY = pTop + pH * 0.35f,
+                    endY = pBottom + pH * 0.12f
+                ),
+                topLeft = Offset(pLeft + pH * 0.03f, pTop + pH * 0.06f),
+                size = Size(pW, pH),
+                cornerRadius = corner
+            )
+
+            // Main glossy pink-to-ruby vertical gradient body
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFFF393A7),
+                    0.16f to Color(0xFFE76B88),
+                    0.50f to Color(0xFFD73A64),
+                    0.82f to Color(0xFFC41B47),
+                    1.00f to Color(0xFFB0113A),
+                    startY = pTop,
+                    endY = pBottom
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner
+            )
+
+            // Soft curved inner luminance on left & right rounded caps
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    0.00f to Color(0xFFFFC2D1).copy(alpha = 0.28f),
+                    0.16f to Color.Transparent,
+                    0.84f to Color.Transparent,
+                    1.00f to Color(0xFFFFB3C6).copy(alpha = 0.22f),
+                    startX = pLeft,
+                    endX = pRight
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner
+            )
+
+            // Top inner glossy jelly highlight sheen
+            val insetX = pH * 0.06f
+            val insetTop = pH * 0.035f
+            val sheenH = pH * 0.46f
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color.White.copy(alpha = 0.42f),
+                    0.45f to Color.White.copy(alpha = 0.12f),
+                    1.00f to Color.Transparent,
+                    startY = pTop + insetTop,
+                    endY = pTop + insetTop + sheenH
+                ),
+                topLeft = Offset(pLeft + insetX, pTop + insetTop),
+                size = Size((pW - insetX * 2f).coerceAtLeast(1f), sheenH),
+                cornerRadius = CornerRadius(sheenH * 0.95f, sheenH * 0.95f)
+            )
+
+            // Bottom subtle inner bounce reflection
+            val bounceH = pH * 0.22f
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color.Transparent,
+                    1.00f to Color(0xFFFF99B4).copy(alpha = 0.22f),
+                    startY = pBottom - bounceH - pH * 0.03f,
+                    endY = pBottom - pH * 0.03f
+                ),
+                topLeft = Offset(pLeft + insetX * 1.4f, pBottom - bounceH - pH * 0.03f),
+                size = Size((pW - insetX * 2.8f).coerceAtLeast(1f), bounceH),
+                cornerRadius = CornerRadius(bounceH, bounceH)
+            )
+
+            // Crisp luminous white-pink glossy outer rim
+            val strokeW = (pH * 0.032f).coerceAtLeast(1.3.dp.toPx())
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFFFFF2F6).copy(alpha = 0.92f),
+                    0.35f to Color(0xFFFFB5C8).copy(alpha = 0.68f),
+                    0.75f to Color(0xFFE84C73).copy(alpha = 0.50f),
+                    1.00f to Color(0xFFFF8FAB).copy(alpha = 0.62f),
+                    startY = pTop,
+                    endY = pBottom
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner,
+                style = Stroke(width = strokeW)
+            )
+        }
+
+        // 2. Centered "Hi~ Welcome" Text inside the Pill
+        if (showWelcomeText) {
+            val leftDp = with(density) { pillLeftPx.toDp() }
+            val topDp = with(density) { pillTopPx.toDp() }
+            val widthDp = with(density) { pillWidthPx.toDp() }
+            val heightDp = with(density) { pillHeightPx.toDp() }
+            val textSp = with(density) { (pillHeightPx * 0.27f).coerceAtLeast(8f).toSp() }
+            Box(
+                modifier = Modifier
+                    .offset(x = leftDp, y = topDp)
+                    .size(width = widthDp, height = heightDp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Hi~ Welcome",
+                    color = Color.White,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(
+                        fontSize = textSp,
+                        letterSpacing = 0.2.sp,
+                        shadow = Shadow(
+                            color = Color(0x45800F2F),
+                            offset = Offset(0f, 1.5f),
+                            blurRadius = 3f
+                        )
+                    )
+                )
+            }
+        }
+
+        // 3. Foreground Cluster of 4 Glossy 3D Pink Hearts on the Right
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val pRight = w * 0.885f
+            val pTop = h * 0.19f
+            val pBottom = h * 0.87f
+            val pH = pBottom - pTop
+            if (pH <= 2f) return@Canvas
+
+            // Tiny heart on upper-right shoulder of the pill
+            drawGlossyPinkHeart(
+                center = Offset(pRight - pH * 0.26f, pTop + pH * 0.05f),
+                heartSize = pH * 0.16f,
+                rotationDeg = 22f
+            )
+            // Small floating heart at top-right
+            drawGlossyPinkHeart(
+                center = Offset(pRight + pH * 0.01f, pTop - pH * 0.05f),
+                heartSize = pH * 0.24f,
+                rotationDeg = -10f
+            )
+            // Medium heart overlapping the upper-right edge
+            drawGlossyPinkHeart(
+                center = Offset(pRight - pH * 0.04f, pTop + pH * 0.28f),
+                heartSize = pH * 0.34f,
+                rotationDeg = 20f
+            )
+            // Large main heart overlapping the bottom-right corner
+            drawGlossyPinkHeart(
+                center = Offset(pRight - pH * 0.18f, pBottom - pH * 0.17f),
+                heartSize = pH * 0.64f,
+                rotationDeg = 8f
+            )
+        }
+    }
+}
+
+@Composable
+private fun BubbleCornerAssetImage(
+    fileName: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    var useFallback by remember(fileName) { mutableStateOf(false) }
+    val modelUrl = (if (useFallback) StoreAssetBase else ZyoraStoreAssetBase) + fileName
+    AsyncImage(
+        model = modelUrl,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+        onError = { if (!useFallback) useFallback = true }
+    )
+}
+
+@Composable
+fun RoyalGoldChatBubble(
+    showWelcomeText: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier) {
+        val boxW = with(density) { maxWidth.toPx() }
+        val boxH = with(density) { maxHeight.toPx() }
+        val pillLeftPx = boxW * 0.075f
+        val pillRightPx = boxW * 0.925f
+        val pillTopPx = boxH * 0.17f
+        val pillBottomPx = boxH * 0.85f
+        val pillWidthPx = (pillRightPx - pillLeftPx).coerceAtLeast(1f)
+        val pillHeightPx = (pillBottomPx - pillTopPx).coerceAtLeast(1f)
+
+        // 1. Deep Crimson-Maroon Body with Gleaming 3D Metallic Gold Frame
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val pLeft = w * 0.075f
+            val pRight = w * 0.925f
+            val pTop = h * 0.17f
+            val pBottom = h * 0.85f
+            val pW = pRight - pLeft
+            val pH = pBottom - pTop
+            if (pW <= 2f || pH <= 2f) return@Canvas
+            val cornerR = pH * 0.28f
+            val corner = CornerRadius(cornerR, cornerR)
+            val strokeW = (pH * 0.048f).coerceAtLeast(2.dp.toPx())
+
+            // Subtle warm golden outer glow around the frame
+            drawRoundRect(
+                color = Color(0xFFF59E0B).copy(alpha = 0.22f),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner,
+                style = Stroke(width = strokeW * 1.85f)
+            )
+
+            // Main rich dark maroon-to-crimson interior body
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFF390501),
+                    0.35f to Color(0xFF520902),
+                    0.72f to Color(0xFF6B1003),
+                    1.00f to Color(0xFF7D1605),
+                    startY = pTop,
+                    endY = pBottom
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner
+            )
+
+            // Subtle warm crimson radial depth glow in lower-center
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9C1D07).copy(alpha = 0.34f),
+                        Color.Transparent
+                    ),
+                    center = Offset((pLeft + pRight) / 2f, pBottom - pH * 0.20f),
+                    radius = pW * 0.55f
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner
+            )
+
+            // Subtle dark inner rim shadow under the gold border
+            drawRoundRect(
+                color = Color(0x55180200),
+                topLeft = Offset(pLeft + strokeW * 0.55f, pTop + strokeW * 0.55f),
+                size = Size((pW - strokeW * 1.1f).coerceAtLeast(1f), (pH - strokeW * 1.1f).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius((cornerR - strokeW * 0.4f).coerceAtLeast(1f), (cornerR - strokeW * 0.4f).coerceAtLeast(1f)),
+                style = Stroke(width = strokeW * 0.75f)
+            )
+
+            // Primary metallic 3D gold border stroke
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFFFFF0A6),
+                    0.18f to Color(0xFFFCD34D),
+                    0.50f to Color(0xFFD98718),
+                    0.82f to Color(0xFFEFA826),
+                    1.00f to Color(0xFFFDE68A),
+                    startY = pTop,
+                    endY = pBottom
+                ),
+                topLeft = Offset(pLeft, pTop),
+                size = Size(pW, pH),
+                cornerRadius = corner,
+                style = Stroke(width = strokeW)
+            )
+
+            // Crisp bright specular gold bevel highlight along top & bottom edges
+            val innerInset = strokeW * 0.22f
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFFFFFCE0).copy(alpha = 0.78f),
+                    0.25f to Color.Transparent,
+                    0.78f to Color.Transparent,
+                    1.00f to Color(0xFFFFF5BA).copy(alpha = 0.52f),
+                    startY = pTop,
+                    endY = pBottom
+                ),
+                topLeft = Offset(pLeft + innerInset, pTop + innerInset),
+                size = Size((pW - innerInset * 2f).coerceAtLeast(1f), (pH - innerInset * 2f).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius((cornerR - innerInset).coerceAtLeast(1f), (cornerR - innerInset).coerceAtLeast(1f)),
+                style = Stroke(width = (strokeW * 0.32f).coerceAtLeast(0.9f))
+            )
+        }
+
+        // 2. Centered "Hi~ Welcome" Text inside the Bubble
+        if (showWelcomeText) {
+            val leftDp = with(density) { pillLeftPx.toDp() }
+            val topDp = with(density) { pillTopPx.toDp() }
+            val widthDp = with(density) { pillWidthPx.toDp() }
+            val heightDp = with(density) { pillHeightPx.toDp() }
+            val textSp = with(density) { (pillHeightPx * 0.28f).coerceAtLeast(8f).toSp() }
+            Box(
+                modifier = Modifier
+                    .offset(x = leftDp, y = topDp)
+                    .size(width = widthDp, height = heightDp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Hi~ Welcome",
+                    color = Color.White,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(
+                        fontSize = textSp,
+                        letterSpacing = 0.2.sp,
+                        shadow = Shadow(
+                            color = Color(0x66000000),
+                            offset = Offset(0f, 1.5f),
+                            blurRadius = 3f
+                        )
+                    )
+                )
+            }
+        }
+
+        // 3. Four Corner PNG Decorations
+        // Top Left corner: public/IMG_20261130_221446.png
+        val topLeftSizePx = pillHeightPx * 0.45f
+        val topLeftXPx = (pillLeftPx - pillHeightPx * 0.16f).coerceAtLeast(0f)
+        val topLeftYPx = (pillTopPx - pillHeightPx * 0.17f).coerceAtLeast(0f)
+        BubbleCornerAssetImage(
+            fileName = "IMG_20261130_221446.png",
+            contentDescription = "Top left crest",
+            modifier = Modifier
+                .offset(
+                    x = with(density) { topLeftXPx.toDp() },
+                    y = with(density) { topLeftYPx.toDp() }
+                )
+                .size(with(density) { topLeftSizePx.toDp() })
+        )
+
+        // Bottom Left corner: public/IMG_20261130_221503.png
+        val bottomLeftWidthPx = pillHeightPx * 0.58f
+        val bottomLeftHeightPx = pillHeightPx * 0.46f
+        val bottomLeftXPx = (pillLeftPx - pillHeightPx * 0.17f).coerceAtLeast(0f)
+        val bottomLeftYPx = (pillBottomPx - pillHeightPx * 0.34f).coerceAtMost((boxH - bottomLeftHeightPx).coerceAtLeast(0f))
+        BubbleCornerAssetImage(
+            fileName = "IMG_20261130_221503.png",
+            contentDescription = "Bottom left wing",
+            modifier = Modifier
+                .offset(
+                    x = with(density) { bottomLeftXPx.toDp() },
+                    y = with(density) { bottomLeftYPx.toDp() }
+                )
+                .size(
+                    width = with(density) { bottomLeftWidthPx.toDp() },
+                    height = with(density) { bottomLeftHeightPx.toDp() }
+                )
+        )
+
+        // Top Right corner: public/IMG_20261130_221544.png
+        val topRightSizePx = pillHeightPx * 0.42f
+        val topRightXPx = (pillRightPx - pillHeightPx * 0.30f).coerceAtMost((boxW - topRightSizePx).coerceAtLeast(0f))
+        val topRightYPx = (pillTopPx - pillHeightPx * 0.08f).coerceAtLeast(0f)
+        BubbleCornerAssetImage(
+            fileName = "IMG_20261130_221544.png",
+            contentDescription = "Top right gems",
+            modifier = Modifier
+                .offset(
+                    x = with(density) { topRightXPx.toDp() },
+                    y = with(density) { topRightYPx.toDp() }
+                )
+                .size(with(density) { topRightSizePx.toDp() })
+        )
+
+        // Bottom Right corner: public/IMG_20261130_221524.png
+        val bottomRightSizePx = pillHeightPx * 0.68f
+        val bottomRightXPx = (pillRightPx - pillHeightPx * 0.48f).coerceAtMost((boxW - bottomRightSizePx).coerceAtLeast(0f))
+        val bottomRightYPx = (pillBottomPx - pillHeightPx * 0.56f).coerceAtMost((boxH - bottomRightSizePx).coerceAtLeast(0f))
+        BubbleCornerAssetImage(
+            fileName = "IMG_20261130_221524.png",
+            contentDescription = "Bottom right trophy",
+            modifier = Modifier
+                .offset(
+                    x = with(density) { bottomRightXPx.toDp() },
+                    y = with(density) { bottomRightYPx.toDp() }
+                )
+                .size(with(density) { bottomRightSizePx.toDp() })
+        )
+    }
+}
 
 @Composable
 internal fun NativeChatBubbleMessage(
@@ -161,8 +699,9 @@ internal fun NativeChatBubbleMessage(
             (0 until items.length()).mapNotNull { items.optJSONObject(it) }
                 .firstOrNull { it.optString("tab") == "Chat Bubble" && it.optBoolean("equipped") && it.optLong("expiresAt") > System.currentTimeMillis() }
                 ?.let { item ->
-                    val catalogue = nativeStoreItems.firstOrNull { it.id == item.optString("itemId") }
-                    NativeEquippedChatBubble(item.optString("image").ifBlank { catalogue?.image.orEmpty() }, item.optLong("expiresAt"))
+                    val itemId = item.optString("itemId")
+                    val catalogue = nativeStoreItems.firstOrNull { it.id == itemId }
+                    NativeEquippedChatBubble(itemId, item.optString("image").ifBlank { catalogue?.image.orEmpty() }, item.optLong("expiresAt"))
                 }
         }
     }
@@ -194,26 +733,39 @@ internal fun NativeChatBubbleMessage(
                         (0 until items.length()).mapNotNull { items.optJSONObject(it) }
                             .firstOrNull { it.optString("tab") == "Chat Bubble" && it.optBoolean("equipped") && it.optLong("expiresAt") > System.currentTimeMillis() }
                             ?.let { item ->
-                                val catalogue = nativeStoreItems.firstOrNull { it.id == item.optString("itemId") }
-                                NativeEquippedChatBubble(item.optString("image").ifBlank { catalogue?.image.orEmpty() }, item.optLong("expiresAt"))
+                                val itemId = item.optString("itemId")
+                                val catalogue = nativeStoreItems.firstOrNull { it.id == itemId }
+                                NativeEquippedChatBubble(itemId, item.optString("image").ifBlank { catalogue?.image.orEmpty() }, item.optLong("expiresAt"))
                             }
                     }
                 }
-                latest.onSuccess { nativeChatBubbleByUser[userId] = it ?: NativeEquippedChatBubble("", 0L) }
+                latest.onSuccess { nativeChatBubbleByUser[userId] = it ?: NativeEquippedChatBubble("", "", 0L) }
             } finally {
                 synchronized(nativeChatBubbleLoads) { nativeChatBubbleLoads.remove(userId) }
             }
         }
     }
-    val activeBubble = bubble?.takeIf { it.image.isNotBlank() && it.expiresAt > System.currentTimeMillis() }
+    val activeBubble = bubble?.takeIf { (it.itemId == "c1" || it.itemId == "c2" || it.image.isNotBlank()) && it.expiresAt > System.currentTimeMillis() }
     Box(modifier) {
         if (activeBubble != null) {
-            AsyncImage(
-                model = StoreAssetBase + activeBubble.image,
-                contentDescription = "Equipped chat bubble",
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Fit
-            )
+            if (activeBubble.itemId == "c1" && activeBubble.image.isBlank()) {
+                PinkHeartChatBubble(
+                    showWelcomeText = false,
+                    modifier = Modifier.matchParentSize()
+                )
+            } else if (activeBubble.itemId == "c2" && activeBubble.image.isBlank()) {
+                RoyalGoldChatBubble(
+                    showWelcomeText = false,
+                    modifier = Modifier.matchParentSize()
+                )
+            } else {
+                AsyncImage(
+                    model = StoreAssetBase + activeBubble.image,
+                    contentDescription = "Equipped chat bubble",
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
         } else {
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .40f)))
         }
@@ -225,7 +777,8 @@ private data class NativeStoreTab(val id: String, val label: String, val icon: S
 private data class NativeStoreItem(
     val id: String, val name: String, val image: String, val tab: String,
     val stars: Int, val price: Int, val duration: String, val video: String? = null,
-    val ownedByDefault: Boolean = false
+    val ownedByDefault: Boolean = false,
+    val eventBased: Boolean = false
 )
 private fun nativeStoreAssetUrl(item: NativeStoreItem, path: String): String =
     (if (item.id == "a9") ZyoraStoreAssetBase else StoreAssetBase) + path
@@ -250,12 +803,9 @@ private val nativeStoreItems = listOf(
     NativeStoreItem("v8", "Shadow Wing", "IMG_20261023_125210.png", "Vehicle", 5, 525000, "5D", "alioss_16_2025092202291646319~2.mp4"),
     NativeStoreItem("v9", "Galaxy Surfer", "IMG_20261023_125416.png", "Vehicle", 5, 359999, "5D", "alioss_17_2025041211424496804~2.mp4"),
 
-    NativeStoreItem("c1", "1", "file_000000003d888211822aa6837fe5013c.png", "Chat Bubble", 4, 500000, "3D"),
-    NativeStoreItem("c2", "2", "file_000000006044821186ff566329797142.png", "Chat Bubble", 4, 250000, "2D"),
-    NativeStoreItem("c3", "3", "file_00000000c44c81f598f62ae8a45e13a7.png", "Chat Bubble", 5, 300000, "3D"),
-    NativeStoreItem("c4", "4", "IMG_20260920_122831.png", "Chat Bubble", 4, 246000, "3D"),
-    NativeStoreItem("c5", "5", "IMG_20260920_122743.png", "Chat Bubble", 4, 159000, "3D"),
-    NativeStoreItem("c6", "6", "IMG_20260920_121752.png", "Chat Bubble", 4, 200000, "3D"),
+    NativeStoreItem("c1", "Hi~ Welcome", "", "Chat Bubble", 5, 0, "", eventBased = true),
+    NativeStoreItem("c2", "Royal Trophy", "", "Chat Bubble", 5, 0, "", eventBased = true),
+
     NativeStoreItem("a1", "Crown Wings", "IMG_20261021_192009.png", "Avatar Frame", 5, 250000, "3D", video = "VID_20260905_024534_955_bsl.mp4"),
     NativeStoreItem("a2", "Host Wings", "IMG_20261021_192044.png", "Avatar Frame", 5, 500000, "3D", video = "VID_20260905_024726_660_bsl.mp4"),
     NativeStoreItem("a3", "Mystic Wings", "file_00000000c67c81fba9294a82cd14d3ca.png", "Avatar Frame", 5, 750000, "3D", video = "VID_20260905_083446_619_bsl.mp4"),
@@ -1441,12 +1991,20 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                     val theme = item.tab == "Theme"
                     val isVehicle = item.tab == "Vehicle"
                     val isFrame = item.tab == "Avatar Frame"
+                    val isBubble = item.tab == "Chat Bubble"
                     val isVoice = item.tab == "Voice"
+                    val isEventBubbleCard = item.eventBased && !isBag
                     val owned = ownedIds.contains(item.id) || item.ownedByDefault
                     val equipped = equippedIds.contains(item.id)
 
                     Box(
-                        Modifier.fillMaxWidth().then(if (theme) Modifier.height(200.dp) else Modifier.wrapContentHeight())
+                        Modifier.fillMaxWidth().then(
+                            when {
+                                theme -> Modifier.height(200.dp)
+                                isEventBubbleCard -> Modifier.height(209.dp)
+                                else -> Modifier.wrapContentHeight()
+                            }
+                        )
                             .clip(RoundedCornerShape(5.dp))
                             .background(CardGrey) // Halka grey background
                     ) {
@@ -1460,7 +2018,9 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                         }
 
                         Column(
-                            Modifier.fillMaxWidth().padding(5.dp),
+                            Modifier
+                                .then(if (isEventBubbleCard) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                                .padding(5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             if (!theme) {
@@ -1474,6 +2034,27 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                             animated = false,
                                             modifier = Modifier.size(114.dp)
                                         )
+                                    }
+                                } else if (isBubble && item.image.isBlank()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (item.id == "c2") {
+                                            RoyalGoldChatBubble(
+                                                showWelcomeText = true,
+                                                modifier = Modifier
+                                                    .fillMaxWidth(0.95f)
+                                                    .aspectRatio(1.75f)
+                                            )
+                                        } else {
+                                            PinkHeartChatBubble(
+                                                showWelcomeText = true,
+                                                modifier = Modifier
+                                                    .fillMaxWidth(0.95f)
+                                                    .aspectRatio(1.92f)
+                                            )
+                                        }
                                     }
                                 } else {
                                     // Bag mirrors the Store card preview. Vehicle MP4s are reserved
@@ -1505,7 +2086,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                             cacheVideo = true
                                         )
                                     } else {
-                                        val mediaModifier = Modifier.fillMaxWidth().height(if (isVehicle || isFrame) 120.dp else 80.dp)
+                                        val mediaModifier = Modifier.fillMaxWidth().height(if (isVehicle || isFrame || isBubble) 120.dp else 80.dp)
                                         AsyncImage(model = StoreAssetBase + item.image, contentDescription = item.name, modifier = mediaModifier)
                                     }
                                 }
@@ -1535,134 +2116,152 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                 )
                             }
 
-                            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(model = StoreAssetBase + "file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                // Text color updated for dark theme & Added Duration next to price
-                                Text("%,d".format(item.price), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-                                if (!isBag) Text(" / " + item.duration, color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().height(30.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, StoreBlue, CircleShape)
-                                    .background(CardGrey)
-                            ) {
-                                if (!isBag) {
-                                    Box(
-                                        Modifier.weight(1f).fillMaxHeight()
-                                            .clickable { sendItem = item },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("Send", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                            if (isEventBubbleCard) {
                                 Box(
-                                    Modifier.weight(1f).fillMaxHeight()
-                                        .background(StoreBlue)
-                                        .clickable {
-                                            if (owned) {
-                                                if (!purchaseBusy && storeInventoryUserId.isNotBlank()) {
-                                                    val nextEquipped = !equipped
-                                                    val previousTabEquipped = equippedIds.filter { id ->
-                                                        ((0 until serverInventory.length()).mapNotNull { serverInventory.optJSONObject(it) }
-                                                            .firstOrNull { it.optString("itemId") == id }?.optString("tab")
-                                                            ?: nativeStoreItems.firstOrNull { it.id == id }?.tab) == item.tab
-                                                    }
-                                                    // Optimistic UI: update Use/Remove immediately; restore only if server rejects it.
-                                                    if (nextEquipped) {
-                                                        equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
-                                                        equippedIds.add(item.id)
-                                                    } else equippedIds.remove(item.id)
-                                                    updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, nextEquipped)
-                                                    purchaseBusy = true
-                                                    storeScope.launch {
-                                                        val result = withContext(Dispatchers.IO) { runCatching {
-                                                            val c = (URL("https://zyora-server.onrender.com/api/store/equip").openConnection() as HttpURLConnection).apply {
-                                                                requestMethod="POST"; doOutput=true; connectTimeout=10000; readTimeout=10000
-                                                                setRequestProperty("Content-Type", "application/json")
-                                                            }
-                                                            val body = JSONObject().put("userId", storeInventoryUserId).put("itemId", item.id).put("equipped", nextEquipped).toString()
-                                                            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                                                            val code = c.responseCode
-                                                            val stream = if (code in 200..299) c.inputStream else c.errorStream
-                                                            val json = JSONObject(stream.bufferedReader().use { it.readText() }); c.disconnect()
-                                                            if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Could not use item"))
-                                                        } }
-                                                        result.onSuccess {
-                                                            if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeInventoryUserId] = (nativeAvatarFrameRefreshVersions[storeInventoryUserId] ?: 0L) + 1L
-                                                            if (item.tab == "Voice") nativeVoiceWaveRefreshVersions[storeInventoryUserId] = (nativeVoiceWaveRefreshVersions[storeInventoryUserId] ?: 0L) + 1L
-                                                        }.onFailure {
-                                                            equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
-                                                            equippedIds.addAll(previousTabEquipped)
-                                                            previousTabEquipped.forEach { previousId ->
-                                                                updateNativeStoreCachedEquip(appContext, storeInventoryUserId, previousId, item.tab, true)
-                                                            }
-                                                            updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, false)
-                                                            purchaseMessage = if (nextEquipped) "Could not use item" else "Could not remove item"
-                                                        }
-                                                        purchaseBusy = false
-                                                    }
-                                                } else if (storeUserId.isBlank()) purchaseMessage = "Please sign in to use items"
-                                            } else if (!purchaseBusy && storeInventoryUserId.isNotBlank()) {
-                                                // Buy exactly this card immediately; no purchase sheet.
-                                                // Show Owned immediately; roll back the optimistic state if payment fails.
-                                                val wasAlreadyOwned = ownedIds.contains(item.id)
-                                                ownedIds.add(item.id)
-                                                purchaseBusy = true
-                                                purchaseItemId = item.id
-                                                storeScope.launch {
-                                                    val result = withContext(Dispatchers.IO) {
-                                                        runCatching {
-                                                            val c = (URL("https://zyora-server.onrender.com/api/store/purchase").openConnection() as HttpURLConnection).apply {
-                                                                requestMethod = "POST"; doOutput = true; connectTimeout = 12000; readTimeout = 12000
-                                                                setRequestProperty("Content-Type", "application/json")
-                                                            }
-                                                            val body = JSONObject().put("userId", storeInventoryUserId).put("walletUserId", storeUserId).put("itemId", item.id)
-                                                                .put("name", item.name).put("tab", item.tab).put("image", item.image)
-                                                                .put("video", item.video ?: "").put("duration", item.duration).put("price", item.price).toString()
-                                                            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                                                            val code = c.responseCode
-                                                            val stream = if (code in 200..299) c.inputStream else c.errorStream
-                                                            val json = JSONObject(stream.bufferedReader().use { it.readText() })
-                                                            c.disconnect()
-                                                            if (json.has("balance")) withContext(Dispatchers.Main) {
-                                                                balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                                                                walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
-                                                            }
-                                                            if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Purchase failed"))
-                                                            json
-                                                        }
-                                                    }
-                                                    result.onSuccess { json ->
-                                                        balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                                                        walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
-                                                        val bought = json.optJSONObject("item")
-                                                        if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
-                                                        if (bought != null) {
-                                                            expiryById[item.id] = bought.optLong("expiresAt")
-                                                            upsertNativeStoreCachedItem(appContext, storeInventoryUserId, bought)
-                                                        }
-                                                        purchaseMessage = "Purchase successful"
-                                                        if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeUserId] = (nativeAvatarFrameRefreshVersions[storeUserId] ?: 0L) + 1L
-                                                    }.onFailure {
-                                                        if (!wasAlreadyOwned) ownedIds.remove(item.id)
-                                                        purchaseMessage = if (it.message?.contains("insufficient", ignoreCase = true) == true) "Insufficient balance" else it.message ?: "Purchase failed"
-                                                    }
-                                                    purchaseBusy = false
-                                                    purchaseItemId = null
-                                                }
-                                            } else if (storeUserId.isBlank()) purchaseMessage = "Please sign in to buy"
-                                        },
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        if (owned) {
-                                            if (isBag) if (equipped) "Remove" else "Use"
-                                            else "Owned"
-                                        } else "Buy",
-                                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                                        text = "Event Based",
+                                        color = Color(0xFF60A5FA),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
+                                }
+                            } else {
+                                if (!item.eventBased) {
+                                    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                        AsyncImage(model = StoreAssetBase + "file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        // Text color updated for dark theme & Added Duration next to price
+                                        Text("%,d".format(item.price), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                        if (!isBag) Text(" / " + item.duration, color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                } else {
+                                    Spacer(Modifier.height(10.dp))
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().height(30.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, StoreBlue, CircleShape)
+                                        .background(CardGrey)
+                                ) {
+                                    if (!isBag) {
+                                        Box(
+                                            Modifier.weight(1f).fillMaxHeight()
+                                                .clickable { sendItem = item },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("Send", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Box(
+                                        Modifier.weight(1f).fillMaxHeight()
+                                            .background(StoreBlue)
+                                            .clickable {
+                                                if (owned) {
+                                                    if (!purchaseBusy && storeInventoryUserId.isNotBlank()) {
+                                                        val nextEquipped = !equipped
+                                                        val previousTabEquipped = equippedIds.filter { id ->
+                                                            ((0 until serverInventory.length()).mapNotNull { serverInventory.optJSONObject(it) }
+                                                                .firstOrNull { it.optString("itemId") == id }?.optString("tab")
+                                                                ?: nativeStoreItems.firstOrNull { it.id == id }?.tab) == item.tab
+                                                        }
+                                                        // Optimistic UI: update Use/Remove immediately; restore only if server rejects it.
+                                                        if (nextEquipped) {
+                                                            equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
+                                                            equippedIds.add(item.id)
+                                                        } else equippedIds.remove(item.id)
+                                                        updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, nextEquipped)
+                                                        purchaseBusy = true
+                                                        storeScope.launch {
+                                                            val result = withContext(Dispatchers.IO) { runCatching {
+                                                                val c = (URL("https://zyora-server.onrender.com/api/store/equip").openConnection() as HttpURLConnection).apply {
+                                                                    requestMethod="POST"; doOutput=true; connectTimeout=10000; readTimeout=10000
+                                                                    setRequestProperty("Content-Type", "application/json")
+                                                                }
+                                                                val body = JSONObject().put("userId", storeInventoryUserId).put("itemId", item.id).put("equipped", nextEquipped).toString()
+                                                                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                                                                val code = c.responseCode
+                                                                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                                                                val json = JSONObject(stream.bufferedReader().use { it.readText() }); c.disconnect()
+                                                                if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Could not use item"))
+                                                            } }
+                                                            result.onSuccess {
+                                                                if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeInventoryUserId] = (nativeAvatarFrameRefreshVersions[storeInventoryUserId] ?: 0L) + 1L
+                                                                if (item.tab == "Voice") nativeVoiceWaveRefreshVersions[storeInventoryUserId] = (nativeVoiceWaveRefreshVersions[storeInventoryUserId] ?: 0L) + 1L
+                                                            }.onFailure {
+                                                                equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
+                                                                equippedIds.addAll(previousTabEquipped)
+                                                                previousTabEquipped.forEach { previousId ->
+                                                                    updateNativeStoreCachedEquip(appContext, storeInventoryUserId, previousId, item.tab, true)
+                                                                }
+                                                                updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, false)
+                                                                purchaseMessage = if (nextEquipped) "Could not use item" else "Could not remove item"
+                                                            }
+                                                            purchaseBusy = false
+                                                        }
+                                                    } else if (storeUserId.isBlank()) purchaseMessage = "Please sign in to use items"
+                                                } else if (!purchaseBusy && storeInventoryUserId.isNotBlank()) {
+                                                    // Buy exactly this card immediately; no purchase sheet.
+                                                    // Show Owned immediately; roll back the optimistic state if payment fails.
+                                                    val wasAlreadyOwned = ownedIds.contains(item.id)
+                                                    ownedIds.add(item.id)
+                                                    purchaseBusy = true
+                                                    purchaseItemId = item.id
+                                                    storeScope.launch {
+                                                        val result = withContext(Dispatchers.IO) {
+                                                            runCatching {
+                                                                val c = (URL("https://zyora-server.onrender.com/api/store/purchase").openConnection() as HttpURLConnection).apply {
+                                                                    requestMethod = "POST"; doOutput = true; connectTimeout = 12000; readTimeout = 12000
+                                                                    setRequestProperty("Content-Type", "application/json")
+                                                                }
+                                                                val body = JSONObject().put("userId", storeInventoryUserId).put("walletUserId", storeUserId).put("itemId", item.id)
+                                                                    .put("name", item.name).put("tab", item.tab).put("image", item.image)
+                                                                    .put("video", item.video ?: "").put("duration", item.duration).put("price", item.price).toString()
+                                                                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                                                                val code = c.responseCode
+                                                                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                                                                val json = JSONObject(stream.bufferedReader().use { it.readText() })
+                                                                c.disconnect()
+                                                                if (json.has("balance")) withContext(Dispatchers.Main) {
+                                                                    balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                                                                    walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
+                                                                }
+                                                                if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Purchase failed"))
+                                                                json
+                                                            }
+                                                        }
+                                                        result.onSuccess { json ->
+                                                            balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                                                            walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
+                                                            val bought = json.optJSONObject("item")
+                                                            if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
+                                                            if (bought != null) {
+                                                                expiryById[item.id] = bought.optLong("expiresAt")
+                                                                upsertNativeStoreCachedItem(appContext, storeInventoryUserId, bought)
+                                                            }
+                                                            purchaseMessage = "Purchase successful"
+                                                            if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeUserId] = (nativeAvatarFrameRefreshVersions[storeUserId] ?: 0L) + 1L
+                                                        }.onFailure {
+                                                            if (!wasAlreadyOwned) ownedIds.remove(item.id)
+                                                            purchaseMessage = if (it.message?.contains("insufficient", ignoreCase = true) == true) "Insufficient balance" else it.message ?: "Purchase failed"
+                                                        }
+                                                        purchaseBusy = false
+                                                        purchaseItemId = null
+                                                    }
+                                                } else if (storeUserId.isBlank()) purchaseMessage = "Please sign in to buy"
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            if (owned) {
+                                                if (isBag) if (equipped) "Remove" else "Use"
+                                                else "Owned"
+                                            } else "Buy",
+                                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1752,6 +2351,53 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                             }
 
                             Text(item.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                    "Chat Bubble" -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable(enabled = false) {}
+                        ) {
+                            if (item.image.isBlank()) {
+                                if (item.id == "c2") {
+                                    RoyalGoldChatBubble(
+                                        showWelcomeText = true,
+                                        modifier = Modifier.width(280.dp).aspectRatio(1.75f)
+                                    )
+                                } else {
+                                    PinkHeartChatBubble(
+                                        showWelcomeText = true,
+                                        modifier = Modifier.width(280.dp).aspectRatio(1.92f)
+                                    )
+                                }
+                            } else {
+                                AsyncImage(
+                                    model = StoreAssetBase + item.image,
+                                    contentDescription = item.name,
+                                    modifier = Modifier.width(280.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            Row(
+                                Modifier.padding(top = 16.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(5) { index ->
+                                    if (index < item.stars) {
+                                        AsyncImage(model = StoreAssetBase + "file_0000000004e881fa84e61b8616f8eaf8.png", contentDescription = "Star", modifier = Modifier.size(20.dp))
+                                    } else {
+                                        AsyncImage(model = StoreAssetBase + "file_0000000004e881fa84e61b8616f8eaf8.png", contentDescription = "Star", modifier = Modifier.size(20.dp).alpha(0.3f))
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Event Based",
+                                color = Color(0xFF60A5FA),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
                     }
                     "Avatar Frame" -> {
