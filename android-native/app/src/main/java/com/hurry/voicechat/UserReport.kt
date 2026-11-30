@@ -38,7 +38,7 @@ internal fun updateZyoraUserBlock(context: Context, blockerId: String, blockedId
     if (blockerId.isBlank() || blockedId.isBlank()) return false
     return runCatching {
         val endpoint = if (block) "block" else "unblock"
-        val connection = (URL("https://zyora-server.onrender.com/api/users/$endpoint").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/users/$endpoint").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10000
             readTimeout = 10000
@@ -57,7 +57,7 @@ internal fun updateZyoraUserBlock(context: Context, blockerId: String, blockedId
 internal fun fetchZyoraUserBlockState(viewerId: String, targetId: String): Pair<Boolean, Boolean> {
     if (viewerId.isBlank() || targetId.isBlank()) return false to false
     return runCatching {
-        val connection = (URL("https://zyora-server.onrender.com/api/users/block/status").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/users/block/status").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10000
             readTimeout = 10000
@@ -291,7 +291,7 @@ fun UserReport(
                                         .put("timestamp", timestamp)
                                     localIndexDb.saveUserReport(reportId, payload)
                                     runCatching {
-                                        val reportSocket = IO.socket("https://zyora-server.onrender.com")
+                                        val reportSocket = IO.socket("https://zyora-server-xhfp.onrender.com")
                                         reportSocket.on(Socket.EVENT_CONNECT) {
                                             reportSocket.emit("user_report", payload, Ack {
                                                 reportSocket.disconnect()
