@@ -556,7 +556,10 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
-    val ownRoomIndex = leaderboardRows.indexOfFirst { ownRoomId.isNotBlank() && it.id == ownRoomId }
+    val ownRoomIndex = leaderboardRows.indexOfFirst { row ->
+        (ownRoomId.isNotBlank() && row.id.trim() == ownRoomId.trim()) ||
+            (ownRoomName.isNotBlank() && row.name.trim().equals(ownRoomName.trim(), ignoreCase = true))
+    }
     val ownRoomRank = leaderboardRows.getOrNull(ownRoomIndex)
     val ownRankText = if (tab == "room") { if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-" } else if (ownIndex >= 0) "${ownIndex + 1}" else "-"
     val ownCoins = if (tab == "room" && ownRoomRank != null) ownRoomRank.coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
