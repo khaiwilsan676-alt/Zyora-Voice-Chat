@@ -1278,15 +1278,40 @@ fun NativeChatScreen(
                 }
             }
             if (loaded.isNotEmpty()) {
+                val serverTimestamps = (0 until arr.length()).mapNotNull { i ->
+                    arr.optJSONObject(i)?.let { it.optLong("timestamp", System.currentTimeMillis()) }
+                }
                 mainHandler.post {
+                    // Merge the server refresh with the local-first history instead of
+                    // clearing it. This keeps locally cached messages visible if the
+                    // server returns a partial/recent history page during reconnect.
+                    val merged = mutableListOf<Triple<Boolean, String, Pair<String, Long>>>()
+                    messages.forEachIndexed { index, item ->
+                        merged.add(
+                            Triple(
+                                item.first,
+                                item.second,
+                                Pair(messageIds.getOrNull(index).orEmpty(),
+                                    messageTimestamps.getOrNull(index) ?: System.currentTimeMillis())
+                            )
+                        )
+                    }
+                    loaded.forEachIndexed { index, item ->
+                        val id = loadedIds.getOrNull(index).orEmpty()
+                        val timestamp = serverTimestamps.getOrNull(index) ?: System.currentTimeMillis()
+                        val duplicate = merged.any { existing ->
+                            (id.isNotBlank() && existing.third.first == id) ||
+                                (existing.second == item.second && existing.third.second == timestamp)
+                        }
+                        if (!duplicate) merged.add(Triple(item.first, item.second, Pair(id, timestamp)))
+                    }
+                    val ordered = merged.sortedBy { it.third.second }
                     messages.clear()
-                    messages.addAll(loaded)
+                    messages.addAll(ordered.map { it.first to it.second })
                     messageTimestamps.clear()
-                    messageTimestamps.addAll((0 until arr.length()).mapNotNull { i ->
-                        arr.optJSONObject(i)?.let { it.optLong("timestamp", System.currentTimeMillis()) }
-                    }.take(loaded.size))
+                    messageTimestamps.addAll(ordered.map { it.third.second })
                     messageIds.clear()
-                    messageIds.addAll(loadedIds)
+                    messageIds.addAll(ordered.map { it.third.first })
                 }
             }
         }
