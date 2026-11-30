@@ -181,6 +181,14 @@ fun RoomPage(
     listOf("Wild Party","Fruit Party","Room task","Store").forEach{Text(it,Color.White,15.sp,modifier=Modifier.padding(10.dp))}
 }
 
+@Composable private fun MusicSheet(onClose:()->Unit){
+    var volume by remember{mutableFloatStateOf(1f)}
+    SimpleSheet("Music",onClose){
+        Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.MusicNote,null,tint=Color.White);Slider(volume,{volume=it},Modifier.weight(1f));Text((volume*100).toInt().toString()+"%",Color.White,11.sp)}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){TextButton(onClick={}){Text("Previous",Color.White)};TextButton(onClick={}){Text("Play",Color.White)};TextButton(onClick={}){Text("Next",Color.White)}}
+    }
+}
+
 @Composable private fun EmojiSheet(onClose:()->Unit,onEmoji:(String)->Unit)=SimpleSheet("Emoji",onClose){
     Row(Modifier.horizontalScroll(rememberScrollState())){listOf("😀","😂","😍","😎","🥰","😭","🔥","❤️").forEach{Text(it,27.sp,modifier=Modifier.padding(7.dp).clickable{onEmoji(it)})}}
 }
