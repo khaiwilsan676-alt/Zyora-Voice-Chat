@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -84,27 +87,36 @@ private data class EventLevelTier(
 
 @Composable
 private fun rememberRemoteImageBitmap(url: String): ImageBitmap? {
+    val context = LocalContext.current.applicationContext
     var imageBitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(url) {
         imageBitmap = withContext(Dispatchers.IO) {
+            val cacheFile = File(context.cacheDir, "royal_recharge_${url.hashCode()}.img")
             try {
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Android")
-                }
-                connection.connect()
-                if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                    connection.inputStream.use { stream ->
-                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    }
+                if (cacheFile.exists() && cacheFile.length() > 0L) {
+                    BitmapFactory.decodeFile(cacheFile.absolutePath)?.asImageBitmap()
                 } else {
-                    null
+                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Android")
+                    }
+                    try {
+                        connection.connect()
+                        if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                            val bytes = connection.inputStream.use { it.readBytes() }
+                            cacheFile.parentFile?.mkdirs()
+                            cacheFile.writeBytes(bytes)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        } else null
+                    } finally {
+                        connection.disconnect()
+                    }
                 }
             } catch (_: Exception) {
-                null
+                if (cacheFile.exists()) BitmapFactory.decodeFile(cacheFile.absolutePath)?.asImageBitmap() else null
             }
         }
     }
@@ -116,12 +128,29 @@ private fun rememberRemoteImageBitmap(url: String): ImageBitmap? {
 fun RoyalRecharge(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
+    val authPrefs = remember(context) {
+        context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE)
+    }
     val topBannerBitmap = rememberRemoteImageBitmap(TOP_BANNER_URL)
     val starBitmap = rememberRemoteImageBitmap(STAR_PNG_URL)
 
-    // User state (Apne room/user data se connect kar sakte hain)
-    val userName = "Shubh"
-    val userId = "563021252"
+    // Always render the authenticated user's own profile details, never sample data.
+    val userName = authPrefs.getString("name", authPrefs.getString("displayName", "User"))
+        .orEmpty().ifBlank { "User" }
+    val userId = authPrefs.getString("accountId", null)?.takeIf { it.isNotBlank() }
+        ?: authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() }
+        ?: authPrefs.getString("id", "").orEmpty()
+    val avatarValue = sequenceOf("image", "avatar", "photoUrl", "profileImage", "photo")
+        .map { authPrefs.getString(it, "").orEmpty() }
+        .firstOrNull { it.isNotBlank() }.orEmpty()
+    val userAvatarUrl = remember(avatarValue) {
+        when {
+            avatarValue.startsWith("http://", true) || avatarValue.startsWith("https://", true) -> avatarValue
+            avatarValue.isNotBlank() -> "${BASE_IMAGE_URL}${avatarValue.removePrefix("/")}"
+            else -> ""
+        }
+    }
     val currentLevel = 0
     val currentPoints = 0
     val targetPoints = 40000
@@ -293,7 +322,24 @@ fun RoyalRecharge(onBack: () -> Unit) {
                     // Exact 3D Metallic Gold Avatar Border from Image 1
                     ShubhMetallicGoldAvatar(
                         size = 74.dp,
-                        fallbackInitial = userName.take(1).uppercase()
+                        fallbackInitial = userName.take(1).uppercase(),
+                        avatarContent = {
+                            if (userAvatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = userAvatarUrl,
+                                    contentDescription = "Your profile avatar",
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(
+                                    text = userName.take(1).uppercase(),
+                                    color = GoldQuoteText,
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
                     )
 
                     Spacer(modifier = Modifier.width(16.dp))
