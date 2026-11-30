@@ -13,6 +13,10 @@ import okio.Path.Companion.toPath
  * Shared image loader for the native app.
  * Reuses room avatars, banners and room backgrounds between screens and room re-entry,
  * reducing repeated network downloads, decode work and scrolling stutter.
+ *
+ * Disk cache capacity is 3 GiB total (the existing 1 GiB plus the requested
+ * additional 2 GiB). Coil manages this as one LRU cache so it can evict old
+ * entries when the total limit is reached.
  */
 class ZyoraApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader {
@@ -28,7 +32,7 @@ class ZyoraApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("zyora_image_cache").absolutePath.toPath())
-                    .maxSizeBytes(1024L * 1024L * 1024L)
+                    .maxSizeBytes(3L * 1024L * 1024L * 1024L)
                     .build()
             }
             .build()
