@@ -732,6 +732,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                 onInviteFriends = { openedInvite = true },
                                 onSearch = { openedSearch = true },
                                 onRoomSupport = { openedRoomSupport = true },
+                                onFamily = { openedMePage = "Family" },
                                 onCreateMineRoom = {
                                     // A room is keyed to the user's stable account ID, not to each tap.
                                     // Once saved locally, every tap only reopens this same room.
