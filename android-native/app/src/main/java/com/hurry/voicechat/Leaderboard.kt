@@ -363,21 +363,37 @@ fun ChromaVideoPlayer(url: String, modifier: Modifier = Modifier) {
 // IMAGE LOADER 
 @Composable
 private fun LeaderboardChromaImage(url: String, contentDescription: String?, modifier: Modifier, contentScale: ContentScale = ContentScale.Fit) {
+    val context = LocalContext.current.applicationContext
     var bitmap by remember(url) { mutableStateOf(LeaderboardChromaCache.images[url]) }
-    LaunchedEffect(url) {
+    LaunchedEffect(url, context) {
         if (bitmap == null) {
             bitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     LeaderboardChromaCache.images.get(url) ?: run {
-                        val connection = URL(url).openConnection().apply {
-                            connectTimeout = 7_000
-                            readTimeout = 9_000
-                            useCaches = true
+                        val cacheDir = java.io.File(context.cacheDir, "zyora_leaderboard_frames").apply { mkdirs() }
+                        val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(url.toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                        val cachedFile = java.io.File(cacheDir, "$cacheKey.img")
+                        if (!cachedFile.isFile || cachedFile.length() == 0L) {
+                            val connection = URL(url).openConnection().apply {
+                                connectTimeout = 7_000
+                                readTimeout = 9_000
+                                useCaches = true
+                            }
+                            val bytes = connection.getInputStream().use { it.readBytes() }
+                            if (bytes.isNotEmpty()) {
+                                val tempFile = java.io.File(cacheDir, "$cacheKey.tmp")
+                                tempFile.writeBytes(bytes)
+                                if (!tempFile.renameTo(cachedFile)) {
+                                    tempFile.copyTo(cachedFile, overwrite = true)
+                                    tempFile.delete()
+                                }
+                            }
                         }
-                        val source = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
-                        if (source == null) null else {
-                            source.asImageBitmap().also { LeaderboardChromaCache.images.put(url, it) }
-                        }
+                        if (!cachedFile.isFile || cachedFile.length() == 0L) null
+                        else BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
+                            ?.also { LeaderboardChromaCache.images.put(url, it) }
                     }
                 }.getOrNull()
             }
@@ -536,16 +552,22 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         while (true) {
             val latest = runCatching { loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period) }.getOrNull()
             if (latest != null) {
-                leaderboardRows = latest.rows
-                leaderboardEndsAt = latest.endsAt
-                withContext(Dispatchers.IO) {
-                    val array = org.json.JSONArray()
-                    latest.rows.forEach { row ->
-                        array.put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
-                            .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
+                // Keep the device snapshot as the source for first paint; only rewrite it
+                // when the server actually returns changed leaderboard data.
+                val latestArray = org.json.JSONArray()
+                latest.rows.forEach { row ->
+                    latestArray.put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
+                        .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
+                }
+                val latestJson = latestArray.toString()
+                val cachedJson = withContext(Dispatchers.IO) { leaderboardPrefs.getString(cacheKey, "[]") ?: "[]" }
+                if (latestJson != cachedJson || latest.endsAt != leaderboardEndsAt) {
+                    leaderboardRows = latest.rows
+                    leaderboardEndsAt = latest.endsAt
+                    withContext(Dispatchers.IO) {
+                        leaderboardPrefs.edit().putString(cacheKey, latestJson)
+                            .putLong("ends_${tab}_${period}", latest.endsAt).apply()
                     }
-                    leaderboardPrefs.edit().putString(cacheKey, array.toString())
-                        .putLong("ends_${tab}_${period}", latest.endsAt).apply()
                 }
             }
             delay(10000)
