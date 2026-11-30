@@ -283,10 +283,22 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
 
     LaunchedEffect(uid, account) {
         if (uid.isBlank()) return@LaunchedEffect
-        val profile = ProfilePersistence.load(
+        val profileDb = NativeIndexDatabase(context)
+        val cached = withContext(Dispatchers.IO) { runCatching { profileDb.loadProfile(uid) }.getOrNull() }
+        if (cached != null) cachedProfile = cached
+        // Do not hit the backend on every Me-tab visit. Refresh at most once
+        // per 2 minutes unless this account has no local profile snapshot yet.
+        val isFresh = withContext(Dispatchers.IO) {
+            profileDb.isProfileFresh(listOf(uid, account), maxAgeMs = 120_000L)
+        }
+        val profile = if (cached != null && isFresh) cached else ProfilePersistence.load(
             TargetUser(id = uid, uid = uid, accountId = account, displayAccountNumber = account)
-        ) ?: return@LaunchedEffect
-        NativeIndexDatabase(context).saveProfile(uid, profile)
+        ) ?: cached ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            profile.put("localCacheSyncedAt", System.currentTimeMillis())
+            profileDb.saveProfile(uid, profile)
+            if (account.isNotBlank() && account != uid) profileDb.saveProfile(account, profile)
+        }
         cachedProfile = profile
         sellerCenterActive = profile.optBoolean("coinSellerTag", false) || profile.optBoolean("coinSeller", false) || profile.optBoolean("sellerTag", false)
         sequenceOf("country", "countryName", "countryCode", "country_code", "nationality", "location").map { profile.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }?.let { profileCountry = it }
