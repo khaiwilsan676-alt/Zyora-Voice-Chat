@@ -85,8 +85,16 @@ fun RoomDailyCupTotal(roomId: String) {
                     if (status == HttpURLConnection.HTTP_NOT_MODIFIED || status !in 200..299) null
                     else {
                         val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                        // Server total includes every sender, not just the Top 20 leaderboard.
-                        json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+                        // Read the room-wide aggregate first. Older deployed API
+                        // snapshots may expose the same aggregate under a legacy key;
+                        // do not turn a missing field into a fake zero and overwrite cache.
+                        val totalValue = when {
+                            json.has("totalRoomCoins") && !json.isNull("totalRoomCoins") -> json.optLong("totalRoomCoins", -1L)
+                            json.has("roomCoins") && !json.isNull("roomCoins") -> json.optLong("roomCoins", -1L)
+                            json.has("totalCoins") && !json.isNull("totalCoins") -> json.optLong("totalCoins", -1L)
+                            else -> -1L
+                        }
+                        totalValue.takeIf { it >= 0L }
                     }
                 } finally {
                     connection.disconnect()
