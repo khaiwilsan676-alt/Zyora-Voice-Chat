@@ -458,7 +458,7 @@ fun HomeScreen(
                     val current = NativeRoomMemoryCache.rooms.orEmpty()
                     // Incremental endpoint returns only changed rooms; merge unchanged cached rows.
                     val merged = if (needsFullSnapshot) changed else
-                        (current.filterNot { old -> changed.any { it.id == old.id } } + changed)
+                        (changed + current.filterNot { old -> changed.any { it.id == old.id } })
                     NativeRoomMemoryCache.rooms = merged
                     NativeRoomMemoryCache.lastRefreshAt = now
                     if (dao != null) {
