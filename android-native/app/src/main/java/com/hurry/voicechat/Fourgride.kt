@@ -171,7 +171,7 @@ fun Fourgride(
     var musicTracks by remember { mutableStateOf(emptyList<NativeMusicTrack>()) }
 
     // Image wala dark greenish-charcoal background color (Fourgride + Music dono ke liye)
-    val sheetBgColor = Color(0xFF121A17)
+    val sheetBgColor = Color(0xF5121A17)
     val closeBadgeBg = Color(0xFF232D29)
     val subtitleColor = Color(0xFF8E9994)
     val activePauseColor = Color(0xFF149B65)
@@ -763,9 +763,9 @@ fun MiniMusicControllerCard(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 90.dp)
-                .height(160.dp),
+                .height(145.dp),
             shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF000000)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xF5121A17)),
             elevation = CardDefaults.cardElevation(8.dp)
         ) {
             if (showVolumeView) {
