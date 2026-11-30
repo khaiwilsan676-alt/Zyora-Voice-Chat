@@ -4962,28 +4962,28 @@ app.post("/api/daily-checkin", async (req, res) => {
       }
     }
 
-    if (Array.isArray(reward.items)) {
+    if (!alreadyClaimed && Array.isArray(reward.items)) {
       const inventory = db.collection("storeInventory");
       for (const item of reward.items) {
-        // Daily reward labels are the source of truth: never convert these
-        // temporary frames/themes into permanent inventory items.
+        // One inventory grant per user, reward item, and India-local claim date.
+        // Repeated POST retries for today's completed claim cannot refresh/regrant it.
         const durationDays = Math.max(1, Math.min(30, Number(item.durationDays) || 1));
         const grantedAt = Date.now();
         const expiresAt = grantedAt + durationDays * 24 * 60 * 60 * 1000;
         const { durationDays: _durationDays, ...inventoryItem } = item;
         await inventory.updateOne(
-          { userId, itemId: item.itemId },
+          { userId, itemId: `${item.itemId}:${today}`, source: "daily_checkin", claimDate: today },
           {
-            $set: {
+            $setOnInsert: {
               ...inventoryItem,
+              itemId: `${item.itemId}:${today}`,
+              userId,
               duration: `${durationDays} Days`,
               purchasedAt: grantedAt,
               expiresAt,
               source: "daily_checkin",
-              rewardDay: day
-            },
-            $setOnInsert: {
-              userId,
+              claimDate: today,
+              rewardDay: day,
               price: 0,
               equipped: false
             }
