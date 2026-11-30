@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -151,8 +152,34 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 // ==========================================
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
- val scroll=rememberScrollState();var data by remember{mutableStateOf(RoomSupportSnapshot())};var token by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
- LaunchedEffect(Unit){try{token=roomSupportToken();data=parseRoomSupport(roomSupportRequest("GET",token));loading=false;while(true){delay(15000);try{data=parseRoomSupport(roomSupportRequest("GET",token))}catch(_:Exception){}}}catch(e:Exception){onShowPopup(e.message?:"Could not load your room")}finally{loading=false}}
+ val scroll=rememberScrollState()
+ val appContext=LocalContext.current.applicationContext
+ val cachePrefs=remember{appContext.getSharedPreferences("zyora_room_support_cache",android.content.Context.MODE_PRIVATE)}
+ val cacheKey="snapshot_"+(FirebaseAuth.getInstance().currentUser?.uid?: "guest")
+ val cachedSnapshot=remember(cacheKey){cachePrefs.getString(cacheKey,null)}
+ var data by remember(cacheKey){mutableStateOf(cachedSnapshot?.let{runCatching{parseRoomSupport(JSONObject(it))}.getOrNull()}?:RoomSupportSnapshot())}
+ var token by remember{mutableStateOf("")}
+ var loading by remember{mutableStateOf(cachedSnapshot.isNullOrBlank())}
+ LaunchedEffect(cacheKey){
+  if(!cachedSnapshot.isNullOrBlank()) loading=false
+  try{
+   token=roomSupportToken()
+   val fresh=roomSupportRequest("GET",token)
+   data=parseRoomSupport(fresh)
+   cachePrefs.edit().putString(cacheKey,fresh.toString()).apply()
+   loading=false
+   while(true){
+    delay(60_000)
+    try{
+     val updated=roomSupportRequest("GET",token)
+     data=parseRoomSupport(updated)
+     cachePrefs.edit().putString(cacheKey,updated.toString()).apply()
+    }catch(_:Exception){ /* Keep the last good local snapshot visible. */ }
+   }
+  }catch(e:Exception){
+   if(cachedSnapshot.isNullOrBlank()) onShowPopup(e.message?:"Could not load your room")
+  }finally{loading=false}
+ }
  Column(Modifier.fillMaxSize().verticalScroll(scroll)){
   Box(Modifier.fillMaxWidth()){
    AsyncImage(model=ROOM_SUPPORT_HEADER,contentDescription=null,modifier=Modifier.fillMaxWidth().drawWithCache{val g=Brush.verticalGradient(listOf(Color.Transparent,bgColor),startY=size.height*.9f,endY=size.height);onDrawWithContent{drawContent();drawRect(g,blendMode=BlendMode.SrcOver)}},contentScale=ContentScale.FillWidth)
@@ -366,12 +393,23 @@ private fun ThisWeekCountdownCard(onShowPopup:(String)->Unit,data:RoomSupportSna
    Text("Room Partners for the previous week can be filled in every Monday 00:00 to Tuesday 24:00 (UTC +5.30), and rewards will be sent out every Wednesday.",color=Color(0xFFEAF5FF),fontSize=13.sp,textAlign=TextAlign.Center,lineHeight=18.sp,modifier=Modifier.fillMaxWidth())
    Spacer(Modifier.height(16.dp))
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.Top){
-    (0 until slots).forEach{i->val p=partners.getOrNull(i);Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally){
-     if(p!=null){AsyncImage(model=p.avatarUrl,contentDescription="Partner Avatar",modifier=Modifier.size(45.dp).clip(CircleShape).border(1.5.dp,border,CircleShape),contentScale=ContentScale.Crop);Spacer(Modifier.height(4.dp));Text(p.name,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-     else Box(Modifier.size(45.dp).clip(RoundedCornerShape(6.dp)).background(border.copy(alpha=.45f)).border(1.dp,border,RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center){Text("Partner",color=Color.White,fontSize=9.sp)}
-    }}
-    if(partners.size<slots)Box(Modifier.size(60.dp).clip(RoundedCornerShape(6.dp)).background(border).clickable{if(isMondayOrTuesday()){query="";search=true}else onShowPopup("Fill-in Time not Yet")},contentAlignment=Alignment.Center){
-     Box(Modifier.size(26.dp).border(1.5.dp,Color.White,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Default.Add,contentDescription="Add Partner",tint=Color.White,modifier=Modifier.size(16.dp))}
+    (0 until slots).forEach{i->
+     val p=partners.getOrNull(i)
+     Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally){
+      if(p!=null){
+       AsyncImage(model=p.avatarUrl,contentDescription="Partner Avatar",modifier=Modifier.size(45.dp).clip(CircleShape).border(1.5.dp,border,CircleShape),contentScale=ContentScale.Crop)
+       Spacer(Modifier.height(4.dp))
+       Text(p.name,color=Color.White,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+      }else{
+       Box(Modifier.size(45.dp).clip(RoundedCornerShape(6.dp)).background(border).clickable{
+        if(isMondayOrTuesday()){query="";search=true}else onShowPopup("Fill-in Time not Yet")
+       },contentAlignment=Alignment.Center){
+        Box(Modifier.size(26.dp).border(1.5.dp,Color.White,CircleShape),contentAlignment=Alignment.Center){
+         Icon(Icons.Default.Add,contentDescription="Add Partner",tint=Color.White,modifier=Modifier.size(16.dp))
+        }
+       }
+      }
+     }
     }
    }
   }
