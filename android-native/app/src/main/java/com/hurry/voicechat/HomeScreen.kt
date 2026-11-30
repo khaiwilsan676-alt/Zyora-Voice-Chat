@@ -250,26 +250,61 @@ fun HomeScreen(
     var followingRooms by remember { mutableStateOf<List<HurryRoom>>(emptyList()) }
     LaunchedEffect(checkInUserId, mine) {
         if (!mine || checkInUserId.isBlank()) return@LaunchedEffect
-        followingRooms = withContext(Dispatchers.IO) {
+        val cacheKey = "home_following_rooms:$checkInUserId"
+        val cacheDb = NativeIndexDatabase(context)
+        val cachedPayload = withContext(Dispatchers.IO) {
+            runCatching { cacheDb.loadProfile(cacheKey) }.getOrNull()
+        }
+        val cachedRows = cachedPayload?.optJSONArray("follows")
+        if (cachedRows != null) {
+            followingRooms = (0 until cachedRows.length()).mapNotNull { index ->
+                val item = cachedRows.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("roomId").trim()
+                if (id.isBlank()) return@mapNotNull null
+                HurryRoom(
+                    id, item.optString("roomName", "Room"), item.optString("roomImage"),
+                    country = item.optString("roomCountry"), accountId = id
+                )
+            }.distinctBy { it.id }
+        }
+        val cacheAge = System.currentTimeMillis() - (cachedPayload?.optLong("updatedAt") ?: 0L)
+        if (cachedPayload != null && cacheAge in 0 until 150_000L) return@LaunchedEffect
+
+        // Stale-while-revalidate: show this account's cached list immediately,
+        // then refresh only when the local snapshot is older than 150 seconds.
+        val freshRows = withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
                 val connection = (java.net.URL("https://zyora-server.onrender.com/api/room-follows?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
                     setRequestProperty("Accept", "application/json")
+                    useCaches = false
                 }
                 try {
                     if (connection.responseCode !in 200..299) error("Following rooms unavailable")
                     val array = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("follows") ?: org.json.JSONArray()
-                    (0 until array.length()).mapNotNull { index ->
+                    val normalized = org.json.JSONArray()
+                    val parsed = (0 until array.length()).mapNotNull { index ->
                         val item = array.optJSONObject(index) ?: return@mapNotNull null
                         val id = item.optString("roomId").trim()
                         if (id.isBlank()) return@mapNotNull null
-                        HurryRoom(id, item.optString("roomName").ifBlank { "Room" }, item.optString("roomImage"), country = sequenceOf("roomCountry", "countryName", "country", "countryCode", "country_code", "flag").map { key -> item.optString(key, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty(), accountId = id)
+                        val country = sequenceOf("roomCountry", "countryName", "country", "countryCode", "country_code", "flag")
+                            .map { key -> item.optString(key, "").trim() }
+                            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
+                        normalized.put(org.json.JSONObject().put("roomId", id)
+                            .put("roomName", item.optString("roomName").ifBlank { "Room" })
+                            .put("roomImage", item.optString("roomImage")).put("roomCountry", country))
+                        HurryRoom(id, item.optString("roomName").ifBlank { "Room" }, item.optString("roomImage"),
+                            country = country, accountId = id)
                     }.distinctBy { it.id }
+                    cacheDb.saveProfile(cacheKey, org.json.JSONObject()
+                        .put("follows", normalized).put("updatedAt", System.currentTimeMillis()))
+                    parsed
                 } finally { connection.disconnect() }
-            }.getOrDefault(emptyList())
+            }.getOrNull()
         }
+        if (freshRows != null) followingRooms = freshRows
     }
     val checkInScope = rememberCoroutineScope()
     var checkInDay by remember { mutableIntStateOf(1) }
