@@ -390,7 +390,7 @@ fun HomeScreen(
         // Warm Room DB in parallel with the network refresh. Previously the
         // homepage waited for the disk query to finish before even starting the
         // server request, serializing two independent startup operations.
-        if (NativeRoomMemoryCache.rooms == null && dao != null) {
+        val roomCacheWarmJob = if (NativeRoomMemoryCache.rooms == null && dao != null) {
             launch {
                 val cached = runCatching {
                     withContext(Dispatchers.IO) { dao.getAll() }
@@ -409,7 +409,8 @@ fun HomeScreen(
                     NativeRoomMemoryCache.rooms = cached
                 }
             }
-        }
+        } else null
+        roomCacheWarmJob?.join()
 
         // Keep the warm Room DB/memory snapshot visible and persist the sync throttle
         // across app restarts. Incremental requests fetch only changed rooms; a periodic
