@@ -183,12 +183,12 @@ fun MineNativePage(onBack: () -> Unit, createdRoom: HurryRoom? = null, following
             }
         }
 
-        // FIXED FOLLOWING/RECENT TABS (Padding top 10.dp kiya - matlab 2dp aur upar ho gaya)
-        Row(Modifier.padding(horizontal = 12.dp).padding(top=10.dp), horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.clickable { recent=false }, horizontalAlignment=Alignment.Start) {
+        // Following/Recent tabs: no tap ripple; moved 2dp upward.
+        Row(Modifier.padding(horizontal = 12.dp).padding(top=8.dp), horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.clickable(interactionSource = null, indication = null) { recent=false }, horizontalAlignment=Alignment.Start) {
                 Text("Following", fontSize=14.sp, color=if(!recent) Color(0xFF111827) else Color(0xFF9CA3AF))
             }
-            Column(Modifier.clickable { recent=true }, horizontalAlignment=Alignment.Start) {
+            Column(Modifier.clickable(interactionSource = null, indication = null) { recent=true }, horizontalAlignment=Alignment.Start) {
                 Text("Recent", fontSize=14.sp, color=if(recent) Color(0xFF111827) else Color(0xFF9CA3AF))
             }
         }
