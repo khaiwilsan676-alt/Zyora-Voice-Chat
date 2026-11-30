@@ -438,7 +438,7 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000
             readTimeout = 12000
         }
@@ -509,7 +509,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
 
     val topTitleGradient = Brush.horizontalGradient(
         colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
@@ -534,7 +534,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             runCatching {
                 val lookupRoomId = ownRoomId.ifBlank { ownUserId }
                 val encoded = URLEncoder.encode(lookupRoomId, "UTF-8")
-                val connection = (URL("https://zyora-server.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 7000
                     readTimeout = 9000
                 }
