@@ -242,7 +242,7 @@ fun RoomSettingPage(
                 announcement = initial.announcement.ifBlank { cached?.announcement.orEmpty() },
                 micMode = if (initial.micMode != 10) initial.micMode else cached?.micMode ?: initial.micMode,
                 theme = initial.theme.takeIf { it.isNotBlank() && it != "forest-night" } ?: cached?.theme ?: initial.theme,
-                isLocked = initial.isLocked || cached?.isLocked == true,
+                isLocked = initial.isLocked,
                 roomPassword = initial.roomPassword.ifBlank { cached?.roomPassword.orEmpty() },
                 roomDp = initial.roomDp.ifBlank { cached?.roomDp.orEmpty() },
                 admin = initial.admin.ifEmpty { cached?.admin.orEmpty() },
