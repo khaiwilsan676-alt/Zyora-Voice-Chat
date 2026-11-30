@@ -597,14 +597,6 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
     }
     var openedChat by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var openedMePage by remember { mutableStateOf<String?>(null) }
-    var openFamilyAfterMeTransition by remember { mutableStateOf(false) }
-    LaunchedEffect(openFamilyAfterMeTransition, tab) {
-        if (openFamilyAfterMeTransition && tab == HurryTab.ME) {
-            kotlinx.coroutines.delay(350)
-            openedMePage = "Family"
-            openFamilyAfterMeTransition = false
-        }
-    }
     var openedLeaderboard by remember { mutableStateOf<String?>(null) }
     var openedInvite by remember { mutableStateOf(false) }
     var openedSearch by remember { mutableStateOf(false) }
@@ -744,9 +736,8 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                     // Family is rendered inside the Me tab container; switch tabs before opening it.
                                     discoverPage = false
                                     homeMine = false
-                                    openedMePage = null
-                                    openFamilyAfterMeTransition = true
                                     tab = HurryTab.ME
+                                    openedMePage = "Family"
                                 },
                                 onCreateMineRoom = {
                                     // A room is keyed to the user's stable account ID, not to each tap.
