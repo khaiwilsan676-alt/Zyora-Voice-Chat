@@ -263,7 +263,7 @@ fun DiscoverPage(
             ?: "male"
     }
 
-    val discoverSocket = remember { runCatching { IO.socket("https://zyora-server.onrender.com") }.getOrNull() }
+    val discoverSocket = remember { runCatching { IO.socket("https://zyora-server-xhfp.onrender.com") }.getOrNull() }
     LaunchedEffect(currentUserId) { DiscoverPostStore.load(context, currentUserId) }
     LaunchedEffect(Unit) {
         while (true) {
