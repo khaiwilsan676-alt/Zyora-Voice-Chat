@@ -187,7 +187,7 @@ fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit)
   }
   Column(Modifier.fillMaxWidth().offset(y=(-30).dp).padding(horizontal=10.dp)){
    RoomStatsTable(data);Spacer(Modifier.height(16.dp))
-   ThisWeekCountdownCard(onShowPopup,data){id->if(token.isBlank())throw IllegalStateException("Please sign in again");roomSupportRequest("POST",token,JSONObject().put("accountId",id));data=parseRoomSupport(roomSupportRequest("GET",token))}
+   ThisWeekCountdownCard(onShowPopup,data){id->if(token.isBlank())throw IllegalStateException("Please sign in again");roomSupportRequest("POST",token,JSONObject().put("accountId",id));val updated=roomSupportRequest("GET",token);data=parseRoomSupport(updated);val uid=FirebaseAuth.getInstance().currentUser?.uid?: "guest";context.getSharedPreferences("zyora_room_support_cache",android.content.Context.MODE_PRIVATE).edit().putString("snapshot_"+uid,updated.toString()).apply()}
    Spacer(Modifier.height(16.dp));TargetRewardTable();Spacer(Modifier.height(16.dp));RewardCountdownCard();Spacer(Modifier.height(24.dp));RulesSection()
   }
   if(loading)Text("Loading your room data...",color=Color.White,modifier=Modifier.padding(16.dp))
