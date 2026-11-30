@@ -781,7 +781,9 @@ private data class NativeStoreItem(
     val eventBased: Boolean = false
 )
 private fun nativeStoreAssetUrl(item: NativeStoreItem, path: String): String =
-    (if (item.id == "a9") ZyoraStoreAssetBase else StoreAssetBase) + path
+    // Gemshine's uploaded file is hosted in Zyora-Voice-Chat/public, not the
+    // legacy Hurry-Voice-Chat asset repository.
+    (if (item.id == "a5" || item.id == "a9") ZyoraStoreAssetBase else StoreAssetBase) + path
 
 private val nativeStoreTabs = listOf(
     NativeStoreTab("Vehicle", "Vehicle", "IMG_20260913_090019.png"),
