@@ -507,7 +507,7 @@ private fun renderDay5Special() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         RewardItemIcon("file_00000000b2d481fd8cd233482dbeb9ef.png", "+10,000", 36.dp)
-        RewardItemIcon("IMG_20260903_141944.png", "×1 Day", 44.dp)
+        RewardItemIcon("IMG_20260903_141944.png", "×1 Day", 44.dp, imageOffsetY = (-6).dp)
     }
 }
 
@@ -536,7 +536,7 @@ private fun renderDay7Special() {
 }
 
 @Composable
-private fun RewardItemIcon(image: String, text: String, size: androidx.compose.ui.unit.Dp) {
+private fun RewardItemIcon(image: String, text: String, size: androidx.compose.ui.unit.Dp, imageOffsetY: androidx.compose.ui.unit.Dp = 0.dp) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -548,7 +548,7 @@ private fun RewardItemIcon(image: String, text: String, size: androidx.compose.u
             AsyncImage(
                 model = image.fullUrl,
                 contentDescription = null,
-                modifier = Modifier.size(size),
+                modifier = Modifier.size(size).offset(y = imageOffsetY),
                 contentScale = ContentScale.Fit
             )
         }
