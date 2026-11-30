@@ -345,7 +345,9 @@ fun HomeScreen(
 
     LaunchedEffect(checkInUserId) {
         if (checkInUserId.isBlank()) return@LaunchedEffect
-        // Home/tab recreation reuses the confirmed result instead of repeating this GET.
+        // Persist freshness too, so process restarts do not repeat a just-completed GET.
+        val lastCheckInSync = checkInPrefs.getLong("sync_at:$checkInUserId", 0L)
+        if (lastCheckInSync > 0L && System.currentTimeMillis() - lastCheckInSync in 0 until 150_000L) return@LaunchedEffect
         if (!NativeDailyCheckInSyncCache.begin(checkInUserId)) return@LaunchedEffect
         var syncSucceeded = false
         try {
@@ -373,6 +375,7 @@ fun HomeScreen(
                 checkInPrefs.edit()
                     .putInt("day:$checkInUserId", checkInDay)
                     .putString("date:$checkInUserId", if (claimedToday) serverClaimDate else "")
+                    .putLong("sync_at:$checkInUserId", System.currentTimeMillis())
                     .apply()
                 syncSucceeded = true
             }
@@ -986,6 +989,7 @@ fun HomeScreen(
                             checkInPrefs.edit()
                                 .putInt("day:$checkInUserId", checkInDay)
                                 .putString("date:$checkInUserId", claimedDate)
+                                .putLong("sync_at:$checkInUserId", System.currentTimeMillis())
                                 .apply()
                             onResult(true)
                         }.onFailure {
