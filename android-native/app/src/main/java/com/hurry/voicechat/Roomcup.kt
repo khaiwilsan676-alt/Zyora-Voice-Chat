@@ -69,7 +69,7 @@ fun RoomDailyCupTotal(roomId: String) {
         val latest = withContext(Dispatchers.IO) {
             runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val connection = URL("https://zyora-server.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                 connection.connectTimeout = 3_000
                 connection.readTimeout = 5_000
                 // This endpoint is live contribution data. Never let an HTTP cache
@@ -180,7 +180,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
         val data=withContext(Dispatchers.IO) { runCatching {
             val r=java.net.URLEncoder.encode(roomId,"UTF-8")
             val u=java.net.URLEncoder.encode(userId,"UTF-8")
-            val c=URL("https://zyora-server.onrender.com/api/rooms/$r/contributions?period=$period&userId=$u&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+            val c=URL("https://zyora-server-xhfp.onrender.com/api/rooms/$r/contributions?period=$period&userId=$u&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
             c.connectTimeout=3000; c.readTimeout=5000
             c.useCaches = false
             c.setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -268,7 +268,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(visibleUsers,key={_,u->u.accountId}) { _,u ->
                         Row(Modifier.fillMaxWidth().clickable { onOpenProfile(u) }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                            AsyncImage(model=u.image.ifBlank{"https://zyora-server.onrender.com/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                            AsyncImage(model=u.image.ifBlank{"https://zyora-server-xhfp.onrender.com/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Text(u.name.ifBlank{"User"},color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -321,7 +321,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                 2->AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261117_190658.jpg",contentDescription="Rank 3",modifier=Modifier.size(25.dp),contentScale=ContentScale.Fit)
                                 else->Text("${index+1}",Modifier.width(25.dp),color=Color.White,fontSize=14.sp,textAlign=TextAlign.Center)
                             }
-                            AsyncImage(model=e.image.ifBlank{"https://zyora-server.onrender.com/default-avatar.png"},contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                            AsyncImage(model=e.image.ifBlank{"https://zyora-server-xhfp.onrender.com/default-avatar.png"},contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -351,7 +351,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                         Text(if(myRank>0) "$myRank" else "-",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(28.dp).padding(end=12.dp))
                     }
                     
-                    AsyncImage(model=userImage.ifBlank{"https://zyora-server.onrender.com/default-avatar.png"},contentDescription=userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                    AsyncImage(model=userImage.ifBlank{"https://zyora-server-xhfp.onrender.com/default-avatar.png"},contentDescription=userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                     
                     Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         Text(userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
