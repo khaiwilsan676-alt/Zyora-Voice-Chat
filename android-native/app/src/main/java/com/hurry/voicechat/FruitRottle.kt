@@ -1,20 +1,7 @@
 package com.hurry.voicechat
 
-import android.media.MediaPlayer
 import android.content.Context
-import io.socket.client.IO
-import io.socket.client.Socket
-import io.socket.emitter.Emitter
-import org.json.JSONArray
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.util.UUID
+import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -72,7 +59,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import io.socket.client.IO
+import io.socket.client.Socket
+import io.socket.emitter.Emitter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import kotlin.math.pow
 import kotlin.random.Random
 
 private const val FR_BG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000904082118b60ee02b0204e4b.png"
@@ -122,6 +123,12 @@ private data class FrBetCoin(
     val dx: Float,
     val dy: Float,
     val delayMs: Long
+)
+
+private data class FrRoundOutcome(
+    val firstStop: Int,
+    val isSpecialLuck: Boolean,
+    val winningSlots: List<Int>
 )
 
 @Composable
@@ -203,28 +210,112 @@ private val FR_WHEEL_SLOTS = listOf(
     FrWheelSlot(0.392f, 0.098f, 7)  // 25: Grapes
 )
 
-private fun buildSpinDelays(totalSteps: Int, totalDurationMs: Long): List<Long> {
-    if (totalSteps <= 0) return emptyList()
-    val weights = List(totalSteps) { i ->
-        val t = i.toFloat() / (totalSteps - 1).coerceAtLeast(1)
-        when {
-            // Phase 1: Faster
-            t < 0.45f -> 1.0f
-            // Phase 2: Medium
-            t < 0.78f -> {
-                val p = (t - 0.45f) / 0.33f
-                1.0f + p * p * 2.2f
+private fun computeFrRoundOutcome(round: Int): FrRoundOutcome {
+    val totalSlots = FR_WHEEL_SLOTS.size
+    val roundRandom = Random(round)
+    val firstStop = roundRandom.nextInt(totalSlots)
+    val firstSlot = FR_WHEEL_SLOTS[firstStop]
+    return when (firstSlot.type) {
+        FrSlotType.BIG_LUCK, FrSlotType.SUPER_LUCK -> {
+            val pointerCount = if (firstSlot.type == FrSlotType.BIG_LUCK) 2 else 3
+            val fruitPool = (0 until 8).toMutableList()
+            val pickedFruitIds = List(pointerCount) {
+                fruitPool.removeAt(roundRandom.nextInt(fruitPool.size))
             }
-            // Phase 3: Slow dramatic stop
-            else -> {
-                val p = (t - 0.78f) / 0.22f
-                3.2f + p * p * 8.5f
+            val targets = pickedFruitIds.map { fruitId ->
+                val matchingSlots = FR_WHEEL_SLOTS.indices.filter {
+                    FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT && FR_WHEEL_SLOTS[it].fruitIndex == fruitId
+                }
+                matchingSlots[roundRandom.nextInt(matchingSlots.size)]
             }
+            FrRoundOutcome(firstStop = firstStop, isSpecialLuck = true, winningSlots = targets)
+        }
+        FrSlotType.FRUIT -> {
+            FrRoundOutcome(firstStop = firstStop, isSpecialLuck = false, winningSlots = listOf(firstStop))
         }
     }
-    val weightSum = weights.sum().coerceAtLeast(1f)
-    return weights.map { w ->
-        ((w / weightSum) * totalDurationMs).toLong().coerceAtLeast(24L)
+}
+
+private fun frComputeSpinFrame(
+    spinElapsedMs: Long,
+    startSlot: Int,
+    outcome: FrRoundOutcome
+): Pair<List<Int>, List<Int>> {
+    val totalSlots = FR_WHEEL_SLOTS.size
+
+    fun easedSlot(from: Int, to: Int, laps: Int, progress: Float): Pair<Int, Boolean> {
+        val p = progress.coerceIn(0f, 1f)
+        val delta = (to - from + totalSlots) % totalSlots
+        val totalSteps = laps * totalSlots + delta + if (delta < 5) totalSlots else 0
+        // Smooth Faster -> Medium -> Slow curve
+        val eased = 1f - (1f - p).pow(2.4f)
+        val step = (eased * totalSteps).toInt().coerceIn(0, totalSteps)
+        val slot = (from + step) % totalSlots
+        val showTrail = eased < 0.78f && p < 0.96f
+        return slot to showTrail
+    }
+
+    if (!outcome.isSpecialLuck) {
+        val (slot, showTrail) = easedSlot(
+            from = startSlot,
+            to = outcome.firstStop,
+            laps = 3,
+            progress = spinElapsedMs / 8_000f
+        )
+        val trail = if (showTrail) {
+            listOf((slot - 1 + totalSlots) % totalSlots, (slot - 2 + totalSlots) % totalSlots)
+        } else {
+            emptyList()
+        }
+        return listOf(slot) to trail
+    }
+
+    // Special Luck (BIG LUCK = 2 bubbles, Super LUCK = 3 bubbles) inside the exact 8s window
+    return when {
+        spinElapsedMs < 3_600L -> {
+            val (slot, showTrail) = easedSlot(
+                from = startSlot,
+                to = outcome.firstStop,
+                laps = 2,
+                progress = spinElapsedMs / 3_600f
+            )
+            val trail = if (showTrail) {
+                listOf((slot - 1 + totalSlots) % totalSlots, (slot - 2 + totalSlots) % totalSlots)
+            } else {
+                emptyList()
+            }
+            listOf(slot) to trail
+        }
+
+        spinElapsedMs < 4_250L -> {
+            // Brief dramatic hold on BIG LUCK / Super LUCK badge
+            listOf(outcome.firstStop) to emptyList()
+        }
+
+        else -> {
+            val bonusElapsed = spinElapsedMs - 4_250L
+            val targets = outcome.winningSlots
+            val count = targets.size.coerceAtLeast(1)
+            val active = mutableListOf<Int>()
+            val trails = mutableListOf<Int>()
+
+            targets.forEachIndexed { idx, targetSlot ->
+                // Stagger final landing slightly so 2-3 bubbles stop one by one before 8,000ms
+                val durationMs = 3_750f - ((count - 1 - idx) * 420f)
+                val progress = (bonusElapsed / durationMs.coerceAtLeast(1_600f)).coerceIn(0f, 1f)
+                val (slot, showTrail) = easedSlot(
+                    from = outcome.firstStop,
+                    to = targetSlot,
+                    laps = 2,
+                    progress = progress
+                )
+                active.add(slot)
+                if (showTrail) {
+                    trails.add((slot - 1 + totalSlots) % totalSlots)
+                }
+            }
+            active to trails.distinct()
+        }
     }
 }
 
@@ -686,6 +777,7 @@ private fun FrTopHeaderPatti(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(tileShape)
+                        .clickable(onClick = onTop3Click)
                         .background(Brush.verticalGradient(bgColors))
                         .border(
                             width = 1.dp,
@@ -720,16 +812,26 @@ private fun FrTopHeaderPatti(
                             )
                         }
                     }
-                    Text(
-                        text = winner?.reward?.takeIf { it.isNotBlank() && it != "0" } ?: "-",
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
-                            .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+
+                    // Exact previous full-width dark translucent score bar with real-time reward
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .background(Color.Black.copy(alpha = 0.68f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = winner?.reward?.takeIf { it.isNotBlank() && it != "0" } ?: "-",
+                            color = Color.White,
+                            fontSize = 7.sp,
+                            lineHeight = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 
@@ -1661,7 +1763,6 @@ private fun FrBottomDock(
                                 ) { onSelectChip(idx) },
                             contentAlignment = Alignment.Center
                         ) {
-                            // Golden Glow + Crisp Golden Border on selected chip
                             if (isSelected) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawCircle(
@@ -1997,7 +2098,6 @@ private fun FrWinnerDialog(
         label = "winner-rays-angle"
     )
 
-    // Dim backdrop (no cross icon — auto closes after 5s)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -2015,7 +2115,6 @@ private fun FrWinnerDialog(
                 .wrapContentHeight(),
             contentAlignment = Alignment.TopCenter
         ) {
-            // Rotating Golden Sunburst Shining Rays behind Top Rank PNG
             Canvas(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -2026,7 +2125,6 @@ private fun FrWinnerDialog(
                 val cy = size.height * 0.5f
                 val r = size.minDimension * 0.5f
 
-                // Warm radial shining halo
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -2042,7 +2140,6 @@ private fun FrWinnerDialog(
                     center = Offset(cx, cy)
                 )
 
-                // Sunburst light beams
                 rotate(degrees = rayAngle, pivot = Offset(cx, cy)) {
                     val rayCount = 12
                     val angleStep = 360f / rayCount
@@ -2071,7 +2168,6 @@ private fun FrWinnerDialog(
                 }
             }
 
-            // Main Golden-Bordered Winner Card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2092,7 +2188,6 @@ private fun FrWinnerDialog(
                         shape = cardShape
                     )
             ) {
-                // Dimmed main FR_BG inside card
                 AsyncImage(
                     model = FR_BG,
                     contentDescription = null,
@@ -2119,7 +2214,6 @@ private fun FrWinnerDialog(
                         .padding(start = 10.dp, end = 10.dp, top = 22.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Column Headers Pill Row: Ranking | Photo | Nickname | Reward
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2183,7 +2277,6 @@ private fun FrWinnerDialog(
                         )
                     }
 
-                    // Only Top 3 Winner Rows
                     winners.take(3).forEach { entry ->
                         Row(
                             modifier = Modifier
@@ -2213,7 +2306,6 @@ private fun FrWinnerDialog(
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Col 1: Top 1 / 2 / 3 Rank PNG
                             Box(
                                 modifier = Modifier.weight(0.22f),
                                 contentAlignment = Alignment.Center
@@ -2226,7 +2318,6 @@ private fun FrWinnerDialog(
                                 )
                             }
 
-                            // Col 2: Dummy Circular Avatar Photo
                             Box(
                                 modifier = Modifier.weight(0.18f),
                                 contentAlignment = Alignment.Center
@@ -2259,7 +2350,6 @@ private fun FrWinnerDialog(
                                 }
                             }
 
-                            // Col 3: Nickname
                             Text(
                                 text = entry.nickname,
                                 color = Color(0xFFFFEAB0),
@@ -2272,7 +2362,6 @@ private fun FrWinnerDialog(
                                     .padding(start = 4.dp)
                             )
 
-                            // Col 4: FR_COIN PNG + Reward Amount
                             Row(
                                 modifier = Modifier.weight(0.25f),
                                 horizontalArrangement = Arrangement.End,
@@ -2299,7 +2388,6 @@ private fun FrWinnerDialog(
                 }
             }
 
-            // Top Overhanging Rank PNG (public/IMG_20261129_133324.png) over the shining rays
             AsyncImage(
                 model = FR_RANK_TOP,
                 contentDescription = "Rank",
@@ -2949,22 +3037,28 @@ private fun FrRulesDialog(
 
 @Composable
 fun FruitRottle(onClose: () -> Unit = {}) {
-
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
     val walletPrefs = remember(context) { context.getSharedPreferences("zyora_wallet_cache", Context.MODE_PRIVATE) }
-    val walletUserId = remember(authPrefs) { authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() } ?: authPrefs.getString("accountId", "").orEmpty() }
+    val audioPrefs = remember(context) { context.getSharedPreferences("fruit_rottle_audio_prefs", Context.MODE_PRIVATE) }
+    val walletUserId = remember(authPrefs) {
+        authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() } ?: authPrefs.getString("accountId", "").orEmpty()
+    }
     val pendingWalletPrefs = remember(context) { context.getSharedPreferences("fruit_rottle_wallet_pending", Context.MODE_PRIVATE) }
     val walletSyncMutex = remember(walletUserId) { Mutex() }
     val walletStateMutex = remember(walletUserId) { Mutex() }
     val walletAccountNumber = remember(authPrefs) { authPrefs.getString("accountId", "").orEmpty() }
-    val playerName = remember(authPrefs) { authPrefs.getString("name", authPrefs.getString("displayName", "User")).orEmpty().ifBlank { "User" } }
+    val playerName = remember(authPrefs) {
+        authPrefs.getString("name", authPrefs.getString("displayName", "User")).orEmpty().ifBlank { "User" }
+    }
     val playerAvatar = remember(authPrefs) {
         sequenceOf("image", "photo", "avatar").map { authPrefs.getString(it, "").orEmpty() }
             .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
     }
-    var walletBalance by remember(walletUserId) { mutableLongStateOf(walletPrefs.getLong("balance_$walletUserId", 0L).coerceAtLeast(0L)) }
+    var walletBalance by remember(walletUserId) {
+        mutableLongStateOf(walletPrefs.getLong("balance_$walletUserId", 0L).coerceAtLeast(0L))
+    }
     var currentRound by remember { mutableIntStateOf(1) }
     var fruitTotals by remember { mutableStateOf(List(8) { 0L }) }
     var roundTotalBet by remember { mutableLongStateOf(0L) }
@@ -2986,13 +3080,21 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var flyingBetCoinId by remember { mutableLongStateOf(0L) }
     var lastBets by remember(walletUserId) { mutableStateOf(List(8) { 0L }) }
     val latestRound by rememberUpdatedState(currentRound)
+
     val walletSocket = remember(walletUserId, walletAccountNumber) {
-        runCatching { IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
-            transports = arrayOf("websocket"); reconnection = true
-            reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
-        }) }.getOrNull()
+        runCatching {
+            IO.socket("https://zyora-server.onrender.com", IO.Options().apply {
+                transports = arrayOf("websocket")
+                reconnection = true
+                reconnectionAttempts = Int.MAX_VALUE
+                reconnectionDelay = 1000
+                reconnectionDelayMax = 5000
+            })
+        }.getOrNull()
     }
+
     fun pendingWalletKey() = "queue_$walletUserId"
+
     suspend fun syncFruitWalletChanges(): Unit = walletSyncMutex.withLock {
         if (walletUserId.isBlank()) return@withLock
         val key = pendingWalletKey()
@@ -3023,8 +3125,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
             try {
                 connection.outputStream.bufferedWriter().use {
-                    it.write(JSONObject().put("userId", walletUserId).put("game", "fruit-rottle")
-                        .put("transactions", transactions).toString())
+                    it.write(
+                        JSONObject().put("userId", walletUserId).put("game", "fruit-rottle")
+                            .put("transactions", transactions).toString()
+                    )
                 }
                 val code = connection.responseCode
                 val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
@@ -3032,7 +3136,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 val json = JSONObject(body)
                 if (code !in 200..299 || !json.optBoolean("success")) error(json.optString("error", "Wallet batch sync failed"))
                 json
-            } finally { connection.disconnect() }
+            } finally {
+                connection.disconnect()
+            }
         }
         val processed = response.optJSONArray("processedIds") ?: JSONArray()
         val rejected = response.optJSONArray("rejectedIds") ?: JSONArray()
@@ -3058,6 +3164,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
         }
     }
+
     suspend fun fruitWalletChange(delta: Long, title: String) {
         require(delta != 0L) { "Invalid wallet amount" }
         val userId = walletUserId.takeIf { it.isNotBlank() } ?: error("Wallet account is unavailable")
@@ -3065,10 +3172,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         val nowMs = System.currentTimeMillis()
         val transactionId = "fruit_rottle_${if (delta < 0L) "bet" else "win"}_${nowMs}_${UUID.randomUUID()}"
         val now = java.util.Calendar.getInstance()
-        val date = String.format("%04d.%02d.%02d %02d:%02d",
+        val date = String.format(
+            "%04d.%02d.%02d %02d:%02d",
             now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH) + 1,
             now.get(java.util.Calendar.DAY_OF_MONTH), now.get(java.util.Calendar.HOUR_OF_DAY),
-            now.get(java.util.Calendar.MINUTE))
+            now.get(java.util.Calendar.MINUTE)
+        )
         walletStateMutex.withLock {
             val current = walletBalance
             if (delta < 0L) check(current >= amount) { "Not enough coins" }
@@ -3096,7 +3205,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     }
 
     DisposableEffect(walletSocket, walletUserId, walletAccountNumber) {
-        val registerWallet = { if (walletUserId.isNotBlank()) walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber)) }
+        val registerWallet = {
+            if (walletUserId.isNotBlank()) {
+                walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber))
+            }
+        }
         val onConnect = Emitter.Listener {
             registerWallet()
             walletSocket?.emit("fruitrottle_game_join")
@@ -3109,7 +3222,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             val id = payload.optString("userId")
             val balance = payload.optLong("balance", -1L)
             if (id in setOf(walletUserId, walletAccountNumber) && balance >= 0L) {
-                scope.launch {
+                scope.launch(Dispatchers.Main.immediate) {
                     walletStateMutex.withLock {
                         val ids = payload.optJSONArray("transactionIds")
                         if (ids != null) for (i in 0 until ids.length()) {
@@ -3126,19 +3239,28 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
         val onRoundBets = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
-            if (payload.optInt("round", -1) != latestRound) return@Listener
+            val payloadRound = payload.optInt("round", -1)
             val totals = payload.optJSONArray("fruitTotals") ?: JSONArray()
-            fruitTotals = List(8) { index -> totals.optLong(index, 0L).coerceAtLeast(0L) }
-            roundTotalBet = payload.optLong("totalBet", fruitTotals.sum()).coerceAtLeast(0L)
+            val parsedTotals = List(8) { index -> totals.optLong(index, 0L).coerceAtLeast(0L) }
+            val parsedTotalBet = payload.optLong("totalBet", parsedTotals.sum()).coerceAtLeast(0L)
+            scope.launch(Dispatchers.Main.immediate) {
+                if (payloadRound != latestRound) return@launch
+                fruitTotals = parsedTotals
+                roundTotalBet = parsedTotalBet
+            }
         }
         val onOnlineCount = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
-            onlinePlayers = payload.optInt("count", onlinePlayers).coerceAtLeast(0)
+            val count = payload.optInt("count", -1)
+            if (count >= 0) {
+                scope.launch(Dispatchers.Main.immediate) {
+                    onlinePlayers = count
+                }
+            }
         }
         val onPreviousWinners = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val winnerRound = payload.optInt("round", -1)
-            if (winnerRound != latestRound - 1 && winnerRound != latestRound) return@Listener
             val array = payload.optJSONArray("winners") ?: JSONArray()
             val rankUrls = listOf(FR_RANK_1, FR_RANK_2, FR_RANK_3)
             val colors = listOf(
@@ -3156,8 +3278,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     avatarUrl = winner.optString("avatar").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
                 )
             }
-            if (winnerRound == latestRound - 1) previousRoundWinners = entries
-            else currentRoundWinners = entries
+            scope.launch(Dispatchers.Main.immediate) {
+                if (winnerRound == latestRound - 1) previousRoundWinners = entries
+                else if (winnerRound == latestRound) currentRoundWinners = entries
+            }
         }
         walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
         walletSocket?.on("wallet_balance_updated", onBalanceUpdated)
@@ -3181,6 +3305,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             walletSocket?.disconnect(); walletSocket?.close()
         }
     }
+
     LaunchedEffect(currentRound, walletSocket) {
         if (currentRound > 1 && currentRoundWinners.isNotEmpty()) previousRoundWinners = currentRoundWinners
         currentRoundWinners = emptyList()
@@ -3190,20 +3315,26 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             walletSocket?.emit("fruitparty_top_winners_request", JSONObject().put("round", currentRound))
         }
     }
+
+    // Fixed: Network call moved to Dispatchers.IO (previously threw NetworkOnMainThreadException)
     LaunchedEffect(walletUserId) {
         if (walletUserId.isBlank()) return@LaunchedEffect
         runCatching {
-            val encoded = java.net.URLEncoder.encode(walletUserId, "UTF-8")
-            val connection = (URL("https://zyora-server.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000; readTimeout = 15000
-                setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
+            withContext(Dispatchers.IO) {
+                val encoded = java.net.URLEncoder.encode(walletUserId, "UTF-8")
+                val connection = (URL("https://zyora-server.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000; readTimeout = 15000
+                    setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
+                }
+                try {
+                    val code = connection.responseCode
+                    val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    check(code in 200..299) { "Wallet refresh failed: HTTP $code" }
+                    JSONObject(body).optLong("balance", -1L).also { check(it >= 0L) { "Invalid wallet balance" } }
+                } finally {
+                    connection.disconnect()
+                }
             }
-            try {
-                val code = connection.responseCode
-                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                check(code in 200..299) { "Wallet refresh failed: HTTP $code" }
-                JSONObject(body).optLong("balance", -1L).also { check(it >= 0L) { "Invalid wallet balance" } }
-            } finally { connection.disconnect() }
         }.onSuccess { balance ->
             walletStateMutex.withLock {
                 walletBalance = (balance + NativeWalletPending.delta(context, walletUserId)).coerceAtLeast(0L)
@@ -3214,6 +3345,13 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         runCatching { syncFruitWalletChanges() }
             .onFailure { android.util.Log.w("FruitRottle", "Pending wallet retry deferred", it) }
     }
+
+    // Audio & Settings Volume State (persisted + wired directly to MediaPlayers)
+    var soundVolume by remember { mutableFloatStateOf(audioPrefs.getFloat("sound_volume", 1f).coerceIn(0f, 1f)) }
+    var musicVolume by remember { mutableFloatStateOf(audioPrefs.getFloat("music_volume", 1f).coerceIn(0f, 1f)) }
+    val latestSoundVolume by rememberUpdatedState(soundVolume)
+    val latestMusicVolume by rememberUpdatedState(musicVolume)
+
     val chipClickPlayer = remember { MediaPlayer() }
     val backgroundMusicPlayer = remember { MediaPlayer() }
     val winnerSoundPlayer = remember { MediaPlayer() }
@@ -3221,7 +3359,6 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var backgroundMusicReady by remember { mutableStateOf(false) }
     var winnerSoundReady by remember { mutableStateOf(false) }
     var winnerSoundPlayed by remember { mutableStateOf(false) }
-    var audioMuted by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         fun prepareAudio(player: MediaPlayer, url: String, looping: Boolean, onReady: () -> Unit) {
@@ -3234,9 +3371,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 )
                 player.setDataSource(url)
                 player.isLooping = looping
-                player.setOnPreparedListener {
+                player.setOnPreparedListener { mp ->
+                    val vol = if (looping) latestMusicVolume.coerceIn(0f, 1f) else latestSoundVolume.coerceIn(0f, 1f)
+                    runCatching { mp.setVolume(vol, vol) }
                     onReady()
-                    if (looping && !audioMuted) it.start()
+                    if (looping && vol > 0.01f) runCatching { mp.start() }
                 }
                 player.setOnErrorListener { _, _, _ -> true }
                 player.prepareAsync()
@@ -3253,9 +3392,44 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
     }
 
-    fun playFruitChipClick() {
-        if (!chipClickReady || audioMuted) return
+    // Live Music Volume Control from Settings Slider
+    LaunchedEffect(musicVolume, backgroundMusicReady) {
+        val vol = musicVolume.coerceIn(0f, 1f)
+        audioPrefs.edit().putFloat("music_volume", vol).apply()
+        if (!backgroundMusicReady) return@LaunchedEffect
         runCatching {
+            backgroundMusicPlayer.setVolume(vol, vol)
+            if (vol <= 0.01f) {
+                if (backgroundMusicPlayer.isPlaying) backgroundMusicPlayer.pause()
+            } else {
+                if (!backgroundMusicPlayer.isPlaying) backgroundMusicPlayer.start()
+            }
+        }
+    }
+
+    // Live Sound Effects Volume Control from Settings Slider
+    LaunchedEffect(soundVolume, chipClickReady, winnerSoundReady) {
+        val vol = soundVolume.coerceIn(0f, 1f)
+        audioPrefs.edit().putFloat("sound_volume", vol).apply()
+        if (chipClickReady) {
+            runCatching {
+                chipClickPlayer.setVolume(vol, vol)
+                if (vol <= 0.01f && chipClickPlayer.isPlaying) chipClickPlayer.pause()
+            }
+        }
+        if (winnerSoundReady) {
+            runCatching {
+                winnerSoundPlayer.setVolume(vol, vol)
+                if (vol <= 0.01f && winnerSoundPlayer.isPlaying) winnerSoundPlayer.pause()
+            }
+        }
+    }
+
+    fun playFruitChipClick() {
+        val vol = latestSoundVolume.coerceIn(0f, 1f)
+        if (!chipClickReady || vol <= 0.01f) return
+        runCatching {
+            chipClickPlayer.setVolume(vol, vol)
             if (chipClickPlayer.isPlaying) chipClickPlayer.pause()
             chipClickPlayer.seekTo(0)
             chipClickPlayer.start()
@@ -3284,11 +3458,15 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     var showWinner by remember { mutableStateOf(false) }
 
     LaunchedEffect(showWinner, winnerSoundReady) {
+        val vol = latestSoundVolume.coerceIn(0f, 1f)
         if (showWinner && !winnerSoundPlayed && winnerSoundReady) {
             winnerSoundPlayed = true
-            runCatching {
-                winnerSoundPlayer.seekTo(0)
-                winnerSoundPlayer.start()
+            if (vol > 0.01f) {
+                runCatching {
+                    winnerSoundPlayer.setVolume(vol, vol)
+                    winnerSoundPlayer.seekTo(0)
+                    winnerSoundPlayer.start()
+                }
             }
         } else if (!showWinner) {
             winnerSoundPlayed = false
@@ -3300,11 +3478,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     }
 
     var winningSlots by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var activeSpinRound by remember { mutableIntStateOf(-1) }
     var paidRound by remember { mutableIntStateOf(-1) }
-    var soundVolume by remember { mutableFloatStateOf(1f) }
-    var musicVolume by remember { mutableFloatStateOf(1f) }
-
+    var recordedResultRound by remember { mutableIntStateOf(-1) }
 
     // Spin bubble states
     var activeBubbles by remember { mutableStateOf<List<Int>>(emptyList()) }
@@ -3323,6 +3498,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         when {
             showRules -> showRules = false
             showSettings -> showSettings = false
+            manualWinnerOpen -> manualWinnerOpen = false
             else -> onClose()
         }
     }
@@ -3335,9 +3511,8 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         loading = false
     }
 
-    // Fruit Rottle keeps its own exact phase lengths: 25s bet + 8s spin +
-    // 2s WIN marker + 700ms pause + 5s winner page = 40.7s per round.
     val fruitChipValues = listOf(1_000L, 10_000L, 50_000L, 500_000L, 5_000_000L)
+
     fun triggerFruitBetCoins(fruitIndex: Int, amount: Long) {
         val coinCount = when {
             amount >= 5_000_000L -> 6
@@ -3356,9 +3531,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
         flyingBetCoins = (flyingBetCoins + spawned).takeLast(24)
     }
+
     fun placeFruitBet(fruitIndex: Int, amount: Long = fruitChipValues[selectedChipIndex]) {
         if (fruitIndex !in 0..7 || amount <= 0L || loading || timerSeconds <= 0 ||
-            walletUserId.isBlank() || walletBalance < amount) return
+            walletUserId.isBlank() || walletBalance < amount
+        ) return
         val betRound = currentRound
         scope.launch {
             val debited = runCatching { fruitWalletChange(-amount, "Bet on fruit $fruitIndex in Fruit Rottle") }
@@ -3366,30 +3543,77 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             if (debited && currentRound == betRound && timerSeconds > 0) {
                 myBets = myBets.toMutableList().also { it[fruitIndex] += amount }
                 myRoundBet += amount
-                lastBets = lastBets.toMutableList().also { it[fruitIndex] += amount }
+                fruitTotals = fruitTotals.toMutableList().also { it[fruitIndex] += amount }
+                roundTotalBet += amount
+                playFruitChipClick()
                 triggerFruitBetCoins(fruitIndex, amount)
-                walletSocket?.emit("fruitrottle_bet_update", JSONObject()
-                    .put("round", betRound).put("fruitIndex", fruitIndex)
-                    .put("amount", amount).put("userId", walletUserId))
+                walletSocket?.emit(
+                    "fruitrottle_bet_update",
+                    JSONObject()
+                        .put("round", betRound).put("fruitIndex", fruitIndex)
+                        .put("amount", amount).put("userId", walletUserId)
+                )
             } else if (debited) {
                 runCatching { fruitWalletChange(amount, "Refund: Fruit Rottle round changed") }
                     .onFailure { android.util.Log.e("FruitRottle", "Round-change refund failed", it) }
             }
         }
     }
+
     fun repeatFruitBets() {
         if (loading || timerSeconds <= 0 || lastBets.none { it > 0L }) return
         lastBets.forEachIndexed { index, amount -> if (amount > 0L) placeFruitBet(index, amount) }
     }
+
+    // Wall-clock synced round loop (25s bet + 8s smooth Faster->Medium->Slow spin + 1s hold + 2s WIN/payout + 4.7s winner page = 40.7s)
     LaunchedEffect(loading) {
         if (!loading) {
-            val totalSlots = FR_WHEEL_SLOTS.size
-            val fruitSlotIndexes = FR_WHEEL_SLOTS.indices.filter {
-                FR_WHEEL_SLOTS[it].type == FrSlotType.FRUIT
-            }
             var processedRound = -1
-            var roundWinningSlots = emptyList<Int>()
-            var roundSpinTargets = emptyList<Int>()
+            var currentOutcome = computeFrRoundOutcome(1)
+            var spinStartSlot = 0
+            var seededHistory = false
+
+            fun executePayoutIfNeeded(round: Int, outcome: FrRoundOutcome) {
+                if (paidRound == round) return
+                paidRound = round
+                val winningFruitIds = outcome.winningSlots
+                    .mapNotNull { slot -> FR_WHEEL_SLOTS[slot].fruitIndex.takeIf { it in 0..7 } }
+                    .distinct()
+                val multipliers = listOf(24L, 7L, 5L, 3L, 50L, 9L, 14L, 10L)
+                val payout = winningFruitIds.sumOf { fruitId -> myBets[fruitId] * multipliers[fruitId] }
+                if (payout > 0L && walletUserId.isNotBlank()) {
+                    scope.launch {
+                        runCatching { fruitWalletChange(payout, "Won in Fruit Rottle") }
+                            .onSuccess {
+                                val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
+                                val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
+                                todayProfit = if (stats.getString("day_$walletUserId", "") == dayKey) todayProfit + payout else payout
+                                stats.edit().putString("day_$walletUserId", dayKey).putLong("profit_$walletUserId", todayProfit).apply()
+                                walletSocket?.emit(
+                                    "fruitparty_winner_update",
+                                    JSONObject()
+                                        .put("round", round).put("userId", walletUserId).put("accountId", walletAccountNumber)
+                                        .put("name", playerName).put("avatar", playerAvatar).put("win", payout)
+                                )
+                            }
+                            .onFailure { android.util.Log.e("FruitRottle", "Winner payout failed", it) }
+                    }
+                }
+            }
+
+            fun recordResultIfNeeded(round: Int, outcome: FrRoundOutcome) {
+                if (recordedResultRound == round) return
+                recordedResultRound = round
+                outcome.winningSlots.forEach { slotIndex ->
+                    val fruitId = FR_WHEEL_SLOTS[slotIndex].fruitIndex
+                    if (fruitId in fruits.indices) {
+                        resultHistory.add(0, fruits[fruitId])
+                        if (resultHistory.size > 8) {
+                            resultHistory.removeAt(resultHistory.lastIndex)
+                        }
+                    }
+                }
+            }
 
             while (true) {
                 val now = System.currentTimeMillis()
@@ -3407,149 +3631,110 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 currentRound = round
                 val cycleMs = elapsedMs % 40_700L
 
-                // The same round produces the same bubble count and winning fruit slots
-                // on every device, including devices that open the game mid-round.
+                // Seed resultHistory with deterministic past completed rounds once on join
+                if (!seededHistory) {
+                    seededHistory = true
+                    val pastFruits = mutableListOf<String>()
+                    var r = round - 1
+                    while (r >= 1 && pastFruits.size < 8) {
+                        val past = computeFrRoundOutcome(r)
+                        past.winningSlots.reversed().forEach { slotIndex ->
+                            val fruitId = FR_WHEEL_SLOTS[slotIndex].fruitIndex
+                            if (fruitId in fruits.indices && pastFruits.size < 8) {
+                                pastFruits.add(fruits[fruitId])
+                            }
+                        }
+                        r--
+                    }
+                    if (pastFruits.isNotEmpty()) {
+                        resultHistory.clear()
+                        resultHistory.addAll(pastFruits)
+                    }
+                }
+
+                // Transition to new round (never blocks, never records result prematurely)
                 if (processedRound != round) {
-                    if (processedRound >= 0 && myBets.any { it > 0L }) lastBets = myBets
-                    myBets = List(8) { 0L }; myRoundBet = 0L
-                    fruitTotals = List(8) { 0L }; roundTotalBet = 0L
+                    if (processedRound >= 0 && myBets.any { it > 0L }) {
+                        lastBets = myBets
+                    }
+                    myBets = List(8) { 0L }
+                    myRoundBet = 0L
+                    fruitTotals = List(8) { 0L }
+                    roundTotalBet = 0L
                     walletSocket?.emit("fruitrottle_round_request", JSONObject().put("round", round))
                     processedRound = round
-                    val roundRandom = Random(round)
-                    val firstStop = roundRandom.nextInt(totalSlots)
-                    val firstSlot = FR_WHEEL_SLOTS[firstStop]
-                    val winningTargets = mutableListOf<Int>()
-                    val spinTargets = mutableListOf(firstStop)
-                    if (firstSlot.type == FrSlotType.BIG_LUCK || firstSlot.type == FrSlotType.SUPER_LUCK) {
-                        val extraCount = roundRandom.nextInt(2, 4)
-                        val availableTargets = fruitSlotIndexes.toMutableList()
-                        repeat(extraCount) {
-                            val target = availableTargets.removeAt(roundRandom.nextInt(availableTargets.size))
-                            spinTargets.add(target)
-                            winningTargets.add(target)
-                        }
-                    } else if (firstSlot.type == FrSlotType.FRUIT) {
-                        winningTargets.add(firstStop)
-                    }
-                    roundSpinTargets = spinTargets
-                    roundWinningSlots = winningTargets
-                    winningTargets.forEach { slotIndex ->
-                        val fruitId = FR_WHEEL_SLOTS[slotIndex].fruitIndex
-                        resultHistory.add(0, fruits[fruitId])
-                        if (resultHistory.size > 8) {
-                            resultHistory.removeAt(resultHistory.lastIndex)
-                        }
+                    currentOutcome = computeFrRoundOutcome(round)
+                    spinStartSlot = if (round > 1) {
+                        computeFrRoundOutcome(round - 1).winningSlots.firstOrNull() ?: 0
+                    } else {
+                        0
                     }
                 }
 
                 when {
                     cycleMs < 25_000L -> {
-                        timerSeconds = (25 - (cycleMs / 1000L).toInt()).coerceIn(0, 25)
+                        timerSeconds = ((25_000L - cycleMs + 999L) / 1000L).toInt().coerceIn(1, 25)
                         showWinner = false
                         winningSlots = emptyList()
                         activeBubbles = emptyList()
                         trailBubbles = emptyList()
+                        delay(50L)
                     }
 
                     cycleMs < 33_000L -> {
                         timerSeconds = 0
                         showWinner = false
                         winningSlots = emptyList()
-
-                        // Animate only once per round. If a user joins mid-spin, scale
-                        // the same spin path to the remaining global spin window.
-                        if (activeSpinRound != round) {
-                            activeSpinRound = round
-                            val targets = roundSpinTargets
-                            val bubbleCount = targets.size.coerceAtLeast(1)
-                            var currentPos = (targets.firstOrNull() ?: 0)
-                            val remainingSpinMs = (33_000L - cycleMs).coerceAtLeast(1L)
-                            val bubbleDurationMs = (remainingSpinMs / bubbleCount).coerceAtLeast(1L)
-                            val landedBubbleSlots = mutableListOf<Int>()
-
-                            targets.forEach { targetSlot ->
-                                val delta = (targetSlot - currentPos + totalSlots) % totalSlots
-                                val extraLaps = 3
-                                val totalSteps = extraLaps * totalSlots + delta + if (delta < 6) totalSlots else 0
-                                val baseDelays = buildSpinDelays(totalSteps, 8_000L)
-                                val baseTotal = baseDelays.sum().coerceAtLeast(1L)
-                                val stepDelays = baseDelays.map { delayMs ->
-                                    (delayMs.toDouble() * bubbleDurationMs / baseTotal).toLong().coerceAtLeast(1L)
-                                }
-
-                                activeBubbles = landedBubbleSlots.toList() + currentPos
-                                for (step in 0 until totalSteps) {
-                                    val prev1 = currentPos
-                                    val prev2 = (currentPos - 1 + totalSlots) % totalSlots
-                                    currentPos = (currentPos + 1) % totalSlots
-                                    activeBubbles = landedBubbleSlots.toList() + currentPos
-                                    trailBubbles = if (step < (totalSteps * 0.76f).toInt()) {
-                                        listOf(prev1, prev2)
-                                    } else {
-                                        emptyList()
-                                    }
-                                    delay(stepDelays[step])
-                                }
-                                trailBubbles = emptyList()
-                                landedBubbleSlots.add(targetSlot)
-                                currentPos = targetSlot
-                                activeBubbles = landedBubbleSlots.toList()
-                            }
-                        }
+                        val spinElapsedMs = (cycleMs - 25_000L).coerceIn(0L, 8_000L)
+                        val (active, trail) = frComputeSpinFrame(
+                            spinElapsedMs = spinElapsedMs,
+                            startSlot = spinStartSlot,
+                            outcome = currentOutcome
+                        )
+                        activeBubbles = active
+                        trailBubbles = trail
+                        delay(16L)
                     }
 
                     cycleMs < 34_000L -> {
-                        // Hold the landed winning bubble on its fruit for one full second.
+                        // Hold landed winning bubble(s) for 1s & push result to Result Patti
                         timerSeconds = 0
                         showWinner = false
                         winningSlots = emptyList()
-                        activeBubbles = roundWinningSlots
+                        activeBubbles = currentOutcome.winningSlots
                         trailBubbles = emptyList()
+                        recordResultIfNeeded(round, currentOutcome)
+                        delay(50L)
                     }
 
                     cycleMs < 36_000L -> {
                         timerSeconds = 0
-                        if (paidRound != round) {
-                            paidRound = round
-                            val winningFruitIds = roundWinningSlots.mapNotNull { slot -> FR_WHEEL_SLOTS[slot].fruitIndex.takeIf { it in 0..7 } }.distinct()
-                            val multipliers = listOf(24L, 7L, 5L, 3L, 50L, 9L, 14L, 10L)
-                            val payout = winningFruitIds.sumOf { fruitId -> myBets[fruitId] * multipliers[fruitId] }
-                            if (payout > 0L && walletUserId.isNotBlank()) {
-                                scope.launch {
-                                    runCatching { fruitWalletChange(payout, "Won in Fruit Rottle") }
-                                        .onSuccess { _ ->
-                                            val stats = context.getSharedPreferences("fruit_rottle_stats", Context.MODE_PRIVATE)
-                                            val dayKey = java.util.Calendar.getInstance().let { "${it.get(java.util.Calendar.YEAR)}-${it.get(java.util.Calendar.DAY_OF_YEAR)}" }
-                                            todayProfit = if (stats.getString("day_$walletUserId", "") == dayKey) todayProfit + payout else payout
-                                            stats.edit().putString("day_$walletUserId", dayKey).putLong("profit_$walletUserId", todayProfit).apply()
-                                            walletSocket?.emit("fruitparty_winner_update", JSONObject()
-                                                .put("round", round).put("userId", walletUserId).put("accountId", walletAccountNumber)
-                                                .put("name", playerName).put("avatar", playerAvatar).put("win", payout))
-                                        }
-                                        .onFailure { android.util.Log.e("FruitRottle", "Winner payout failed", it) }
-                                }
-                            }
-                        }
+                        recordResultIfNeeded(round, currentOutcome)
+                        executePayoutIfNeeded(round, currentOutcome)
                         activeBubbles = emptyList()
                         trailBubbles = emptyList()
-                        winningSlots = roundWinningSlots
+                        winningSlots = currentOutcome.winningSlots
                         showWinner = false
+                        delay(50L)
                     }
 
                     else -> {
                         timerSeconds = 0
+                        recordResultIfNeeded(round, currentOutcome)
+                        executePayoutIfNeeded(round, currentOutcome)
                         winningSlots = emptyList()
                         showRules = false
                         showSettings = false
                         showWinner = true
                         activeBubbles = emptyList()
                         trailBubbles = emptyList()
+                        delay(50L)
                     }
                 }
-                delay(50L)
             }
         }
     }
+
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.50f))) {
         Surface(
             modifier = Modifier
@@ -3610,7 +3795,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         }
                                     }
 
-                                    // Top Center: Even Shorter BIG LUCK Badge
+                                    // Top Center: Compact BIG LUCK Badge
                                     FrLuckBadge(
                                         topLine = "BIG",
                                         bottomLine = "LUCK",
@@ -3678,7 +3863,10 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
-                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index) },
+                                                            .clickable(
+                                                                interactionSource = remember { MutableInteractionSource() },
+                                                                indication = null
+                                                            ) { placeFruitBet(index) },
                                                         horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
                                                         Box(
@@ -3688,12 +3876,21 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                                 .padding(horizontal = 1.dp),
                                                             contentAlignment = Alignment.Center
                                                         ) {
-                                                            AsyncImage(fruits[index], null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f), contentScale = ContentScale.Fit)
+                                                            AsyncImage(
+                                                                fruits[index],
+                                                                null,
+                                                                Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f),
+                                                                contentScale = ContentScale.Fit
+                                                            )
                                                             if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index }) {
                                                                 AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(35.dp), contentScale = ContentScale.Fit)
                                                             }
                                                         }
-                                                        FrZeroRow(totalBet = fruitTotals[index], mineBet = myBets[index], onClick = { placeFruitBet(index) })
+                                                        FrZeroRow(
+                                                            totalBet = fruitTotals[index],
+                                                            mineBet = myBets[index],
+                                                            onClick = { placeFruitBet(index) }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -3717,10 +3914,17 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                         modifier = Modifier
                                                             .weight(1f)
                                                             .fillMaxWidth()
-                                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { placeFruitBet(index + 4) },
+                                                            .clickable(
+                                                                interactionSource = remember { MutableInteractionSource() },
+                                                                indication = null
+                                                            ) { placeFruitBet(index + 4) },
                                                         horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
-                                                        FrZeroRow(totalBet = fruitTotals[index + 4], mineBet = myBets[index + 4], onClick = { placeFruitBet(index + 4) })
+                                                        FrZeroRow(
+                                                            totalBet = fruitTotals[index + 4],
+                                                            mineBet = myBets[index + 4],
+                                                            onClick = { placeFruitBet(index + 4) }
+                                                        )
                                                         Box(
                                                             modifier = Modifier
                                                                 .weight(1f)
@@ -3728,7 +3932,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                                                 .padding(horizontal = 1.dp),
                                                             contentAlignment = Alignment.Center
                                                         ) {
-                                                            AsyncImage(fruits[index + 4], null, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f), contentScale = ContentScale.Fit)
+                                                            AsyncImage(
+                                                                fruits[index + 4],
+                                                                null,
+                                                                Modifier.fillMaxSize().graphicsLayer(scaleX = 1.16f, scaleY = 1.16f),
+                                                                contentScale = ContentScale.Fit
+                                                            )
                                                             if (winningSlots.any { FR_WHEEL_SLOTS[it].fruitIndex == index + 4 }) {
                                                                 AsyncImage(FR_WIN_MARK, "WIN", Modifier.size(22.dp), contentScale = ContentScale.Fit)
                                                             }
@@ -3746,7 +3955,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                                         }
                                     }
 
-                                    // Bottom Center: Even Shorter Super LUCK Badge
+                                    // Bottom Center: Compact Super LUCK Badge
                                     FrLuckBadge(
                                         topLine = "Super",
                                         bottomLine = "LUCK",
@@ -3826,7 +4035,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         }
                     }
 
-                    // Row 1: Single Full-Width Top Header Patti (TOP3 at left + ?, Settings, Close PNGs at right)
+                    // Row 1: Single Full-Width Top Header Patti (exact previous UI + real-time winners/online)
                     FrTopHeaderPatti(
                         topWinners = previousRoundWinners,
                         onlineCount = "$onlinePlayers",
@@ -3851,7 +4060,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(start = 10.dp, top = 46.dp)
+                            .padding(start = 10.dp, top = 42.dp)
                             .size(30.dp),
                         contentScale = ContentScale.Fit
                     )
@@ -3860,7 +4069,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(start = 44.dp, end = 44.dp, top = 47.dp)
+                            .padding(start = 44.dp, end = 44.dp, top = 43.dp)
                             .height(28.dp)
                     )
                     AsyncImage(
@@ -3868,9 +4077,12 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         contentDescription = "Previous round winners",
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 10.dp, top = 46.dp)
+                            .padding(end = 10.dp, top = 42.dp)
                             .size(30.dp)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { manualWinnerOpen = true },
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { manualWinnerOpen = true },
                         contentScale = ContentScale.Fit
                     )
 
@@ -3878,7 +4090,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                     FrBottomDock(
                         selectedChipIndex = selectedChipIndex,
                         onSelectChip = { selectedChipIndex = it; playFruitChipClick() },
-                        totalBet = roundTotalBet, mineBet = myRoundBet, userCoins = walletBalance,
+                        totalBet = roundTotalBet,
+                        mineBet = myRoundBet,
+                        userCoins = walletBalance,
                         todayProfit = todayProfit,
                         bigWinnerName = previousRoundWinners.firstOrNull()?.nickname ?: "No winner yet",
                         bigWinnerAmount = previousRoundWinners.firstOrNull()?.reward ?: "0",
@@ -3894,7 +4108,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                         )
                     }
 
-                    // Settings Popup Overlay (Sound & Music sliders only, no Anonymous)
+                    // Settings Popup Overlay (Sound & Music sliders wired live to MediaPlayers)
                     if (showSettings) {
                         FrSettingsDialog(
                             soundVolume = soundVolume,
@@ -3907,9 +4121,9 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
                     // Auto winner page for the completed round; header and Cup keep previous-round winners.
                     if (showWinner || manualWinnerOpen) {
+                        val activeWinners = if (manualWinnerOpen) previousRoundWinners else currentRoundWinners
                         FrWinnerDialog(
-                            winners = ((if (manualWinnerOpen) previousRoundWinners else currentRoundWinners).take(3) +
-                                FR_DUMMY_TOP3.drop((if (manualWinnerOpen) previousRoundWinners else currentRoundWinners).take(3).size)).take(3),
+                            winners = (activeWinners.take(3) + FR_DUMMY_TOP3.drop(activeWinners.take(3).size)).take(3),
                             onDismiss = { manualWinnerOpen = false }
                         )
                     }
