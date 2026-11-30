@@ -220,6 +220,7 @@ fun HomeScreen(
     onInviteFriends: () -> Unit = {},
     onSearch: () -> Unit = {},
     onRoomSupport: () -> Unit = {},
+    onFamily: () -> Unit = {},
     onCreateMineRoom: () -> Unit = {},
     mineCreatedRoom: HurryRoom? = null,
     mineSelected: Boolean = false,
@@ -448,9 +449,8 @@ fun HomeScreen(
     }
 
     val banners = listOf(
-        RAW + "file_00000000efe88211874bfd6b0392fd41.png", 
-        RAW + "file_0000000033348246b73ea85588488c24.png", 
-        RAW + "IMG-20260818-WA0001.jpg"
+        RAW + "file_00000000bde08211954f8a41b2b5e32e.png",
+        RAW + "file_0000000033348246b73ea85588488c24.png"
     )
     val pager = rememberPagerState(pageCount = { banners.size })
     LaunchedEffect(pager, banners.size, selectedTab) {
@@ -689,9 +689,8 @@ fun HomeScreen(
                                                 indication = null, 
                                                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                             ) { 
-                                                if (page == 0) onInviteFriends() 
-                                                else if (page == 1) onRoomSupport() 
-                                                else onInviteFriends()
+                                                if (page == 0) onFamily()
+                                                else onRoomSupport()
                                             },
                                             contentScale = ContentScale.Crop
                                         )
