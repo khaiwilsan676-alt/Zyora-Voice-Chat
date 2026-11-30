@@ -57,14 +57,10 @@ private fun formatRoomCupTotal(value: Long): String {
 fun RoomDailyCupTotal(roomId: String) {
     val context = LocalContext.current
     val dayKey = remember(roomId) { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Kolkata") }.format(Date()) }
-    val totalCacheKey = remember(roomId, dayKey) { "daily_total_${roomId.hashCode()}_${dayKey}" }
     val prefs = remember { context.getSharedPreferences("zyora_room_cup_cache", android.content.Context.MODE_PRIVATE) }
-    var total by remember(roomId, dayKey) { mutableStateOf(prefs.getLong(totalCacheKey, 0L)) }
-    var totalDayKey by remember(roomId) {
-        mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-        }.format(Date()))
-    }
+    var totalDayKey by remember(roomId) { mutableStateOf(dayKey) }
+    fun totalCacheKey(dateKey: String) = "daily_total_${roomId.hashCode()}_${dateKey}"
+    var total by remember(roomId) { mutableLongStateOf(prefs.getLong(totalCacheKey(dayKey), 0L)) }
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
@@ -106,11 +102,14 @@ fun RoomDailyCupTotal(roomId: String) {
         }.format(Date())
         if (todayKey != totalDayKey) {
             totalDayKey = todayKey
-            total = 0L
+            // Load this IST day saved value; never carry yesterday total forward.
+            total = prefs.getLong(totalCacheKey(todayKey), 0L)
         }
         if (latest != null) {
-            total = maxOf(total, latest)
-            prefs.edit().putLong(totalCacheKey, total).apply()
+            // The API returns the complete room-wide daily sum and is authoritative.
+            // Replace stale cached values in either direction and persist the fresh snapshot.
+            total = latest
+            prefs.edit().putLong(totalCacheKey(todayKey), latest).apply()
         }
     }
     Text(
