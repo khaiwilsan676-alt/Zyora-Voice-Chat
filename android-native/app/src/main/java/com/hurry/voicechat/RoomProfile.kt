@@ -793,7 +793,7 @@ fun RoomProfile(
                         )
                         NativeAvatarFrameOverlay(
                             userId = user.accountId.orEmpty().ifBlank { user.uid.orEmpty().ifBlank { user.id.orEmpty() } },
-                            modifier = Modifier.requiredSize(92.dp).align(Alignment.Center).offset(y = 3.5.dp),
+                            modifier = Modifier.requiredSize(92.dp).align(Alignment.Center).offset(y = (-0.5).dp),
                             gemshineOffsetY = 4.dp,
                             ninjaNeoSizeAdjustment = (-2).dp,
                             gemshineSizeAdjustment = 5.dp,
