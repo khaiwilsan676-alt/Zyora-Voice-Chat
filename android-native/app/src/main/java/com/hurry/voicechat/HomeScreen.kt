@@ -308,8 +308,18 @@ fun HomeScreen(
         if (freshRows != null) followingRooms = freshRows
     }
     val checkInScope = rememberCoroutineScope()
-    var checkInDay by remember { mutableIntStateOf(1) }
-    var claimedToday by remember { mutableStateOf(false) }
+    val checkInPrefs = remember { context.getSharedPreferences("daily_checkin_cache", Context.MODE_PRIVATE) }
+    val checkInToday = remember {
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        }.format(java.util.Date())
+    }
+    var checkInDay by remember(checkInUserId) {
+        mutableIntStateOf(checkInPrefs.getInt("day:$checkInUserId", 1).coerceIn(1, 7))
+    }
+    var claimedToday by remember(checkInUserId) {
+        mutableStateOf(checkInPrefs.getString("date:$checkInUserId", "") == checkInToday)
+    }
     var checkInSubmitting by remember { mutableStateOf(false) }
 
     LaunchedEffect(checkInUserId) {
@@ -322,6 +332,8 @@ fun HomeScreen(
                 val connection = (java.net.URL("https://zyora-server.onrender.com/api/daily-checkin?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
+                    setRequestProperty("Cache-Control", "no-cache")
+                    useCaches = false
                 }
                 try {
                     if (connection.responseCode !in 200..299) error("Daily check-in unavailable")
@@ -331,6 +343,11 @@ fun HomeScreen(
         }.onSuccess { data ->
             checkInDay = data.optInt("currentDay", 1).coerceIn(1, 7)
             claimedToday = data.optBoolean("claimedToday", false)
+            val serverClaimDate = data.optString("claimedDate", "")
+            checkInPrefs.edit()
+                .putInt("day:$checkInUserId", checkInDay)
+                .putString("date:$checkInUserId", if (claimedToday) serverClaimDate else "")
+                .apply()
         }
     }
 
@@ -872,7 +889,7 @@ fun HomeScreen(
             isOpen = showDailyCheckIn,
             onClose = { showDailyCheckIn = false },
             currentDay = checkInDay,
-            onSignIn = {
+            onSignIn = { onResult ->
                 if (!checkInSubmitting && !claimedToday && checkInUserId.isNotBlank()) {
                     checkInSubmitting = true
                     checkInScope.launch {
@@ -920,11 +937,20 @@ fun HomeScreen(
                         result.onSuccess { response ->
                             checkInDay = response.optInt("day", checkInDay).coerceIn(1, 7)
                             claimedToday = true
+                            val claimedDate = response.optString("claimedDate", checkInToday)
+                            checkInPrefs.edit()
+                                .putInt("day:$checkInUserId", checkInDay)
+                                .putString("date:$checkInUserId", claimedDate)
+                                .apply()
+                            onResult(true)
                         }.onFailure {
-                            claimedToday = false
+                            // Keep any previously cached server-confirmed claim state.
+                            onResult(false)
                         }
                         checkInSubmitting = false
                     }
+                } else {
+                    onResult(false)
                 }
             },
             claimedToday = claimedToday || checkInSubmitting
