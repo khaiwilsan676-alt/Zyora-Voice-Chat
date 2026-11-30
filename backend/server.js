@@ -4972,7 +4972,7 @@ app.post("/api/daily-checkin", async (req, res) => {
         const expiresAt = grantedAt + durationDays * 24 * 60 * 60 * 1000;
         const { durationDays: _durationDays, ...inventoryItem } = item;
         await inventory.updateOne(
-          { userId, itemId: `${item.itemId}:${today}`, source: "daily_checkin", claimDate: today },
+          { userId, itemId: item.itemId, source: "daily_checkin", claimDate: today },
           {
             $setOnInsert: {
               ...inventoryItem,
