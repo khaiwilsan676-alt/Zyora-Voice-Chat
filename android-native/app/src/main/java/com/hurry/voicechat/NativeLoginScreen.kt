@@ -75,6 +75,7 @@ import java.net.URL
 import java.io.File
 
 private const val HURRY_API_BASE = "https://zyora-server-xhfp.onrender.com"
+private const val AUTH_API_BASE = "https://zyora-server-83kv.onrender.com"
 private const val HURRY_VIDEO = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/VID_20261031_074114_256_bsl~2.mp4"
 private const val HURRY_LOGO = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/logo.png"
 private const val GOOGLE_LOADING_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261031_215612.png"
@@ -961,7 +962,7 @@ private fun backendEmailAuth(context: android.content.Context, email: String, pa
     return postAuthJson("/api/auth/firebase", JSONObject().put("idToken", token))
 }
 private fun postAuthJson(path: String, payload: JSONObject): JSONObject {
-    val connection = (URL("$HURRY_API_BASE$path").openConnection() as HttpURLConnection).apply {
+    val connection = (URL("$AUTH_API_BASE$path").openConnection() as HttpURLConnection).apply {
         requestMethod = "POST"; connectTimeout = 15000; readTimeout = 20000; doOutput = true
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
     }
