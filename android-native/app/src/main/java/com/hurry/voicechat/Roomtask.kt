@@ -65,7 +65,7 @@ private fun parseNativeRoomTaskStatuses(response: JSONObject): Map<Int, NativeRo
 }
 
 private object NativeRoomTaskApi {
-    private const val BASE = "https://zyora-server-xhfp.onrender.com"
+    private const val BASE = "https://zyora-server-emo9.onrender.com"
 
     // MainActivity restores its local session before Firebase may finish restoring
     // its persisted user. Wait for Firebase's auth-state callback during that window.
