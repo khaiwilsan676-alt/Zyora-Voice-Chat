@@ -3093,6 +3093,18 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }.getOrNull()
     }
 
+    val fruitGameSocket = remember {
+        runCatching {
+            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+                transports = arrayOf("websocket")
+                reconnection = true
+                reconnectionAttempts = Int.MAX_VALUE
+                reconnectionDelay = 1000
+                reconnectionDelayMax = 5000
+            })
+        }.getOrNull()
+    }
+
     fun pendingWalletKey() = "queue_$walletUserId"
 
     suspend fun syncFruitWalletChanges(): Unit = walletSyncMutex.withLock {
