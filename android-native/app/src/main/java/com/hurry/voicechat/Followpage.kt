@@ -304,7 +304,7 @@ fun VisitorsPage(onBack:()->Unit, onOpenProfile:(RoomUser)->Unit = {}, onOpenCha
     
     DisposableEffect(myId,tab) {
         if(myId.isBlank()) return@DisposableEffect onDispose { }
-        val live=IO.socket(VISITOR_API,IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
+        val live=IO.socket(SocketIOConfig.BASE_URL,IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
         val listener=Emitter.Listener { args ->
             val event = args.firstOrNull() as? JSONObject
             val visitor = event?.optJSONObject("visitor")
