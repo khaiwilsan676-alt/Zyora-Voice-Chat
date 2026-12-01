@@ -3,6 +3,12 @@ package com.hurry.voicechat
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,8 +27,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -646,23 +658,16 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             }
         }
 
-        // ─── Floating Right-Corner Promo Icon (Shows on ALL Tabs, 140dp from Bottom) ───
-        AsyncImage(
-            model = FIRST_RECHARGE_FLOAT_ICON,
-            contentDescription = "First Recharge Package",
+        // ─── Floating Right-Corner Promo Icon (All Tabs, 140dp Bottom, Pulse + Shine) ───
+        FirstRechargeFloatingButton(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 10.dp, bottom = 140.dp)
-                .size(66.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { showFirstRechargePopup = true },
-            contentScale = ContentScale.Fit
+                .padding(end = 10.dp, bottom = 140.dp),
+            onClick = { showFirstRechargePopup = true }
         )
 
-        // ─── First Recharge Package Popup ───
+        // ─── First Recharge Package Popup (No Dim, No Cross Button) ───
         if (showFirstRechargePopup) {
             FirstRechargePackageDialog(
                 onDismiss = { showFirstRechargePopup = false },
@@ -716,6 +721,88 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
 }
 
 // ═══════════════════════════════════════════════════════
+// FLOATING BUTTON + CLEAN PNG-MASKED SHINE EFFECT
+// ═══════════════════════════════════════════════════════
+private fun Modifier.maskedDiagonalShine(
+    progress: Float,
+    alphaPeak: Float = 0.48f,
+    bandFraction: Float = 0.34f
+): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawWithContent
+        val band = (w * bandFraction).coerceAtLeast(24f)
+        val slant = h * 0.45f
+        val startX = -band
+        val endX = w + slant + band
+        val cx = startX + (endX - startX) * progress
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = alphaPeak * 0.22f),
+                    Color.White.copy(alpha = alphaPeak),
+                    Color.White.copy(alpha = alphaPeak * 0.22f),
+                    Color.Transparent
+                ),
+                start = Offset(cx - band * 0.5f, 0f),
+                end = Offset(cx + band * 0.5f, band * 0.45f)
+            ),
+            blendMode = BlendMode.SrcAtop
+        )
+    }
+
+@Composable
+private fun FirstRechargeFloatingButton(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "promoFloatAnim")
+    val pulseScale by infinite.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "promoPulse"
+    )
+    val shineProgress by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, delayMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "promoFloatShine"
+    )
+
+    AsyncImage(
+        model = FIRST_RECHARGE_FLOAT_ICON,
+        contentDescription = "First Recharge Package",
+        modifier = modifier
+            .size(68.dp)
+            .graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+            }
+            .maskedDiagonalShine(
+                progress = shineProgress,
+                alphaPeak = 0.52f,
+                bandFraction = 0.42f
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onClick() },
+        contentScale = ContentScale.Fit
+    )
+}
+
+// ═══════════════════════════════════════════════════════
 // FIRST RECHARGE PACKAGE POPUP
 // ═══════════════════════════════════════════════════════
 @Composable
@@ -726,224 +813,217 @@ private fun FirstRechargePackageDialog(
     // Entry reward video URL attached here while the card displays the Entry PNG image
     val entryRewardVideoUrl = remember { FIRST_RECHARGE_ENTRY_VIDEO }
 
+    val shineTransition = rememberInfiniteTransition(label = "btnShineAnim")
+    val btnShineProgress by shineTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, delayMillis = 1350, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "btnShineProgress"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.68f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onDismiss() },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.93f)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {}
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {}
-            ) {
-                // Background Card PNG (Text is already inside this PNG)
-                AsyncImage(
-                    model = FIRST_RECHARGE_BG_CARD,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.FillWidth
-                )
+            // Background Card PNG (Text is already inside this PNG)
+            AsyncImage(
+                model = FIRST_RECHARGE_BG_CARD,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
 
-                // Inner Content Overlay (4 Small Cards + Bottom Blue Button + Strikethrough Price)
-                BoxWithConstraints(Modifier.matchParentSize()) {
-                    if (maxHeight > 120.dp) {
-                        val sidePad = maxWidth * 0.145f
-                        val topPad = maxHeight * 0.34f
-                        val bottomPad = maxHeight * 0.08f
-                        val smallCardHeight = maxHeight * 0.195f
-                        val btnHeight = (maxHeight * 0.086f).coerceIn(42.dp, 54.dp)
+            // Inner Content Overlay (4 Tight Small Cards + Bottom Blue Shine Button + Strikethrough Price)
+            BoxWithConstraints(Modifier.matchParentSize()) {
+                if (maxHeight > 120.dp) {
+                    val sidePad = maxWidth * 0.122f
+                    val topPad = maxHeight * 0.352f
+                    val smallCardHeight = maxHeight * 0.214f
+                    val btnHeight = (maxHeight * 0.088f).coerceIn(44.dp, 54.dp)
 
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                start = sidePad,
+                                end = sidePad,
+                                top = topPad
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // 2x2 Tight Small Cards Grid
                         Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = sidePad,
-                                    end = sidePad,
-                                    top = topPad,
-                                    bottom = bottomPad
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            // 2x2 Small Cards Grid
-                            Column(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    // Card 1: Coins
-                                    FirstRechargeSmallCard(
-                                        iconUrl = FIRST_RECHARGE_COINS_IMG,
-                                        label = "Coins",
-                                        cardHeight = smallCardHeight,
-                                        modifier = Modifier.weight(1f),
-                                        valueContent = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                // Card 1: Coins
+                                FirstRechargeSmallCard(
+                                    iconUrl = FIRST_RECHARGE_COINS_IMG,
+                                    label = "Coins",
+                                    cardHeight = smallCardHeight,
+                                    iconScale = 1.18f,
+                                    modifier = Modifier.weight(1f),
+                                    valueContent = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "10.0k",
+                                                fontSize = 12.sp,
+                                                lineHeight = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(Color(0xFFEF4444))
+                                                    .padding(horizontal = 4.dp, vertical = 1.5.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = "10.0k",
-                                                    fontSize = 13.sp,
+                                                    text = "+10.0K",
+                                                    fontSize = 9.sp,
+                                                    lineHeight = 9.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White,
                                                     maxLines = 1
                                                 )
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(50))
-                                                        .background(Color(0xFFFDE047))
-                                                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = "+10.0k",
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = Color(0xFF422006),
-                                                        maxLines = 1
-                                                    )
-                                                }
                                             }
                                         }
-                                    )
+                                    }
+                                )
 
-                                    // Card 2: Frame
-                                    FirstRechargeSmallCard(
-                                        iconUrl = FIRST_RECHARGE_FRAME_IMG,
-                                        label = "Frame",
-                                        cardHeight = smallCardHeight,
-                                        modifier = Modifier.weight(1f),
-                                        valueContent = {
-                                            Text(
-                                                text = "x7 Days",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
-                                                maxLines = 1
-                                            )
-                                        }
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    // Card 3: Entry (Displays Image; Video URL stored in entryRewardVideoUrl)
-                                    FirstRechargeSmallCard(
-                                        iconUrl = FIRST_RECHARGE_ENTRY_IMG,
-                                        label = "Entry",
-                                        cardHeight = smallCardHeight,
-                                        modifier = Modifier.weight(1f),
-                                        videoUrl = entryRewardVideoUrl,
-                                        valueContent = {
-                                            Text(
-                                                text = "x3 Days",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
-                                                maxLines = 1
-                                            )
-                                        }
-                                    )
-
-                                    // Card 4: Tag
-                                    FirstRechargeSmallCard(
-                                        iconUrl = FIRST_RECHARGE_TAG_IMG,
-                                        label = "Tag",
-                                        cardHeight = smallCardHeight,
-                                        modifier = Modifier.weight(1f),
-                                        isWideBadge = true,
-                                        valueContent = {
-                                            Text(
-                                                text = "x7 Days",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
-                                                maxLines = 1
-                                            )
-                                        }
-                                    )
-                                }
+                                // Card 2: Frame
+                                FirstRechargeSmallCard(
+                                    iconUrl = FIRST_RECHARGE_FRAME_IMG,
+                                    label = "Frame",
+                                    cardHeight = smallCardHeight,
+                                    iconScale = 1.32f,
+                                    modifier = Modifier.weight(1f),
+                                    valueContent = {
+                                        Text(
+                                            text = "x7 Days",
+                                            fontSize = 13.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFDE047),
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
                             }
 
-                            // Bottom Recharge Button + Strikethrough Price
-                            Column(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.90f)
-                                        .height(btnHeight)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { onBuyClick() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AsyncImage(
-                                        model = FIRST_RECHARGE_BTN_IMG,
-                                        contentDescription = "Only ₹219.00",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.FillBounds
-                                    )
-                                    Text(
-                                        text = "Only ₹219.00",
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF0044FF),
-                                        maxLines = 1
-                                    )
-                                }
+                                // Card 3: Entry (Displays Image; Video URL stored in entryRewardVideoUrl)
+                                FirstRechargeSmallCard(
+                                    iconUrl = FIRST_RECHARGE_ENTRY_IMG,
+                                    label = "Entry",
+                                    cardHeight = smallCardHeight,
+                                    iconScale = 1.34f,
+                                    modifier = Modifier.weight(1f),
+                                    videoUrl = entryRewardVideoUrl,
+                                    valueContent = {
+                                        Text(
+                                            text = "x3 Days",
+                                            fontSize = 13.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFDE047),
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
 
-                                Text(
-                                    text = "20.00 $",
-                                    modifier = Modifier.padding(top = 3.dp),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    textDecoration = TextDecoration.LineThrough
+                                // Card 4: Tag
+                                FirstRechargeSmallCard(
+                                    iconUrl = FIRST_RECHARGE_TAG_IMG,
+                                    label = "Tag",
+                                    cardHeight = smallCardHeight,
+                                    modifier = Modifier.weight(1f),
+                                    isWideBadge = true,
+                                    valueContent = {
+                                        Text(
+                                            text = "x7 Days",
+                                            fontSize = 13.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFDE047),
+                                            maxLines = 1
+                                        )
+                                    }
                                 )
                             }
                         }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        // Bottom Blue Recharge Button with Smooth PNG-Masked Shine
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .height(btnHeight)
+                                .maskedDiagonalShine(
+                                    progress = btnShineProgress,
+                                    alphaPeak = 0.56f,
+                                    bandFraction = 0.28f
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onBuyClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = FIRST_RECHARGE_BTN_IMG,
+                                contentDescription = "Only ₹219.00",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.FillBounds
+                            )
+                            Text(
+                                text = "Only ₹219.00",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0044FF),
+                                maxLines = 1
+                            )
+                        }
+
+                        Text(
+                            text = "20.00 $",
+                            modifier = Modifier.padding(top = 2.dp),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.92f),
+                            textDecoration = TextDecoration.LineThrough
+                        )
                     }
                 }
-            }
-
-            // Close Button Below Card
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(1.2.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(50))
-                    .clickable { onDismiss() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "✕",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -955,6 +1035,7 @@ private fun FirstRechargeSmallCard(
     label: String,
     cardHeight: Dp,
     modifier: Modifier = Modifier,
+    iconScale: Float = 1.0f,
     isWideBadge: Boolean = false,
     videoUrl: String? = null,
     valueContent: @Composable () -> Unit
@@ -974,9 +1055,8 @@ private fun FirstRechargeSmallCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
@@ -988,25 +1068,35 @@ private fun FirstRechargeSmallCard(
                     model = iconUrl,
                     contentDescription = if (videoUrl != null) "$label ($videoUrl)" else label,
                     modifier = if (isWideBadge) {
-                        Modifier.fillMaxWidth(0.84f).heightIn(max = 28.dp)
+                        Modifier
+                            .fillMaxWidth(0.86f)
+                            .heightIn(max = 32.dp)
                     } else {
-                        Modifier.fillMaxSize(0.78f)
+                        Modifier
+                            .fillMaxSize(0.92f)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
                     },
                     contentScale = ContentScale.Fit
                 )
             }
 
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFFD1FAE5),
-                maxLines = 1
-            )
-
-            Spacer(Modifier.height(2.dp))
-
-            valueContent()
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.5.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFDCEBFF),
+                    maxLines = 1
+                )
+                valueContent()
+            }
         }
     }
 }
@@ -1194,7 +1284,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
