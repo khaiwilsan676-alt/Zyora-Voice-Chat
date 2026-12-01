@@ -1722,7 +1722,18 @@ private fun DragonBattleMainOverlay(
             })
         }.getOrNull()
     }
-    DisposableEffect(dragonWinnerSocket) {
+    val dragonGameSocket = remember {
+        runCatching {
+            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+                transports = arrayOf("websocket")
+                reconnection = true
+                reconnectionAttempts = Int.MAX_VALUE
+                reconnectionDelay = 1000
+                reconnectionDelayMax = 5000
+            })
+        }.getOrNull()
+    }
+    DisposableEffect(dragonGameSocket) {
         val onWinners = io.socket.emitter.Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val payloadRound = payload.optLong("round", -1L)
@@ -1746,22 +1757,22 @@ private fun DragonBattleMainOverlay(
             val dealt = dealDragonRoundCards(roundId)
             val winner = pickDragonWinner(dealt.first, dealt.second, dealt.third)
             val image = when (winner) { "A" -> DRAGON_A_IMAGE; "B" -> DRAGON_B_IMAGE; else -> DRAGON_C_IMAGE }
-            dragonWinnerSocket?.emit("game_round_result_update", JSONObject()
+            dragonGameSocket?.emit("game_round_result_update", JSONObject()
                 .put("game", "dragonbattle").put("round", roundId)
                 .put("winnerKey", winner).put("winnerImage", image))
         }
         val onConnect = io.socket.emitter.Emitter.Listener {
-            dragonWinnerSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", activeDragonRoundId))
+            dragonGameSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", activeDragonRoundId))
             publishCurrentDragonWinner()
         }
-        dragonWinnerSocket?.on("dragonbattle_top_winners_v2", onWinners)
-        dragonWinnerSocket?.on(Socket.EVENT_CONNECT, onConnect)
-        dragonWinnerSocket?.connect()
+        dragonGameSocket?.on("dragonbattle_top_winners_v2", onWinners)
+        dragonGameSocket?.on(Socket.EVENT_CONNECT, onConnect)
+        dragonGameSocket?.connect()
         onDispose {
-            dragonWinnerSocket?.off("dragonbattle_top_winners_v2", onWinners)
-            dragonWinnerSocket?.off(Socket.EVENT_CONNECT, onConnect)
-            dragonWinnerSocket?.disconnect()
-            dragonWinnerSocket?.close()
+            dragonGameSocket?.off("dragonbattle_top_winners_v2", onWinners)
+            dragonGameSocket?.off(Socket.EVENT_CONNECT, onConnect)
+            dragonGameSocket?.disconnect()
+            dragonGameSocket?.close()
         }
     }
 
@@ -2032,13 +2043,13 @@ private fun DragonBattleMainOverlay(
             activeDragonRoundId = sharedRoundId
             globalRoundWinners = emptyList()
             historyList = buildDeterministicDragonHistory(sharedRoundId)
-            dragonWinnerSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
+            dragonGameSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
 
             val dealt = dealDragonRoundCards(sharedRoundId)
             val winner = pickDragonWinner(dealt.first, dealt.second, dealt.third)
             val winnerImage = when (winner) { "A" -> DRAGON_A_IMAGE; "B" -> DRAGON_B_IMAGE; else -> DRAGON_C_IMAGE }
             roundCards = dealt
-            dragonWinnerSocket?.emit("game_round_result_update", JSONObject()
+            dragonGameSocket?.emit("game_round_result_update", JSONObject()
                 .put("game", "dragonbattle").put("round", sharedRoundId)
                 .put("winnerKey", winner).put("winnerImage", winnerImage))
 
@@ -2142,7 +2153,7 @@ private fun DragonBattleMainOverlay(
             roundWinAmount = prize
             if (prize > 0L) {
                 queueDragonWalletChange(prize, "win")
-                dragonWinnerSocket?.emit("dragonbattle_winner_update", JSONObject()
+                dragonGameSocket?.emit("dragonbattle_winner_update", JSONObject()
                     .put("round", sharedRoundId).put("accountId", dragonAccountId)
                     .put("name", dragonUserName).put("avatar", dragonUserAvatar).put("win", prize))
                 dragonWinnerSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
