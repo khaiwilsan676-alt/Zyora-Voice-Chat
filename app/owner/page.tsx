@@ -1563,7 +1563,7 @@ export default function StaffPanel() {
         // Always recover through the REST endpoint when Socket.IO timed out,
         // returned an error, or returned an empty snapshot.
         if (!rawUsers.length) {
-          const response = await fetch(apiUrl('/api/owner/users.xml'), {
+          const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
             headers: { Accept: 'application/xml' }
