@@ -116,11 +116,13 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            googleLoading = false
             loading = false
             error = "Google sign-in was cancelled. Please try again."
         } else {
             scope.launch {
                 loading = true
+                googleLoading = true
                 error = ""
                 try {
                     val user = withContext(Dispatchers.IO) { legacyGoogleBackendSignIn(context, result.data!!) }
@@ -133,7 +135,6 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         FirebaseAuth.getInstance().signOut()
                         return@launch
                     }
-                    googleLoading = true
                     withContext(Dispatchers.IO) { syncHurryUser(user, context) }
                     if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
                     context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
@@ -468,11 +469,14 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 // Google Button - Icon Left, Text Middle
                 Button(
                     onClick = {
+                        if (loading || googleLoading) return@Button
                         error = ""
                         scope.launch {
                             loading = true
                             try {
-                                val user = googleBackendSignIn(context)
+                                val user = googleBackendSignIn(context) {
+                                    googleLoading = true
+                                }
                                 val deviceLock = if (isOfficialAuthUser(user)) JSONObject().put("allowed", true) else withContext(Dispatchers.IO) { verifyDeviceGoogleAccount(user, context) }
                                 if (!deviceLock.optBoolean("allowed", false)) {
                                     registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
@@ -482,7 +486,6 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                     FirebaseAuth.getInstance().signOut()
                                     return@launch
                                 }
-                                googleLoading = true
                                 withContext(Dispatchers.IO) { syncHurryUser(user, context) }
                                 if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
                                 context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
@@ -511,7 +514,12 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth(0.96f).height(54.dp),
                     shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF222222)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF222222),
+                        disabledContainerColor = Color.White,
+                        disabledContentColor = Color(0xFF222222)
+                    ),
                     contentPadding = PaddingValues(horizontal = 20.dp) // Added padding for edges
                 ) {
                     Box(Modifier.fillMaxSize()) {
@@ -634,13 +642,26 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
         }
 
         if (googleLoading) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.18f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {},
+                contentAlignment = Alignment.Center
+            ) {
                 Column(
-                    Modifier.size(82.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.60f)),
+                    Modifier
+                        .width(82.dp)
+                        .height(88.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.60f)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    AsyncImage(model = GOOGLE_LOADING_IMAGE, contentDescription = null, modifier = Modifier.size(42.dp))
+                    AsyncImage(model = GOOGLE_LOADING_IMAGE, contentDescription = null, modifier = Modifier.size(39.dp))
                     Spacer(Modifier.height(0.1.dp))
                     CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 1.5.dp)
                 }
@@ -880,7 +901,10 @@ private fun rememberRegisteredGoogleAccount(user: JSONObject, context: android.c
         .apply()
 }
 
-private suspend fun googleBackendSignIn(context: android.content.Context): JSONObject {
+private suspend fun googleBackendSignIn(
+    context: android.content.Context,
+    onAccountPicked: () -> Unit = {}
+): JSONObject {
     val credentialManager = CredentialManager.create(context)
     val serverClientId = context.getString(R.string.default_web_client_id)
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId).build()
@@ -913,6 +937,8 @@ private suspend fun googleBackendSignIn(context: android.content.Context): JSONO
     } catch (_: GoogleIdTokenParsingException) {
         throw IllegalStateException("Could not read the Google sign-in response.")
     }
+
+    onAccountPicked()
 
     return withContext(Dispatchers.IO) {
         val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
