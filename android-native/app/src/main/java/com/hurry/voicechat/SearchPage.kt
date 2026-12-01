@@ -86,7 +86,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
     val searchCache = remember { mutableStateMapOf<String, List<SearchUserNative>>() }
     var requestId by remember { mutableIntStateOf(0) }
     val searchHandler = remember { Handler(Looper.getMainLooper()) }
-    val searchSocket = remember { runCatching { IO.socket("https://zyora-server-emo9.onrender.com") }.getOrNull() }
+    val searchSocket = remember { runCatching { IO.socket(SocketIOConfig.BASE_URL) }.getOrNull() }
     DisposableEffect(searchSocket) {
         searchSocket?.connect()
         onDispose {
