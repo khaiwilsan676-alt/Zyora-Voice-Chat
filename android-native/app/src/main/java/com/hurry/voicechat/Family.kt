@@ -65,6 +65,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import com.google.firebase.auth.FirebaseAuth
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -157,7 +158,7 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
     val prefs = remember { context.getSharedPreferences("hurry_user", Context.MODE_PRIVATE) }
     val authPrefs = remember { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
     val familyCreatorId = authPrefs.getString("accountId", "").orEmpty().ifBlank { authPrefs.getString("uid", "").orEmpty() }.ifBlank { authPrefs.getString("id", "").orEmpty() }
-    val familyAuthUid = authPrefs.getString("uid", "").orEmpty().ifBlank { familyCreatorId }
+    val familyAuthUid = FirebaseAuth.getInstance().currentUser?.uid?.takeIf { it.isNotBlank() } ?: authPrefs.getString("uid", "").orEmpty().ifBlank { familyCreatorId }
     val familyAuthId = authPrefs.getString("id", "").orEmpty().ifBlank { familyAuthUid }
     var view by remember { mutableStateOf("main") }
     var showRules by remember { mutableStateOf(false) }
@@ -321,7 +322,7 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                                         }
                                         null
                                     }
-                                }.getOrElse { "Could not create family. Please try again." }
+                                }.getOrElse { it.message?.takeIf { message -> message.isNotBlank() } ?: "Could not create family. Please try again." }
                             }
                             createBusy = false
                             if (result == null) {
