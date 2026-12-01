@@ -99,16 +99,22 @@ object SocialFollowApi {
             val normalized = org.json.JSONArray()
             for (i in 0 until sourceRows.length()) {
                 val row = sourceRows.optJSONObject(i) ?: continue
+                val profile = row.optJSONObject("profile") ?: row.optJSONObject("user") ?: row.optJSONObject("userData")
                 val id = row.optString("accountId").ifBlank { row.optString("uid").ifBlank { row.optString("id") } }
+                val imageKeys = listOf("image", "avatar", "dp", "photo", "photoURL", "photoUrl", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
+                val image = (imageKeys.asSequence().map { key -> row.optString(key).trim() } +
+                    imageKeys.asSequence().map { key -> profile?.optString(key).orEmpty().trim() })
+                    .firstOrNull { it.isNotBlank() && !it.equals("null", true) && !it.equals("undefined", true) }
+                    .orEmpty()
                 normalized.put(JSONObject()
                     .put("id", row.optString("id").ifBlank { id })
                     .put("uid", row.optString("uid").ifBlank { id })
                     .put("accountId", id)
-                    .put("name", row.optString("name", "User"))
-                    .put("image", row.optString("image"))
-                    .put("gender", row.optString("gender"))
-                    .put("country", row.optString("country"))
-                    .put("countryFlag", row.optString("countryFlag")))
+                    .put("name", row.optString("name").ifBlank { profile?.optString("name").orEmpty().ifBlank { "User" } })
+                    .put("image", image)
+                    .put("gender", row.optString("gender").ifBlank { profile?.optString("gender").orEmpty() })
+                    .put("country", row.optString("country").ifBlank { profile?.optString("country").orEmpty() })
+                    .put("countryFlag", row.optString("countryFlag").ifBlank { profile?.optString("countryFlag").orEmpty() }))
             }
             NativeIndexDatabase(context).saveProfile(key,JSONObject().put("rows",normalized).put("updatedAt",System.currentTimeMillis()))
             parseRows(normalized)
