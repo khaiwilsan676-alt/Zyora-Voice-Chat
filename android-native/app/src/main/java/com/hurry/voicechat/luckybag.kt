@@ -58,7 +58,7 @@ private fun luckyBagClaimImage(claim: JSONObject): String {
         ?: "")
     return when {
         value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png"
-        value.startsWith("/") -> "https://zyora-server-xhfp.onrender.com$value"
+        value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
         else -> value
     }
 }
@@ -86,7 +86,7 @@ fun LuckyBag(senderId: String, senderName: String, senderImage: String, roomId: 
         val remote = withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/room/" + encoded).openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/room/" + encoded).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 5000; readTimeout = 5000
                 }
                 try {
@@ -223,7 +223,7 @@ fun LuckyBag(senderId: String, senderName: String, senderImage: String, roomId: 
                                             .put("roomName", roomName)
                                             .put("amount", selectedCoins)
                                             .put("recipients", recipients)
-                                        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/send").openConnection() as HttpURLConnection).apply {
+                                        val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/send").openConnection() as HttpURLConnection).apply {
                                             requestMethod = "POST"
                                             connectTimeout = 12000
                                             readTimeout = 15000
