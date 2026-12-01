@@ -529,41 +529,18 @@ fun HomeScreen(
     }
     val dailyTopThreeAvatars = NativeLeaderboardAvatarCache.avatars
     LaunchedEffect(Unit) {
-        // Restore the last leaderboard avatar snapshot from device storage first,
-        // then reconcile it with the server without blocking the homepage.
+        // Start all three leaderboard avatar requests immediately after the first frame.
+        // Existing in-memory avatars remain visible while fresh data is fetched in parallel.
         withFrameNanos { }
         val cache = NativeLeaderboardAvatarCache
-        val categories = listOf("honour", "charm", "room")
-        val localDb = NativeIndexDatabase(context)
-        val cachedPayloads = withContext(Dispatchers.IO) {
-            categories.associateWith { category ->
-                runCatching { localDb.loadProfile("home_leaderboard_avatars:$category") }.getOrNull()
-            }
-        }
-        val now = System.currentTimeMillis()
-        cachedPayloads.forEach { (category, payload) ->
-            val rows = payload?.optJSONArray("avatars") ?: return@forEach
-            if (rows.length() >= 3) {
-                val avatars = (0 until 3).map { index -> rows.optString(index).orEmpty() }
-                if (cache.avatars[category].isNullOrEmpty()) {
-                    cache.avatars[category] = avatars
-                }
-            }
-        }
-        val diskCacheIsFresh = categories.all { category ->
-            val payload = cachedPayloads[category]
-            val updatedAt = payload?.optLong("updatedAt", 0L) ?: 0L
-            payload != null && now - updatedAt in 0 until 300_000L
-        }
-        val memoryCacheIsFresh = cache.avatars.size == 3 &&
-            now - cache.lastRefreshAt in 0 until 300_000L
-        if (diskCacheIsFresh || memoryCacheIsFresh || cache.refreshInFlight) return@LaunchedEffect
-
+        val cacheIsFresh = cache.avatars.size == 3 &&
+            System.currentTimeMillis() - cache.lastRefreshAt < 300_000L
+        if (cacheIsFresh || cache.refreshInFlight) return@LaunchedEffect
         cache.refreshInFlight = true
         var successfulCategories = 0
         try {
             kotlinx.coroutines.coroutineScope {
-                categories.forEach { category ->
+                listOf("honour", "charm", "room").forEach { category ->
                     launch(Dispatchers.IO) {
                         val avatars = runCatching {
                             val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/leaderboard?tab=$category&period=daily").openConnection() as java.net.HttpURLConnection).apply {
@@ -572,38 +549,20 @@ fun HomeScreen(
                                 setRequestProperty("Accept", "application/json")
                             }
                             try {
-                                connection.useCaches = false
-                                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-                                connection.setRequestProperty("Pragma", "no-cache")
                                 if (connection.responseCode !in 200..299) error("Leaderboard unavailable")
                                 val rows = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("leaderboard") ?: org.json.JSONArray()
-                                val rankedAvatars = (0 until minOf(3, rows.length())).map { index ->
+                                val rankedAvatars = (0 until 3).map { index ->
                                     val row = rows.optJSONObject(index)
                                     val image = row?.optString("image", "").orEmpty().trim()
                                     if (image.isBlank() || image == "null" || image == "undefined") ""
                                     else if (image.startsWith("http", true)) image else RAW + image.removePrefix("/")
                                 }
-                                if (rankedAvatars.none { it.isNotBlank() }) {
-                                    error("Leaderboard returned no usable avatar URLs")
-                                }
                                 // Rank 1 stays centred; rank 2 left; rank 3 right.
-                                val padded = rankedAvatars + List(3 - rankedAvatars.size) { "" }
-                                listOf(padded[1], padded[0], padded[2])
+                                listOf(rankedAvatars[1], rankedAvatars[0], rankedAvatars[2])
                             } finally { connection.disconnect() }
                         }.getOrNull()
                         if (avatars != null) {
-                            val updatedAt = System.currentTimeMillis()
-                            runCatching {
-                                localDb.saveProfile(
-                                    "home_leaderboard_avatars:$category",
-                                    org.json.JSONObject()
-                                        .put("avatars", org.json.JSONArray(avatars))
-                                        .put("updatedAt", updatedAt)
-                                )
-                            }
                             withContext(Dispatchers.Main) {
-                                // A successful server response replaces the local snapshot,
-                                // so changed/new avatar URLs are picked up automatically.
                                 cache.avatars[category] = avatars
                                 successfulCategories++
                             }
