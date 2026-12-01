@@ -866,7 +866,7 @@ private fun FirstRechargePackageDialog(
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // 2x2 Tight Small Cards Grid (Pulled toward each other so borders stick together)
+                        // 2x2 Tight Small Cards Grid (5dp closer horizontally across the middle)
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -884,7 +884,7 @@ private fun FirstRechargePackageDialog(
                                     cardHeight = smallCardHeight,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .offset(x = 4.dp),
+                                        .offset(x = 6.5.dp),
                                     valueContent = {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -925,7 +925,7 @@ private fun FirstRechargePackageDialog(
                                     cardHeight = smallCardHeight,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .offset(x = (-4).dp),
+                                        .offset(x = (-6.5).dp),
                                     valueContent = {
                                         Text(
                                             text = "x7 Days",
@@ -952,7 +952,7 @@ private fun FirstRechargePackageDialog(
                                     cardHeight = smallCardHeight,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .offset(x = 4.dp),
+                                        .offset(x = 6.5.dp),
                                     videoUrl = entryRewardVideoUrl,
                                     valueContent = {
                                         Text(
@@ -973,7 +973,7 @@ private fun FirstRechargePackageDialog(
                                     cardHeight = smallCardHeight,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .offset(x = (-4).dp),
+                                        .offset(x = (-6.5).dp),
                                     isWideBadge = true,
                                     valueContent = {
                                         Text(
@@ -989,13 +989,12 @@ private fun FirstRechargePackageDialog(
                             }
                         }
 
-                        Spacer(Modifier.height(6.dp))
-
-                        // Bottom Blue Recharge Button — Original PNG Aspect Ratio (No Squish) + Smooth Shine
+                        // Bottom Blue Recharge Button — Original PNG Aspect Ratio + Lifted Up + Smooth Shine
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(0.92f)
                                 .wrapContentHeight()
+                                .offset(y = (-4).dp)
                                 .maskedDiagonalShine(
                                     progress = btnShineProgress,
                                     alphaPeak = 0.56f,
@@ -1024,7 +1023,7 @@ private fun FirstRechargePackageDialog(
 
                         Text(
                             text = "20.00 $",
-                            modifier = Modifier.padding(top = 2.dp),
+                            modifier = Modifier.offset(y = (-10).dp),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White.copy(alpha = 0.92f),
@@ -1286,7 +1285,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
