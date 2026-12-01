@@ -284,7 +284,7 @@ fun HomeScreen(
             return@LaunchedEffect
         }
         val accountId = authPrefs.getString("accountId", "").orEmpty()
-        val socket = runCatching { IO.socket("https://zyora-server-xhfp.onrender.com") }.getOrNull()
+        val socket = runCatching { IO.socket("https://zyora-server-emo9.onrender.com") }.getOrNull()
             ?: return@LaunchedEffect
         val onConnect = io.socket.emitter.Emitter.Listener {
             socket.emit("register", JSONObject()
@@ -355,7 +355,7 @@ fun HomeScreen(
         val freshRows = withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
-                val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
+                val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/room-follows?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
                     setRequestProperty("Accept", "application/json")
@@ -414,7 +414,7 @@ fun HomeScreen(
             val data = runCatching {
                 withContext(Dispatchers.IO) {
                     val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
-                    val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/daily-checkin?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
+                    val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/daily-checkin?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
                         connectTimeout = 10000
                         readTimeout = 10000
                         setRequestProperty("Cache-Control", "no-cache")
@@ -600,7 +600,7 @@ fun HomeScreen(
                 listOf("honour", "charm", "room").forEach { category ->
                     launch(Dispatchers.IO) {
                         val avatars = runCatching {
-                            val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/leaderboard?tab=$category&period=daily").openConnection() as java.net.HttpURLConnection).apply {
+                            val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$category&period=daily").openConnection() as java.net.HttpURLConnection).apply {
                                 connectTimeout = 8_000
                                 readTimeout = 10_000
                                 setRequestProperty("Accept", "application/json")
@@ -978,7 +978,7 @@ fun HomeScreen(
                     checkInScope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
-                                val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/daily-checkin").openConnection() as java.net.HttpURLConnection).apply {
+                                val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/daily-checkin").openConnection() as java.net.HttpURLConnection).apply {
                                     requestMethod = "POST"
                                     doOutput = true
                                     connectTimeout = 12000
