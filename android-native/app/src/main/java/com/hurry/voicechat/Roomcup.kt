@@ -65,6 +65,7 @@ fun RoomDailyCupTotal(roomId: String) {
                     connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                     connection.setRequestProperty("Pragma", "no-cache")
                     connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                     try {
                         val status = connection.responseCode
                         if (status !in 200..299) null
@@ -122,6 +123,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
                 connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                 try {
                     if (connection.responseCode !in 200..299) null else {
                         val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
