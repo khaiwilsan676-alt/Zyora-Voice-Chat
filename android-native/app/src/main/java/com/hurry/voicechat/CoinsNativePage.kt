@@ -849,13 +849,12 @@ private fun FirstRechargePackageDialog(
                 contentScale = ContentScale.FillWidth
             )
 
-            // Inner Content Overlay (4 Tight Small Cards + Bottom Blue Shine Button + Strikethrough Price)
+            // Inner Content Overlay (4 Tight Small Cards + Original-Height Blue Shine Button + Strikethrough Price)
             BoxWithConstraints(Modifier.matchParentSize()) {
                 if (maxHeight > 120.dp) {
                     val sidePad = maxWidth * 0.122f
                     val topPad = maxHeight * 0.352f
                     val smallCardHeight = maxHeight * 0.214f
-                    val btnHeight = (maxHeight * 0.088f).coerceIn(44.dp, 54.dp)
 
                     Column(
                         modifier = Modifier
@@ -867,22 +866,25 @@ private fun FirstRechargePackageDialog(
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // 2x2 Tight Small Cards Grid
+                        // 2x2 Tight Small Cards Grid (Pulled toward each other so borders stick together)
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp)
                             ) {
                                 // Card 1: Coins
                                 FirstRechargeSmallCard(
                                     iconUrl = FIRST_RECHARGE_COINS_IMG,
                                     label = "Coins",
                                     cardHeight = smallCardHeight,
-                                    iconScale = 1.18f,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .offset(x = 4.dp),
                                     valueContent = {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -921,8 +923,9 @@ private fun FirstRechargePackageDialog(
                                     iconUrl = FIRST_RECHARGE_FRAME_IMG,
                                     label = "Frame",
                                     cardHeight = smallCardHeight,
-                                    iconScale = 1.32f,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .offset(x = (-4).dp),
                                     valueContent = {
                                         Text(
                                             text = "x7 Days",
@@ -937,16 +940,19 @@ private fun FirstRechargePackageDialog(
                             }
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = (-4).dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp)
                             ) {
                                 // Card 3: Entry (Displays Image; Video URL stored in entryRewardVideoUrl)
                                 FirstRechargeSmallCard(
                                     iconUrl = FIRST_RECHARGE_ENTRY_IMG,
                                     label = "Entry",
                                     cardHeight = smallCardHeight,
-                                    iconScale = 1.34f,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .offset(x = 4.dp),
                                     videoUrl = entryRewardVideoUrl,
                                     valueContent = {
                                         Text(
@@ -965,7 +971,9 @@ private fun FirstRechargePackageDialog(
                                     iconUrl = FIRST_RECHARGE_TAG_IMG,
                                     label = "Tag",
                                     cardHeight = smallCardHeight,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .offset(x = (-4).dp),
                                     isWideBadge = true,
                                     valueContent = {
                                         Text(
@@ -981,13 +989,13 @@ private fun FirstRechargePackageDialog(
                             }
                         }
 
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(6.dp))
 
-                        // Bottom Blue Recharge Button with Smooth PNG-Masked Shine
+                        // Bottom Blue Recharge Button — Original PNG Aspect Ratio (No Squish) + Smooth Shine
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(0.92f)
-                                .height(btnHeight)
+                                .wrapContentHeight()
                                 .maskedDiagonalShine(
                                     progress = btnShineProgress,
                                     alphaPeak = 0.56f,
@@ -1002,8 +1010,8 @@ private fun FirstRechargePackageDialog(
                             AsyncImage(
                                 model = FIRST_RECHARGE_BTN_IMG,
                                 contentDescription = "Only ₹219.00",
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.FillBounds
+                                modifier = Modifier.fillMaxWidth(),
+                                contentScale = ContentScale.FillWidth
                             )
                             Text(
                                 text = "Only ₹219.00",
@@ -1035,7 +1043,6 @@ private fun FirstRechargeSmallCard(
     label: String,
     cardHeight: Dp,
     modifier: Modifier = Modifier,
-    iconScale: Float = 1.0f,
     isWideBadge: Boolean = false,
     videoUrl: String? = null,
     valueContent: @Composable () -> Unit
@@ -1055,7 +1062,7 @@ private fun FirstRechargeSmallCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 10.dp),
+                .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -1069,15 +1076,10 @@ private fun FirstRechargeSmallCard(
                     contentDescription = if (videoUrl != null) "$label ($videoUrl)" else label,
                     modifier = if (isWideBadge) {
                         Modifier
-                            .fillMaxWidth(0.86f)
-                            .heightIn(max = 32.dp)
+                            .fillMaxWidth(0.84f)
+                            .heightIn(max = 28.dp)
                     } else {
-                        Modifier
-                            .fillMaxSize(0.92f)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            }
+                        Modifier.fillMaxSize(0.68f)
                     },
                     contentScale = ContentScale.Fit
                 )
@@ -1284,7 +1286,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
