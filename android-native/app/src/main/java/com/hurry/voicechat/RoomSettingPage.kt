@@ -129,6 +129,7 @@ private data class RoomThemeChoice(val id: String, val name: String, val image: 
 private data class NativeSettingMember(val accountId: String, val name: String, val image: String)
 
 private const val SETTINGS_API = "https://zyora-server-xhfp.onrender.com"
+private const val ROOM_SETTINGS_API = "https://zyora-room.onrender.com"
 private const val RAW_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
 private const val STORE_THEME_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 
@@ -206,7 +207,7 @@ private suspend fun saveRoomSettingsRemote(roomId: String, userId: String, data:
         .put("admin", JSONArray(data.admin))
         .put("isLocked", data.isLocked).put("roomPassword", data.roomPassword)
         .put("micMode", data.micMode)
-    val connection = (URL("$SETTINGS_API/api/rooms").openConnection() as HttpURLConnection).apply {
+    val connection = (URL("$ROOM_SETTINGS_API/api/rooms").openConnection() as HttpURLConnection).apply {
         requestMethod = "PUT"
         connectTimeout = 20000
         readTimeout = 25000
@@ -279,7 +280,7 @@ fun RoomSettingPage(
         val refreshed = withContext(Dispatchers.IO) {
             runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomOwnerId, "UTF-8")
-                val connection = (URL("$SETTINGS_API/api/room-follows?roomId=$encodedRoom").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("$ROOM_SETTINGS_API/api/room-follows?roomId=$encodedRoom").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                     setRequestProperty("Accept", "application/json")
@@ -929,7 +930,7 @@ fun RoomSettingPage(
                                             val firebaseUser = FirebaseAuth.getInstance().currentUser ?: error("Please sign in again")
                                             val token = Tasks.await(firebaseUser.getIdToken(false), 30, TimeUnit.SECONDS).token
                                                 ?: error("Authentication token unavailable")
-                                            val connection = (URL("$SETTINGS_API/api/room/custom-themes").openConnection() as HttpURLConnection).apply {
+                                            val connection = (URL("$ROOM_SETTINGS_API/api/room/custom-themes").openConnection() as HttpURLConnection).apply {
                                                 requestMethod = "POST"
                                                 connectTimeout = 15000
                                                 readTimeout = 30000
