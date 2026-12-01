@@ -461,9 +461,9 @@ private fun leaderboardShortName(name: String): String =
     if (name.length > 9) name.take(9) + "..." else name
 
 private fun leaderboardCoinText(value: Long): String = when {
-    value >= 1_000_000_000 -> String.format(Locale.US, "%.1fB", value / 1_000_000_000.0)
-    value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0)
-    value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0)
+    value >= 1_000_000_000 -> String.format(Locale.US, "%.1fB", value / 1_000_000_000.0).replace(".0B", "B")
+    value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0).replace(".0M", "M")
+    value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0).replace(".0K", "K")
     else -> value.toString()
 }
 
