@@ -655,7 +655,7 @@ fun RoomPage(
         withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val conn = (java.net.URL("https://zyora-room.onrender.com/api/rooms?roomId=$encoded").openConnection() as java.net.HttpURLConnection).apply { connectTimeout=10000; readTimeout=10000 }
+                val conn = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as java.net.HttpURLConnection).apply { connectTimeout=10000; readTimeout=10000 }
                 try {
                     if (conn.responseCode in 200..299) {
                         val root = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -664,7 +664,7 @@ fun RoomPage(
                         val rawRoomImage = sequenceOf("dp", "image", "roomDp", "Room dp", "roomImage", "imageUrl", "avatar", "photo").map { saved.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" && it != "/default-avatar.png" }.orEmpty()
                         val image = when {
                             rawRoomImage.startsWith("data:image/", true) ->
-                                "https://zyora-room.onrender.com/api/rooms/image?roomId=$encoded"
+                                "https://zyora-server-xhfp.onrender.com/api/rooms/image?roomId=$encoded"
                             rawRoomImage.isBlank() -> ""
                             rawRoomImage.startsWith("/") -> "https://zyora-server-xhfp.onrender.com$rawRoomImage"
                             else -> rawRoomImage
@@ -717,7 +717,7 @@ fun RoomPage(
         followedRoomUsers = withContext(Dispatchers.IO) {
             runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val connection = (java.net.URL("https://zyora-room.onrender.com/api/room-follows?roomId=$encodedRoom").openConnection() as java.net.HttpURLConnection).apply {
+                val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?roomId=$encodedRoom").openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
                     setRequestProperty("Accept", "application/json")
@@ -740,7 +740,7 @@ fun RoomPage(
         if (accountId.isBlank() || accountId == "guest") return@LaunchedEffect
         followed = withContext(Dispatchers.IO) {
             runCatching {
-                val url = java.net.URL("https://zyora-room.onrender.com/api/room-follows?userId=" + java.net.URLEncoder.encode(accountId, "UTF-8"))
+                val url = java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?userId=" + java.net.URLEncoder.encode(accountId, "UTF-8"))
                 val conn = (url.openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 8000 }
                 try {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -1199,7 +1199,7 @@ fun RoomPage(
         }
         // RoomPage stays composed while minimized, so its original socket is never
         // torn down or re-created merely because another page is shown.
-        val roomSocket = IO.socket("https://zyora-room.onrender.com", roomSocketOptions)
+        val roomSocket = IO.socket("https://zyora-server-xhfp.onrender.com", roomSocketOptions)
         roomSocketRef.value=roomSocket
         val mainHandler = Handler(Looper.getMainLooper())
         // Own room-scoped background work so requests cannot outlive this room instance.
@@ -1808,7 +1808,7 @@ fun RoomPage(
                 roomIoScope.launch {
                     val updated = runCatching {
                         val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                        val connection = (java.net.URL("https://zyora-room.onrender.com/api/room-follows?roomId=$encodedRoom").openConnection() as java.net.HttpURLConnection).apply {
+                        val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?roomId=$encodedRoom").openConnection() as java.net.HttpURLConnection).apply {
                             connectTimeout = 10000
                             readTimeout = 10000
                         }
@@ -2254,7 +2254,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                                                 runCatching {
                                                     val encodedUser = java.net.URLEncoder.encode(accountId, "UTF-8")
                                                     val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                                                    val url = if (next) java.net.URL("https://zyora-room.onrender.com/api/room-follows") else java.net.URL("https://zyora-room.onrender.com/api/room-follows?userId=$encodedUser&roomId=$encodedRoom")
+                                                    val url = if (next) java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows") else java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?userId=$encodedUser&roomId=$encodedRoom")
                                                     val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
                                                         requestMethod = if (next) "POST" else "DELETE"
                                                         connectTimeout = 8000
@@ -3278,7 +3278,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                         val result = runCatching {
                             val encodedUser=java.net.URLEncoder.encode(accountId,"UTF-8")
                             val encodedRoom=java.net.URLEncoder.encode(roomId,"UTF-8")
-                            val url=if(next) java.net.URL("https://zyora-room.onrender.com/api/room-follows") else java.net.URL("https://zyora-room.onrender.com/api/room-follows?userId=$encodedUser&roomId=$encodedRoom")
+                            val url=if(next) java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows") else java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?userId=$encodedUser&roomId=$encodedRoom")
                             val conn=(url.openConnection() as java.net.HttpURLConnection).apply {
                                 requestMethod=if(next) "POST" else "DELETE"
                                 connectTimeout=8000; readTimeout=8000
