@@ -1275,13 +1275,13 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
  // Protects only short local balance/queue merges; never held during HTTP.
  val walletStateMutex = remember(walletAccountId) { Mutex() }
   val walletSocket = remember(walletAccountId, walletAccountNumber) {
-   runCatching { IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+   runCatching { IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
     transports = arrayOf("websocket"); reconnection = true
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
   }
   val gameSocket = remember {
-   runCatching { IO.socket("https://zyora-server-emo9.onrender.com/game", IO.Options().apply {
+   runCatching { IO.socket(SocketIOConfig.GAME_URL, IO.Options().apply {
     transports = arrayOf("websocket"); reconnection = true
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
