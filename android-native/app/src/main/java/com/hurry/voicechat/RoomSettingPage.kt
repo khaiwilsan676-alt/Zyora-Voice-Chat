@@ -128,7 +128,7 @@ private fun writeRoomSettingsCache(context: Context, roomId: String, data: RoomS
 private data class RoomThemeChoice(val id: String, val name: String, val image: String, val expiresAt: Long = 0L)
 private data class NativeSettingMember(val accountId: String, val name: String, val image: String)
 
-private const val SETTINGS_API = "https://zyora-room.onrender.com"
+private const val SETTINGS_API = "https://zyora-server-xhfp.onrender.com"
 private const val RAW_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
 private const val STORE_THEME_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 
