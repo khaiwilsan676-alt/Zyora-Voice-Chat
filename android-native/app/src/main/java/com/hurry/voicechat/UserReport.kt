@@ -291,7 +291,7 @@ fun UserReport(
                                         .put("timestamp", timestamp)
                                     localIndexDb.saveUserReport(reportId, payload)
                                     runCatching {
-                                        val reportSocket = IO.socket("https://zyora-server-emo9.onrender.com")
+                                        val reportSocket = IO.socket(SocketIOConfig.BASE_URL)
                                         reportSocket.on(Socket.EVENT_CONNECT) {
                                             reportSocket.emit("user_report", payload, Ack {
                                                 reportSocket.disconnect()
