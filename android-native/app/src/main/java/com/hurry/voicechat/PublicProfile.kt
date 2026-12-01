@@ -1349,15 +1349,36 @@ fun PublicProfileScreen(
                                 avatarSaving = true
                                 coroutineScope.launch {
                                     try {
-                                        val ownerId = listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber)
-                                            .firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty()
+                                        // Always save the avatar against the authenticated canonical UID.
+                                        // accountId is a public number and must not be used as the MongoDB UID.
+                                        val ownerId = authPrefs.getString("uid", "").orEmpty().ifBlank {
+                                            listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber)
+                                                .firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty()
+                                        }
                                         if (ownerId.isBlank()) error("Account ID is missing. Please sign in again.")
+                                        val ownerAccountId = authPrefs.getString("accountId", "").orEmpty()
+                                            .ifBlank { targetUser?.accountId.orEmpty() }
                                         val hostedUrl = ProfilePersistence.uploadImageToMongoDB(savedUri, ownerId)
                                             ?: error("Photo upload failed. Check MongoDB image storage and try again.")
-                                        val fields = mapOf("image" to hostedUrl, "photo" to hostedUrl, "avatar" to hostedUrl)
-                                        if (!ProfilePersistence.save(targetUser, fields)) error("Photo uploaded but profile could not be saved. Please retry.")
+                                        val fields = mapOf(
+                                            "image" to hostedUrl, "photo" to hostedUrl,
+                                            "photoURL" to hostedUrl, "avatar" to hostedUrl,
+                                            "avatarUrl" to hostedUrl, "profileImageUrl" to hostedUrl
+                                        )
+                                        val saveTarget = TargetUser(
+                                            id = authPrefs.getString("id", "").orEmpty().ifBlank { ownerId },
+                                            uid = ownerId,
+                                            accountId = ownerAccountId
+                                        )
+                                        if (!ProfilePersistence.save(saveTarget, fields)) {
+                                            error("Photo uploaded but profile could not be saved. Please retry.")
+                                        }
                                         selectedAvatarUri = hostedUrl
-                                        ProfilePersistence.updateCache(context, profileCacheKeys, fields)
+                                        ProfilePersistence.updateCache(
+                                            context,
+                                            (profileCacheKeys + listOf(ownerId, ownerAccountId)).filter { it.isNotBlank() }.distinct(),
+                                            fields
+                                        )
                                         Toast.makeText(context, "Profile photo saved", Toast.LENGTH_SHORT).show()
                                     } catch (error: Throwable) {
                                         Toast.makeText(context, error.message ?: "Profile photo upload failed", Toast.LENGTH_LONG).show()
