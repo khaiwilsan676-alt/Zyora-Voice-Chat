@@ -107,47 +107,43 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId, period) {
+    LaunchedEffect(roomId, userId, period) {
         entries = emptyList()
         mine = null
         loading = true
         while (true) {
-            kotlinx.coroutines.delay(10_000)
-            refreshTick++
-        }
-    }
-    
-    LaunchedEffect(roomId, period, refreshTick) {
-        val data = withContext(Dispatchers.IO) { runCatching {
-            val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-            val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
-            val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 15_000
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-            connection.setRequestProperty("Pragma", "no-cache")
-            connection.setRequestProperty("Accept", "application/json")
-            try {
-                if (connection.responseCode !in 200..299) null else {
-                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                    fun parse(item: JSONObject) = CupEntry(
-                        item.optString("userId"), item.optString("name", "User"),
-                        item.optString("image"), item.optLong("coins"), item.optInt("rank")
-                    )
-                    val array = json.optJSONArray("leaderboard")
-                    (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it)?.let(::parse) } to
-                        json.optJSONObject("currentUser")?.let(::parse)
+            val data = withContext(Dispatchers.IO) { runCatching {
+                val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
+                val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
+                val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                connection.connectTimeout = 60_000
+                connection.readTimeout = 75_000
+                connection.useCaches = false
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+                connection.setRequestProperty("Pragma", "no-cache")
+                connection.setRequestProperty("Accept", "application/json")
+                try {
+                    if (connection.responseCode !in 200..299) null else {
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        fun parse(item: JSONObject) = CupEntry(
+                            item.optString("userId"), item.optString("name", "User"),
+                            item.optString("image"), item.optLong("coins"), item.optInt("rank")
+                        )
+                        val array = json.optJSONArray("leaderboard")
+                        (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it)?.let(::parse) } to
+                            json.optJSONObject("currentUser")?.let(::parse)
+                    }
+                } finally {
+                    connection.disconnect()
                 }
-            } finally {
-                connection.disconnect()
+            }.getOrNull() }
+            if (data != null) {
+                entries = data.first
+                mine = data.second
             }
-        }.getOrNull() }
-        if (data != null) {
-            entries = data.first
-            mine = data.second
+            loading = false
+            kotlinx.coroutines.delay(10_000)
         }
-        loading = false
     }
     
     val clock=remember{SimpleDateFormat("HH:mm",Locale.getDefault()).apply{timeZone=TimeZone.getTimeZone("GMT+05:30")}}
