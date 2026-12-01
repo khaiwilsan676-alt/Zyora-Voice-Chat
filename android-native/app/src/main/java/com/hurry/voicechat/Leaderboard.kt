@@ -423,8 +423,8 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
         val connection = (URL("https://zyora-server-xhfp.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000
-            readTimeout = 15000
+            connectTimeout = 60000
+            readTimeout = 75000
             useCaches = false
             setRequestProperty("Cache-Control", "no-cache, no-store")
             setRequestProperty("Pragma", "no-cache")
