@@ -389,8 +389,9 @@ private fun LeaderboardChromaImage(url: String, contentDescription: String?, mod
 private fun leaderboardAvatarUrl(image: String, raw: String): String =
     image.trim().let { value ->
         when {
-            value.isBlank() -> ""
+            value.isBlank() || value == "null" || value == "undefined" -> ""
             value.startsWith("http://", true) || value.startsWith("https://", true) -> value
+            value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
             else -> raw + value.removePrefix("/")
         }
     }
@@ -497,7 +498,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
 
     val topTitleGradient = Brush.horizontalGradient(
         colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
@@ -1019,7 +1020,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                 remainingUsers.forEachIndexed { index, user ->
                                     val i = index
                                     val resolvedAvatarUrl = leaderboardAvatarUrl(user.image, raw)
-                                        .ifBlank { raw + "default_avatar.png" }
+                                        .ifBlank { "https://zyora-server-emo9.onrender.com/default-avatar.png" }
 
                                     Row(
                                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp).clickable(enabled = tab != "room") { onOpenProfile(RoomUser(id = user.id, uid = user.id, accountId = user.id, name = user.name, image = user.image, gender = user.gender, country = user.country)) },
