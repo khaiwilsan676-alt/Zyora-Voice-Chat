@@ -3083,7 +3083,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val walletSocket = remember(walletUserId, walletAccountNumber) {
         runCatching {
-            IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+            IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
@@ -3095,7 +3095,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val fruitGameSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server-emo9.onrender.com/game", IO.Options().apply {
+            IO.socket(SocketIOConfig.GAME_URL, IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
