@@ -21,8 +21,17 @@ const ROOM_API_BASE = "https://zyora-server-emo9.onrender.com";
 const ownerUserImageUrl = (value: unknown): string => {
   const image = typeof value === "string" ? value.trim() : "";
   if (!image || image === "null" || image === "undefined") return "";
-  if (/^(data:|blob:|https?:\/\/)/i.test(image)) return image;
+  if (/^(data:|blob:)/i.test(image)) return image;
   if (image.startsWith("//")) return `https:${image}`;
+  if (/^https?:\/\//i.test(image)) {
+    try {
+      const parsed = new URL(image);
+      if (/^zyora-server(?:-[^.]+)?\.onrender\.com$/i.test(parsed.hostname)) {
+        return `${ROOM_API_BASE}${parsed.pathname}${parsed.search}${parsed.hash}`;
+      }
+      return image;
+    } catch { return image; }
+  }
   return `${ROOM_API_BASE}/${image.replace(/^\/+/, "")}`;
 };
 
@@ -701,7 +710,7 @@ function OwnerCustomRoomThemes({ ownerKey }: { ownerKey: string }) {
               <img src={item.image} alt={item.name} className="h-16 w-12 rounded-lg border border-slate-200 object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <img src={item.userAvatar || "/default-avatar.png"} alt={item.userName || "User"} className="h-8 w-8 rounded-full border border-slate-200 object-cover" />
+                  <img src={ownerUserImageUrl(item.userAvatar) || "/default-avatar.png"} alt={item.userName || "User"} className="h-8 w-8 rounded-full border border-slate-200 object-cover" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold text-slate-800">{item.userName || "User"} · {item.name}</p>
                     <p className="text-xs text-slate-500">ID: {item.userId} · {new Date(item.createdAt).toLocaleString()}</p>
@@ -952,8 +961,8 @@ export default function StaffPanel() {
             if (!response.ok) return;
             const data = await response.json();
             const user = (Array.isArray(data?.users) ? data.users : data?.user ? [data.user] : [])[0];
-            const avatar = String(user?.image || user?.dp || user?.photo || user?.photoURL || user?.photoUrl || user?.avatar || user?.avatarUrl || user?.profileImage || user?.profileImageUrl || user?.profile_image || user?.imageUrl || user?.picture || '').trim();
-            if (avatar && avatar !== '/default-avatar.png' && avatar !== 'null' && avatar !== 'undefined') profiles.set(accountId, avatar);
+            const avatar = ownerUserImageUrl(user?.image || user?.dp || user?.photo || user?.photoURL || user?.photoUrl || user?.avatar || user?.avatarUrl || user?.profileImage || user?.profileImageUrl || user?.profile_image || user?.imageUrl || user?.picture || '');
+            if (avatar && avatar !== '/default-avatar.png') profiles.set(accountId, avatar);
           } catch (error) {
             console.warn('Master wallet avatar refresh failed for', accountId, error);
           }
