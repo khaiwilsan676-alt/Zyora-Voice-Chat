@@ -137,7 +137,7 @@ function publicDiscoverPost(post) {
     authorAvatar: post.authorAvatar, authorGender: post.authorGender,
     text: post.text, createdAt: post.createdAt,
     images: (post.imagesBase64 || []).map((_, index) =>
-      `https://zyora-server-xhfp.onrender.com/api/discover-image/${encodeURIComponent(post.id)}/${index}`),
+      `https://zyora-server-emo9.onrender.com/api/discover-image/${encodeURIComponent(post.id)}/${index}`),
     likeCount: post.likedBy.size, likedBy: [...post.likedBy],
     comments: post.comments.slice(-500)
   };
@@ -1459,7 +1459,7 @@ app.post("/api/upload-image", async (req, res) => {
       $set: { ownerId: userId, folder, contentType: match[1], data: bytes.toString("base64"), size: bytes.length, updatedAt: Date.now() },
       $setOnInsert: { createdAt: Date.now() }
     }, { upsert: true });
-    const url = "https://zyora-server-xhfp.onrender.com/api/profile-image?id=" + encodeURIComponent(mediaId) + "&v=" + Date.now();
+    const url = "https://zyora-server-emo9.onrender.com/api/profile-image?id=" + encodeURIComponent(mediaId) + "&v=" + Date.now();
     if (folder === "user-dp" && db) {
       const avatarFields = { image: url, avatar: url, photo: url, imageUrl: url, profileImageUrl: url, imageUpdatedAt: new Date().toISOString(), updatedAt: Date.now() };
       await db.collection("users").updateOne({ $or: [{ uid: userId }, { id: userId }, { appLongId: userId }, { accountId: userId }, { accountNumber: userId }, { displayUserNumber: userId }] },
