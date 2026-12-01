@@ -399,8 +399,8 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     var showPaymentSheet by remember { mutableStateOf(false) }
     var showPayUsingSheet by remember { mutableStateOf(false) }
     var selectedPrice by remember { mutableStateOf(100) }
-    var selectedCoins by remember { mutableStateOf(1_000_000L) }
-    var selectedBonus by remember { mutableStateOf(30_000L) }
+    var selectedCoins by remember { mutableStateOf(700_000L) }
+    var selectedBonus by remember { mutableStateOf(0L) }
     var showDetails by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(walletUserId) {
@@ -673,8 +673,8 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                 onDismiss = { showFirstRechargePopup = false },
                 onBuyClick = {
                     selectedPrice = 219
-                    selectedCoins = 10_000L
-                    selectedBonus = 10_000L
+                    selectedCoins = 700_000L
+                    selectedBonus = 150_000L
                     showFirstRechargePopup = false
                     showPaymentSheet = true
                 }
@@ -891,7 +891,7 @@ private fun FirstRechargePackageDialog(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
-                                                text = "10.0k",
+                                                text = "700k",
                                                 fontSize = 12.sp,
                                                 lineHeight = 13.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -906,7 +906,7 @@ private fun FirstRechargePackageDialog(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = "+10.0K",
+                                                    text = "+150K",
                                                     fontSize = 9.sp,
                                                     lineHeight = 9.sp,
                                                     fontWeight = FontWeight.Bold,
@@ -1008,12 +1008,12 @@ private fun FirstRechargePackageDialog(
                         ) {
                             AsyncImage(
                                 model = FIRST_RECHARGE_BTN_IMG,
-                                contentDescription = "Only ₹219.00",
+                                contentDescription = "Only $0.99",
                                 modifier = Modifier.fillMaxWidth(),
                                 contentScale = ContentScale.FillWidth
                             )
                             Text(
-                                text = "Only ₹219.00",
+                                text = "Only $0.99",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color(0xFF0044FF),
@@ -1169,15 +1169,15 @@ private fun CoinsContent(onBuy: (Int, Long, Long) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val cardModifier = Modifier.weight(1f)
-            Pack("1,000,000", "₹ 100", "+Bounce 30,000", cardModifier) { onBuy(100, 1_000_000L, 30_000L) }
-            Pack("2,000,000", "₹ 200", "+Bounce 60,000", cardModifier) { onBuy(200, 2_000_000L, 60_000L) }
-            Pack("5,000,000", "₹ 500", "+Bounce 150,000", cardModifier) { onBuy(500, 5_000_000L, 150_000L) }
+            Pack("7,00,000", "₹100", cardModifier) { onBuy(100, 700_000L, 0L) }
+            Pack("20,93,000", "₹299", cardModifier) { onBuy(299, 2_093_000L, 0L) }
+            Pack("34,93,000", "₹499", cardModifier) { onBuy(499, 3_493_000L, 0L) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val cardModifier = Modifier.weight(1f)
-            Pack("8,000,000", "₹ 800", "+Bounce 240,000", cardModifier) { onBuy(800, 8_000_000L, 240_000L) }
-            Pack("10,000,000", "₹ 1,000", "+Bounce 300,000", cardModifier) { onBuy(1000, 10_000_000L, 300_000L) }
-            Spacer(Modifier.weight(1f))
+            Pack("42,00,000", "₹600", cardModifier) { onBuy(600, 4_200_000L, 0L) }
+            Pack("56,00,000", "₹800", cardModifier) { onBuy(800, 5_600_000L, 0L) }
+            Pack("70,00,000", "₹1,000", cardModifier) { onBuy(1000, 7_000_000L, 0L) }
         }
     }
 }
@@ -1285,7 +1285,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -1585,35 +1585,44 @@ private fun PillTab(t: String, selected: Boolean, m: Modifier, onClick: () -> Un
 }
 
 @Composable
-private fun Pack(c: String, p: String, b: String, m: Modifier, onClick: () -> Unit) {
+private fun Pack(c: String, p: String, m: Modifier, onClick: () -> Unit) {
     Column(
         // Yahan par aspectRatio(1f) se badha kar aspectRatio(0.85f) kar diya hai card ki thodi height badhane ke liye
         m.fillMaxWidth().aspectRatio(0.85f)
             .clip(RoundedCornerShape(6.dp)).background(Color.White)
-            .clickable { onClick() }.padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .clickable { onClick() }.padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1st: Image
-        AsyncImage(RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png", null,
-            Modifier.size(32.dp), contentScale = ContentScale.Fit)
+        // 1st: Image (Top)
+        AsyncImage(
+            RAW_WALLET + "file_00000000b2d481fd8cd233482dbeb9ef.png",
+            null,
+            Modifier.size(38.dp),
+            contentScale = ContentScale.Fit
+        )
 
-        // 2nd: ₹ value in Grey Color
-        Text(if (p.trimStart().startsWith("₹")) p else "₹ $p",
-            Modifier.padding(top = 6.dp), fontSize = 14.sp,
-            color = Color(0xFF6B7280), fontWeight = FontWeight.Medium, lineHeight = 14.sp)
+        // 2nd: Coins Value (Ouper - Image ke turant niche)
+        Text(
+            c,
+            Modifier.padding(top = 6.dp),
+            fontSize = if (c.length >= 9) 15.sp else 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF111827),
+            lineHeight = if (c.length >= 9) 16.sp else 18.sp,
+            maxLines = 1
+        )
 
-        // 3rd: Bonus tag (+)
-        Text(b, Modifier.padding(top = 5.dp)
-            .background(Color(0xFFEF4444), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 3.dp),
-            fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold, lineHeight = 9.sp)
+        Spacer(Modifier.weight(1f))
 
-        // 4th: Coins value (bold)
-        Text(c, Modifier.padding(top = 6.dp),
-            fontSize = if (c == "10,000,000") 14.sp else 17.sp,
-            fontWeight = FontWeight.Bold, color = Color(0xFF111827),
-            lineHeight = if (c == "10,000,000") 15.sp else 17.sp)
+        // 3rd: ₹ Amount (Niche)
+        Text(
+            if (p.trimStart().startsWith("₹")) p else "₹$p",
+            fontSize = 14.sp,
+            color = Color(0xFF6B7280),
+            fontWeight = FontWeight.Medium,
+            lineHeight = 14.sp,
+            maxLines = 1
+        )
     }
 }
 
