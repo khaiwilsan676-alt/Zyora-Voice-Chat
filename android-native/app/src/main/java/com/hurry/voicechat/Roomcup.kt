@@ -41,7 +41,8 @@ private fun roomCupAvatarUrl(image: String): String {
             "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png"
         value.startsWith("http://", true) || value.startsWith("https://", true) ->
             value.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
-        value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
+        value.startsWith("/") || value.startsWith("uploads/", true) || value.startsWith("api/", true) ->
+            "https://zyora-server-emo9.onrender.com/" + value.removePrefix("/")
         value.startsWith("data:image/", true) -> value
         else -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + value.removePrefix("/")
     }
