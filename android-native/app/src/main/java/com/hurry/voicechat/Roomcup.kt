@@ -97,8 +97,8 @@ fun RoomDailyCupTotal(roomId: String) {
                 runCatching {
                     val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                     val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                    connection.connectTimeout = 60_000
-                    connection.readTimeout = 75_000
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 15_000
                     connection.useCaches = false
                     connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                     connection.setRequestProperty("Pragma", "no-cache")
@@ -154,8 +154,8 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                 val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
                 val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                connection.connectTimeout = 60_000
-                connection.readTimeout = 75_000
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 20_000
                 connection.useCaches = false
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
