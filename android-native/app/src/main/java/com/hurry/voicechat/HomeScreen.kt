@@ -284,7 +284,7 @@ fun HomeScreen(
             return@LaunchedEffect
         }
         val accountId = authPrefs.getString("accountId", "").orEmpty()
-        val socket = runCatching { IO.socket("https://zyora-server-emo9.onrender.com") }.getOrNull()
+        val socket = runCatching { IO.socket(SocketIOConfig.BASE_URL) }.getOrNull()
             ?: return@LaunchedEffect
         val onConnect = io.socket.emitter.Emitter.Listener {
             socket.emit("register", JSONObject()
