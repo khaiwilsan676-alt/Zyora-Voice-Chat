@@ -369,7 +369,7 @@ fun HelpFeedbackPage(onBack: () -> Unit = {}) {
                                                 timeout = 15000
                                                 reconnection = false
                                             }
-                                            val feedbackSocket = IO.socket("https://zyora-server-emo9.onrender.com", options)
+                                            val feedbackSocket = IO.socket(SocketIOConfig.BASE_URL, options)
                                             var finished = false
                                             fun finishSubmission(delivered: Boolean) {
                                                 if (finished) return
