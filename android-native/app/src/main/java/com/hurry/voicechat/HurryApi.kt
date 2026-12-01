@@ -7,8 +7,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val API_BASE = "https://zyora-server.onrender.com"
-private const val ROOM_API_BASE = "https://zyora-server.onrender.com"
+private const val API_BASE = "https://zyora-server-emo9.onrender.com"
+private const val ROOM_API_BASE = "https://zyora-server-emo9.onrender.com"
 
 data class RoomSyncResult(val rooms: List<HurryRoom>, val serverTime: Long)
 
