@@ -393,7 +393,8 @@ private fun leaderboardAvatarUrl(image: String, raw: String): String =
             value.isBlank() || value == "null" || value == "undefined" -> ""
             value.startsWith("http://", true) || value.startsWith("https://", true) ->
                 value.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
-            value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
+            value.startsWith("/") || value.startsWith("uploads/", true) || value.startsWith("api/", true) ->
+                "https://zyora-server-emo9.onrender.com/" + value.removePrefix("/")
             else -> raw + value.removePrefix("/")
         }
     }
@@ -518,7 +519,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownUserId = authPrefs.getString("userId", authPrefs.getString("id", "")).orEmpty()
     val ownName = authPrefs.getString("name", authPrefs.getString("displayName", "You")).orEmpty().ifBlank { "You" }
     val ownGender = authPrefs.getString("gender", "Male").orEmpty().ifBlank { "Male" }
-    val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
+    val ownAvatar = leaderboardAvatarUrl(authPrefs.getString("avatar", authPrefs.getString("image", "")).orEmpty(), raw)
+        .ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png" }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
     val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
