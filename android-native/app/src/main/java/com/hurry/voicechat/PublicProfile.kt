@@ -197,7 +197,7 @@ fun PublicProfileScreen(
     var liveRoomId by remember(targetPresenceId) { mutableStateOf("") }
     DisposableEffect(targetPresenceId) {
         if (targetPresenceId.isBlank()) return@DisposableEffect onDispose { }
-        val presenceSocket = IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
+        val presenceSocket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
@@ -2208,7 +2208,7 @@ fun PublicProfile(
                 db.saveProfile(key, JSONObject().put("visitors", next))
                 runCatching {
                     val payload = JSONObject().put("viewerId", visitorIdentity).put("profileId", viewedProfileIdentity)
-                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
+                    val connection = (URL("https://zyora-server-emo9.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; connectTimeout = 10000; readTimeout = 10000; doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     }
