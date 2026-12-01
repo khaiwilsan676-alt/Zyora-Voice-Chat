@@ -1275,13 +1275,13 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
  // Protects only short local balance/queue merges; never held during HTTP.
  val walletStateMutex = remember(walletAccountId) { Mutex() }
   val walletSocket = remember(walletAccountId, walletAccountNumber) {
-   runCatching { IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
+   runCatching { IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
     transports = arrayOf("websocket"); reconnection = true
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
   }
   val gameSocket = remember {
-   runCatching { IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+   runCatching { IO.socket("https://zyora-server-emo9.onrender.com/game", IO.Options().apply {
     transports = arrayOf("websocket"); reconnection = true
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
@@ -1398,7 +1398,7 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
      }
     }
     val encoded=java.net.URLEncoder.encode(walletUserId,"UTF-8")
-    val walletConnection=(URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply{
+    val walletConnection=(URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply{
      connectTimeout=12000;readTimeout=12000;setRequestProperty("Cache-Control","no-cache")
     }
     try{
@@ -1452,7 +1452,7 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
    }
    if(transactions.length()==0)return@withLock
    val response=withContext(Dispatchers.IO){
-    val connection=(URL("https://zyora-server-xhfp.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply{
+    val connection=(URL("https://zyora-server-emo9.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply{
      requestMethod="POST";connectTimeout=12000;readTimeout=20000;doOutput=true
      setRequestProperty("Content-Type","application/json; charset=utf-8")
      setRequestProperty("Cache-Control","no-cache")
