@@ -61,6 +61,8 @@ import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 // ✅ GLOBAL STATE
 object MusicPlaybackState {
@@ -82,6 +84,45 @@ private fun formatMusicDuration(ms: Long): String {
     val min = totalSec / 60
     val sec = totalSec % 60
     return "%02d:%02d".format(min, sec)
+}
+
+private fun saveTracksToPrefs(
+    prefs: android.content.SharedPreferences,
+    tracks: List<NativeMusicTrack>
+) {
+    val jsonArray = JSONArray()
+    tracks.forEach { track ->
+        val obj = JSONObject().apply {
+            put("id", track.id)
+            put("name", track.name)
+            put("url", track.url)
+            put("duration", track.duration)
+        }
+        jsonArray.put(obj)
+    }
+    prefs.edit()
+        .putString("tracks_cache", jsonArray.toString())
+        .putStringSet("uris", tracks.map { it.id }.toSet())
+        .apply()
+}
+
+private fun loadCachedTracks(prefs: android.content.SharedPreferences): List<NativeMusicTrack> {
+    val cachedJson = prefs.getString("tracks_cache", null) ?: return emptyList()
+    return runCatching {
+        val arr = JSONArray(cachedJson)
+        val list = ArrayList<NativeMusicTrack>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id")
+            val name = obj.optString("name")
+            val url = obj.optString("url")
+            val duration = obj.optLong("duration", 0L)
+            if (id.isNotBlank() && url.isNotBlank() && duration >= 1000L) {
+                list.add(NativeMusicTrack(id, name.ifBlank { "Music" }, url, duration))
+            }
+        }
+        list
+    }.getOrDefault(emptyList())
 }
 
 private fun queryDeviceMusic(context: android.content.Context): List<DeviceMusicItem> {
@@ -168,43 +209,72 @@ fun Fourgride(
 ) {
     val context = LocalContext.current
     val musicPrefs = remember { context.getSharedPreferences("zyora_phone_music", android.content.Context.MODE_PRIVATE) }
-    var musicTracks by remember { mutableStateOf(emptyList<NativeMusicTrack>()) }
+    var musicTracks by remember {
+        mutableStateOf(
+            MusicPlaybackState.playlist.ifEmpty { loadCachedTracks(musicPrefs) }
+        )
+    }
 
-    // Image wala dark greenish-charcoal background color (Fourgride + Music dono ke liye)
-    val sheetBgColor = Color(0xF5121824)
-    val closeBadgeBg = Color(0xFF232D29)
+    // Bottom sheet black with same transparency, Music page solid black (no transparent)
+    val sheetBgColor = Color(0xF5000000)
+    val musicPageBgColor = Color.Black
+    val closeBadgeBg = Color.White.copy(alpha = 0.10f)
     val subtitleColor = Color(0xFF8E9994)
-    val activePauseColor = Color(0xFF149B65)
+    val activePauseColor = Color.White
 
     LaunchedEffect(Unit) {
+        val cached = loadCachedTracks(musicPrefs)
+        val savedUris = musicPrefs.getStringSet("uris", emptySet()).orEmpty()
+        if (savedUris.isEmpty()) {
+            if (musicTracks.isNotEmpty()) musicTracks = emptyList()
+            return@LaunchedEffect
+        }
+        val cachedById = cached.associateBy { it.id }
+        val missingUris = savedUris.filter { it !in cachedById }
+        if (missingUris.isEmpty()) {
+            val ordered = cached.filter { it.id in savedUris }
+            if (musicTracks != ordered) musicTracks = ordered
+            return@LaunchedEffect
+        }
         musicTracks = withContext(Dispatchers.IO) {
-            musicPrefs.getStringSet("uris", emptySet()).orEmpty().mapNotNull { raw ->
-                runCatching {
-                    val uri = Uri.parse(raw)
-                    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    } ?: uri.lastPathSegment ?: "Music"
+            val deviceMap = queryDeviceMusic(context).associateBy { it.uri }
+            val result = mutableListOf<NativeMusicTrack>()
+            cached.filter { it.id in savedUris }.forEach { result.add(it) }
+            missingUris.forEach { raw ->
+                val fromMediaStore = deviceMap[raw]
+                if (fromMediaStore != null) {
+                    result.add(NativeMusicTrack(raw, fromMediaStore.name, raw, fromMediaStore.duration))
+                } else {
+                    runCatching {
+                        val uri = Uri.parse(raw)
+                        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: uri.lastPathSegment ?: "Music"
 
-                    if (name.endsWith(".vm", ignoreCase = true) || name.endsWith(".tmp", ignoreCase = true)) {
-                        return@runCatching null
-                    }
-
-                    val dur = runCatching {
-                        val mmr = MediaMetadataRetriever()
-                        try {
-                            mmr.setDataSource(context, uri)
-                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                        } finally {
-                            runCatching { mmr.release() }
+                        if (name.endsWith(".vm", ignoreCase = true) || name.endsWith(".tmp", ignoreCase = true)) {
+                            return@runCatching null
                         }
-                    }.getOrDefault(0L)
 
-                    if (dur < 1000L) return@runCatching null
+                        val dur = runCatching {
+                            val mmr = MediaMetadataRetriever()
+                            try {
+                                mmr.setDataSource(context, uri)
+                                mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            } finally {
+                                runCatching { mmr.release() }
+                            }
+                        }.getOrDefault(0L)
 
-                    val cleanName = name.substringBeforeLast('.').ifBlank { name }
-                    NativeMusicTrack(raw, cleanName, raw, dur)
-                }.getOrNull()
+                        if (dur < 1000L) return@runCatching null
+
+                        val cleanName = name.substringBeforeLast('.').ifBlank { name }
+                        NativeMusicTrack(raw, cleanName, raw, dur)
+                    }.getOrNull()?.let { result.add(it) }
+                }
             }
+            val finalTracks = result.distinctBy { it.id }
+            saveTracksToPrefs(musicPrefs, finalTracks)
+            finalTracks
         }
     }
     var showMusic by remember { mutableStateOf(false) }
@@ -215,7 +285,7 @@ fun Fourgride(
     var deviceMusicTracks by remember { mutableStateOf<List<DeviceMusicItem>>(emptyList()) }
     var addedDeviceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var deviceMusicLoading by remember { mutableStateOf(false) }
-    var musicDurations by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var musicDurations by remember { mutableStateOf>(emptyMap()) }
 
     val audioPermission = if (Build.VERSION.SDK_INT >= 33)
         Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -239,22 +309,27 @@ fun Fourgride(
 
     LaunchedEffect(showMusic, musicTracks.size) {
         if (showMusic && musicTracks.isNotEmpty()) {
-            val durations = withContext(Dispatchers.IO) {
-                musicTracks.associate { track ->
-                    val existing = track.duration
-                    val dur = if (existing > 0L) existing else runCatching {
-                        val mmr = MediaMetadataRetriever()
-                        try {
-                            mmr.setDataSource(context, Uri.parse(track.url))
-                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                        } finally {
-                            runCatching { mmr.release() }
-                        }
-                    }.getOrDefault(0L)
-                    track.id to dur
+            val missingDuration = musicTracks.any { it.duration <= 0L }
+            if (!missingDuration) {
+                musicDurations = musicTracks.associate { it.id to it.duration }
+            } else {
+                val durations = withContext(Dispatchers.IO) {
+                    musicTracks.associate { track ->
+                        val existing = track.duration
+                        val dur = if (existing > 0L) existing else runCatching {
+                            val mmr = MediaMetadataRetriever()
+                            try {
+                                mmr.setDataSource(context, Uri.parse(track.url))
+                                mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            } finally {
+                                runCatching { mmr.release() }
+                            }
+                        }.getOrDefault(0L)
+                        track.id to dur
+                    }
                 }
+                musicDurations = durations
             }
-            musicDurations = durations
         }
     }
 
@@ -390,7 +465,7 @@ fun Fourgride(
             MusicPlaybackState.isMusicPageOpen = false
             onClose()
         }
-        Box(Modifier.fillMaxSize().background(sheetBgColor)) {
+        Box(Modifier.fillMaxSize().background(musicPageBgColor)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Box(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                     IconButton(
@@ -487,7 +562,7 @@ fun Fourgride(
                                     )
                                 }
 
-                                // Right 1: Circular Cross (×) button (image jaisa exact)
+                                // Right 1: Circular Cross (×) button (white/10 circle)
                                 Box(
                                     modifier = Modifier
                                         .size(28.dp)
@@ -500,8 +575,9 @@ fun Fourgride(
                                                 MusicPlaybackState.isPlaying = false
                                                 MusicPlaybackState.currentTrack = null
                                             }
-                                            musicTracks = musicTracks.filterNot { it.id == track.id }
-                                            musicPrefs.edit().putStringSet("uris", musicTracks.map { it.id }.toSet()).apply()
+                                            val updated = musicTracks.filterNot { it.id == track.id }
+                                            musicTracks = updated
+                                            saveTracksToPrefs(musicPrefs, updated)
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -515,7 +591,7 @@ fun Fourgride(
 
                                 Spacer(modifier = Modifier.width(18.dp))
 
-                                // Right 2: Play / Pause button (image jaisa exact)
+                                // Right 2: Play / Pause button (white)
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -577,7 +653,7 @@ fun Fourgride(
 
     if (showDeviceMusic) {
         BackHandler(enabled = true) { showDeviceMusic = false }
-        Box(Modifier.fillMaxSize().background(sheetBgColor)) {
+        Box(Modifier.fillMaxSize().background(musicPageBgColor)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Box(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                     IconButton(onClick = { showDeviceMusic = false }, modifier = Modifier.align(Alignment.CenterStart)) {
@@ -619,7 +695,7 @@ fun Fourgride(
                                             val newTrack = NativeMusicTrack(device.uri, device.name, device.uri, device.duration)
                                             val updated = (musicTracks + newTrack).distinctBy { it.id }
                                             musicTracks = updated
-                                            musicPrefs.edit().putStringSet("uris", updated.map { it.id }.toSet()).apply()
+                                            saveTracksToPrefs(musicPrefs, updated)
                                             addedDeviceIds = addedDeviceIds + device.id
                                         }
                                     }
@@ -632,14 +708,15 @@ fun Fourgride(
                 val allAdded = deviceMusicTracks.isNotEmpty() && deviceMusicTracks.all { it.id in addedDeviceIds }
                 Button(
                     onClick = {
-                        val newTracks = deviceMusicTracks.filter { it.id !in addedDeviceIds }.map {
+                        val toAddDevices = deviceMusicTracks.filter { it.id !in addedDeviceIds }
+                        val newTracks = toAddDevices.map {
                             NativeMusicTrack(it.uri, it.name, it.uri, it.duration)
                         }
                         if (newTracks.isNotEmpty()) {
                             val updated = (musicTracks + newTracks).distinctBy { it.id }
                             musicTracks = updated
-                            musicPrefs.edit().putStringSet("uris", updated.map { it.id }.toSet()).apply()
-                            addedDeviceIds = addedDeviceIds + newTracks.map { it.id }
+                            saveTracksToPrefs(musicPrefs, updated)
+                            addedDeviceIds = addedDeviceIds + toAddDevices.map { it.id }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).height(50.dp),
