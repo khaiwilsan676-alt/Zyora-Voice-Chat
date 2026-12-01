@@ -58,7 +58,7 @@ fun RoomDailyCupTotal(roomId: String) {
             val latest = withContext(Dispatchers.IO) {
                 runCatching {
                     val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                    val connection = URL("https://room-cup-count.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                    val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                     connection.connectTimeout = 15_000
                     connection.readTimeout = 15_000
                     connection.useCaches = false
@@ -115,7 +115,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             val data = withContext(Dispatchers.IO) { runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                 val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
-                val connection = URL("https://room-cup-count.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 20_000
                 connection.useCaches = false
