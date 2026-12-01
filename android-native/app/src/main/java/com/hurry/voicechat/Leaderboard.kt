@@ -487,6 +487,7 @@ private fun leaderboardFlag(country: String): String = when (country.trim().lowe
 fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(RoomUser)->Unit = {}) {
     val context = LocalContext.current
     val avatarImageLoader = rememberLeaderboardAvatarImageLoader()
+    val leaderboardPrefs = remember(context) { context.getSharedPreferences("zyora_leaderboard_cache", android.content.Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(initialTab) }
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
@@ -519,16 +520,43 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
 
     LaunchedEffect(tab, period) {
-        // Live API is the only source for ranking totals; no local snapshot preload or persistence.
-        leaderboardRows = emptyList()
-        leaderboardEndsAt = 0L
+        val cacheKey = "rows_${tab}_${period}"
+        // Show the last successful snapshot immediately; refresh from the live server every 10s.
+        val cachedSnapshot = withContext(Dispatchers.IO) {
+            runCatching {
+                val array = org.json.JSONArray(leaderboardPrefs.getString(cacheKey, "[]") ?: "[]")
+                val rows = (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    ZyoraRank(
+                        id = item.optString("id"), name = item.optString("name", "User"),
+                        image = item.optString("image"), coins = item.optLong("coins"),
+                        country = item.optString("country"), gender = item.optString("gender"),
+                        level = item.optInt("level", 1)
+                    )
+                }
+                rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
+            }.getOrNull()
+        }
+        if (cachedSnapshot != null) {
+            leaderboardRows = cachedSnapshot.first
+            leaderboardEndsAt = cachedSnapshot.second
+        }
         while (true) {
             val latest = runCatching {
                 loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period)
             }.getOrNull()
-            if (latest != null) {
+            if (latest != null && (latest.rows.isNotEmpty() || cachedSnapshot?.first.isNullOrEmpty())) {
                 leaderboardRows = latest.rows
                 leaderboardEndsAt = latest.endsAt
+                withContext(Dispatchers.IO) {
+                    val array = org.json.JSONArray()
+                    latest.rows.forEach { row ->
+                        array.put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
+                            .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
+                    }
+                    leaderboardPrefs.edit().putString(cacheKey, array.toString())
+                        .putLong("ends_${tab}_${period}", latest.endsAt).apply()
+                }
             }
             delay(10000)
         }
