@@ -156,7 +156,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     val followScope = rememberCoroutineScope()
     DisposableEffect(visitorUserId) {
         if (visitorUserId.isBlank()) return@DisposableEffect onDispose { }
-        val socket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
+        val socket = IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
         val refresh: suspend () -> Unit = {
             SocialFollowApi.snapshot(context, visitorUserId, visitorUserId)?.let {
                 fansCount=it.followers; followingCount=it.followingCount; friendsCount=it.friends; followCountsReady=true
