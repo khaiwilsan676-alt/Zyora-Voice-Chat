@@ -2231,10 +2231,11 @@ export default function StaffPanel() {
                     ["Birthday", selectedManageUser.birthday || selectedManageUser.birthDate || ""],
                     ["Comment", selectedManageUser.comment || ""],
                     ["Avatar", selectedManageUser.image || ""],
-                    ["Gender Type", selectedManageUser.genderType ?? selectedManageUser.gender ?? ""],
+                    ["Gender", selectedManageUser.gender ?? selectedManageUser.genderType ?? selectedManageUser.sex ?? "—"],
+                    ["Coins", Number(selectedManageUser.coins ?? selectedManageUser.balance ?? 0).toLocaleString("en-IN")],
+                    ["Diamonds", Number(selectedManageUser.diamonds ?? 0).toLocaleString("en-IN")],
                     ["Position", selectedManageUser.position || selectedManageUser.role || "User"],
-                    ["State", selectedManageUser.accountStatus || selectedManageUser.state || "Active"],
-                    ...(selectedManageUser.coins !== undefined ? [["Seller Wallet Balance", Number(selectedManageUser.coins).toLocaleString("en-IN") + " Coins"]] : [])
+                    ["State", selectedManageUser.accountStatus || selectedManageUser.state || "Active"]
                   ].map(([label, value]) => (
                     <label key={label} className="block min-w-0 text-[11px] font-medium text-slate-600">
                       <span className="mb-1 block">{label}</span>
