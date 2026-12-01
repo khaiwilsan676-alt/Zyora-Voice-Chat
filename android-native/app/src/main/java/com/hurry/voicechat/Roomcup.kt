@@ -66,48 +66,44 @@ fun RoomDailyCupTotal(roomId: String) {
         }
     }
     LaunchedEffect(roomId, refresh) {
+        // Roll the visible counter at the IST calendar boundary even if Render is
+        // asleep or the network is temporarily unavailable. Do not wait for HTTP.
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }.format(Date())
+        if (todayKey != totalDayKey) {
+            totalDayKey = todayKey
+            total = prefs.getLong(totalCacheKey(todayKey), 0L)
+        }
         val latest = withContext(Dispatchers.IO) {
             runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                 val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                connection.connectTimeout = 3_000
-                connection.readTimeout = 5_000
-                // This endpoint is live contribution data. Never let an HTTP cache
-                // turn a stale/304 response into a zero-value replacement.
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
                 connection.useCaches = false
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
+                connection.setRequestProperty("Accept", "application/json")
                 try {
                     val status = connection.responseCode
-                    if (status == HttpURLConnection.HTTP_NOT_MODIFIED || status !in 200..299) null
+                    if (status !in 200..299) null
                     else {
                         val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                        // Server total includes every sender, not just the Top 20 leaderboard.
-                        json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+                        if (!json.has("totalRoomCoins") || json.isNull("totalRoomCoins")) null
+                        else json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
                     }
                 } finally {
                     connection.disconnect()
                 }
             }.getOrNull()
         }
-        // A failed/304 request is not a real zero. Also protect the displayed
-        // running daily total from a temporarily stale/partial response (for
-        // example, a response containing only the latest 305-coin gift).
-        // Permit a lower value only after the IST daily reset.
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-        }.format(Date())
-        if (todayKey != totalDayKey) {
-            totalDayKey = todayKey
-            // Load this IST day saved value; never carry yesterday total forward.
-            total = prefs.getLong(totalCacheKey(todayKey), 0L)
-        }
         if (latest != null) {
-            // Room Cup is a running daily contribution counter. A delayed or partial
-            // API snapshot must never roll back coins already confirmed in this IST day.
-            // The IST day-key reset above is the only point where the total may decrease.
-            total = maxOf(total, latest)
-            prefs.edit().putLong(totalCacheKey(todayKey), total).apply()
+            // API response is the complete MongoDB room/day snapshot. Use it as
+            // authoritative data so a genuine reset/correction can decrease too;
+            // maxOf() permanently pinned the display to stale high values.
+            total = latest
+            prefs.edit().putLong(totalCacheKey(todayKey), latest).apply()
         }
     }
     Text(
