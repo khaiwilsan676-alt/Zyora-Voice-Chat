@@ -35,7 +35,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
 
-private const val NEW_USER_API = "https://zyora-server-xhfp.onrender.com"
+private const val NEW_USER_API = "https://zyora-server-emo9.onrender.com"
 
 data class CountryData(val name: String, val dialCode: String, val code: String)
 
