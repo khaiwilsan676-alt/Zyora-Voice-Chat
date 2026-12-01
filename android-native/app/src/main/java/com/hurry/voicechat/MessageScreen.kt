@@ -387,7 +387,7 @@ fun PrivateMessageInboxSync() {
     DisposableEffect(authUid, accountId) {
         if (authUid.isBlank() || accountId.isBlank()) return@DisposableEffect onDispose { }
         val options = IO.Options().apply { transports = arrayOf("websocket"); reconnection = true; reconnectionAttempts = Int.MAX_VALUE }
-        val socket = IO.socket("https://zyora-server-emo9.onrender.com", options)
+        val socket = IO.socket(SocketIOConfig.BASE_URL, options)
         val mainHandler = Handler(Looper.getMainLooper())
         val incoming = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
@@ -521,7 +521,7 @@ fun MessageScreen(onChat: (String, String, String) -> Unit, embeddedSheet: Boole
     // to tear down and reconnect the socket, then re-request every peer's status.
     DisposableEffect(currentUserId) {
         if (currentUserId.isBlank()) return@DisposableEffect onDispose { }
-        val presenceSocket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+        val presenceSocket = IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
@@ -654,7 +654,7 @@ fun MessageScreen(onChat: (String, String, String) -> Unit, embeddedSheet: Boole
 
     DisposableEffect(currentUserId) {
         if (currentUserId.isBlank()) return@DisposableEffect onDispose { }
-        val inboxSocket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+        val inboxSocket = IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
@@ -1183,7 +1183,7 @@ fun NativeChatScreen(
             reconnectionDelay = 1000
             reconnectionDelayMax = 5000
         }
-        val chatSocket = IO.socket("https://zyora-server-emo9.onrender.com", opts)
+        val chatSocket = IO.socket(SocketIOConfig.BASE_URL, opts)
         directSocket = chatSocket
         val mainHandler = Handler(Looper.getMainLooper())
         val peerPresenceListener = Emitter.Listener { args ->
