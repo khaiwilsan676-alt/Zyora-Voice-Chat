@@ -427,7 +427,11 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
             readTimeout = 12000
         }
         try {
-            if (connection.responseCode !in 200..299) return@withContext ZyoraLeaderboardData(emptyList(), 0L)
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IllegalStateException("Leaderboard API failed (" + responseCode + "): " + errorBody.take(180))
+            }
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val array = root.optJSONArray("leaderboard")
             val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
