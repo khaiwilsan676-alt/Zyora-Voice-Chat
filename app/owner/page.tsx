@@ -1450,6 +1450,24 @@ export default function StaffPanel() {
   useEffect(() => {
     let isMounted = true;
 
+    const parseOwnerUsersXml = (xmlText: string): any[] => {
+      const document = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (document.querySelector('parsererror')) throw new Error('Invalid Owner users XML');
+      const readField = (field: Element): any => {
+        const type = field.getAttribute('type') || 'string';
+        if (type === 'null') return null;
+        if (type === 'array') return Array.from(field.children).map(readField);
+        if (type === 'object') return Object.fromEntries(Array.from(field.children).map(child => [child.getAttribute('name') || '', readField(child)]));
+        const value = field.textContent || '';
+        if (type === 'boolean') return value === 'true';
+        if (type === 'number') return Number(value || 0);
+        return value;
+      };
+      return Array.from(document.querySelectorAll('response > users > user')).map(user =>
+        Object.fromEntries(Array.from(user.children).map(field => [field.getAttribute('name') || '', readField(field)]))
+      );
+    };
+
     const loadRealUsers = async () => {
       try {
         setLoadingUsers(true);
@@ -1460,14 +1478,13 @@ export default function StaffPanel() {
         try {
           // MongoDB is the sole source of user membership. Always fetch a fresh
           // snapshot so a deleted record cannot survive in an in-memory cache.
-          const response = await fetch(apiUrl('/api/users'), {
+          const response = await fetch(apiUrl('/api/owner/users.xml'), {
             method: 'GET',
             cache: 'no-store',
-            headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' }
+            headers: { Accept: 'application/xml', 'Cache-Control': 'no-cache' }
           });
-          if (!response.ok) throw new Error(`Users API failed: ${response.status}`);
-          const apiData = await response.json();
-          rawUsers = Array.isArray(apiData?.users) ? apiData.users : [];
+          if (!response.ok) throw new Error(`Owner XML users API failed: ${response.status}`);
+          rawUsers = parseOwnerUsersXml(await response.text());
           fetchedList = rawUsers.map((u: any, index: number) => ({
             id: String(u._id || u.id || u.uid || index + 1),
             name: String(u.name || u.displayName || u.userName || 'User'),
@@ -1527,14 +1544,13 @@ export default function StaffPanel() {
         // Always recover through the REST endpoint when Socket.IO timed out,
         // returned an error, or returned an empty snapshot.
         if (!rawUsers.length) {
-          const response = await fetch(apiUrl('/api/users'), {
+          const response = await fetch(apiUrl('/api/owner/users.xml'), {
             method: 'GET',
             cache: 'no-store',
-            headers: { Accept: 'application/json' }
+            headers: { Accept: 'application/xml' }
           });
-          if (!response.ok) throw new Error(`Users API failed: ${response.status}`);
-          const apiData = await response.json();
-          rawUsers = Array.isArray(apiData?.users) ? apiData.users : [];
+          if (!response.ok) throw new Error(`Owner XML users API failed: ${response.status}`);
+          rawUsers = parseOwnerUsersXml(await response.text());
         }
         if (rawUsers.length) {
           fetchedList = rawUsers.map((u: any, index: number) => ({
