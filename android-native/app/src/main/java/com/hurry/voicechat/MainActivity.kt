@@ -327,7 +327,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val encoded = java.net.URLEncoder.encode(stableOwnerId, "UTF-8")
-                    val connection = (URL("https://zyora-room.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
+                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
                         connectTimeout = 10000
                         readTimeout = 10000
                     }
@@ -473,7 +473,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                 repeat(2) { attempt ->
                     if (result == null) {
                         result = runCatching {
-                            val connection = (URL("https://zyora-room.onrender.com/api/room-access").openConnection() as HttpURLConnection).apply {
+                            val connection = (URL("https://zyora-server-xhfp.onrender.com/api/room-access").openConnection() as HttpURLConnection).apply {
                                 requestMethod = "POST"
                                 connectTimeout = 15000
                                 readTimeout = 60000
@@ -551,7 +551,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
             val room = withContext(Dispatchers.IO) {
                 runCatching {
                     val encoded = java.net.URLEncoder.encode(targetRoomId, "UTF-8")
-                    val connection = (URL("https://zyora-room.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
+                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
                         connectTimeout = 8000
                         readTimeout = 8000
                         setRequestProperty("Accept", "application/json")
@@ -566,7 +566,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                             .orEmpty()
                         val image = when {
                             rawImage.startsWith("data:image/", true) || rawImage.isBlank() ->
-                                "https://zyora-room.onrender.com/api/rooms/image?roomId=$encoded"
+                                "https://zyora-server-xhfp.onrender.com/api/rooms/image?roomId=$encoded"
                             rawImage.startsWith("/") -> "https://zyora-server-xhfp.onrender.com$rawImage"
                             else -> rawImage
                         }
@@ -586,7 +586,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                     HurryRoom(
                         id = targetRoomId,
                         name = "Room",
-                        image = "https://zyora-room.onrender.com/api/rooms/image?roomId=" + encoded,
+                        image = "https://zyora-server-xhfp.onrender.com/api/rooms/image?roomId=" + encoded,
                         country = "",
                         accountId = targetRoomId
                     )
@@ -781,7 +781,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                                         .put("roomAdmin", it.accountId)
                                                         .put("message", it.name + "'s Room Notice")
                                                         .put("theme", "default")
-                                                    val connection = (URL("https://zyora-room.onrender.com/api/rooms").openConnection() as HttpURLConnection).apply {
+                                                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms").openConnection() as HttpURLConnection).apply {
                                                         requestMethod = "PUT"
                                                         connectTimeout = 10000
                                                         readTimeout = 10000
