@@ -1495,7 +1495,7 @@ fun NativeChatScreen(
         socketOptions.reconnectionDelay = 1000
         socketOptions.reconnectionDelayMax = 5000
         val officialSocket: Socket = IO.socket(
-            "https://zyora-server-emo9.onrender.com",
+            SocketIOConfig.BASE_URL,
             socketOptions
         )
 
