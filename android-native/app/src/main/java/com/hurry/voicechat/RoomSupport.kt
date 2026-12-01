@@ -169,7 +169,7 @@ fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit)
    cachePrefs.edit().putString(cacheKey,fresh.toString()).apply()
    loading=false
    while(true){
-    delay(60_000)
+    delay(15_000)
     try{
      val updated=roomSupportRequest("GET",token)
      data=parseRoomSupport(updated)
