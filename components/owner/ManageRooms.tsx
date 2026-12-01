@@ -5,7 +5,7 @@ import { Search } from 'lucide-react';
 import { apiUrl } from '@/src/lib/api';
 
 const ROOM_API_BASE = 'https://zyora-room.onrender.com';
-const ROOM_CUP_API_BASE = 'https://room-cup-count.onrender.com';
+const ROOM_CUP_API_BASE = 'https://leaderboard-xb7o.onrender.com';
 
 type RoomRecord = {
   id: string; name: string; dp: string; roomId: string; ownerId: string;
