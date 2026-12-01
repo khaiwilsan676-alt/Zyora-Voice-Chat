@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -526,7 +529,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                     }
                 }
 
-                // ─── Pill Tabs with Extra 30% Tag ───
+                // ─── Pill Tabs with Compact 3D Extra 30% Tag ───
                 Box(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 18.dp)
                 ) {
@@ -539,32 +542,69 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                         PillTab("Agent", tab == 2, Modifier.weight(1f)) { tab = 2 }
                     }
 
+                    val tagShape = RoundedCornerShape(
+                        topStart = 9.dp,
+                        topEnd = 9.dp,
+                        bottomEnd = 9.dp,
+                        bottomStart = 3.dp
+                    )
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(end = 12.dp)
-                            .offset(y = (-14).dp)
+                            .padding(end = 10.dp)
+                            .offset(y = (-8).dp)
+                            .height(18.dp)
+                            .shadow(
+                                elevation = 5.dp,
+                                shape = tagShape,
+                                ambientColor = Color(0xFF002299),
+                                spotColor = Color(0xFF001B80)
+                            )
+                            .clip(tagShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color(0xFF4F8BFF),
+                                    0.45f to Color(0xFF0055FF),
+                                    1.0f to Color(0xFF002EB8)
+                                )
+                            )
+                            .border(
+                                width = 0.8.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.65f),
+                                        Color(0xFF001C7A).copy(alpha = 0.8f)
+                                    )
+                                ),
+                                shape = tagShape
+                            )
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
                     ) {
+                        // Top glossy 3D highlight strip
                         Box(
                             Modifier
-                                .clip(
-                                    RoundedCornerShape(
-                                        topStart = 8.dp,
-                                        topEnd = 8.dp,
-                                        bottomEnd = 8.dp,
-                                        bottomStart = 2.dp
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.White.copy(alpha = 0.28f),
+                                        0.5f to Color.Transparent,
+                                        1.0f to Color.Black.copy(alpha = 0.14f)
                                     )
                                 )
-                                .background(Color(0xFF0044FF))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                "Extra 30%",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Extra 30%",
+                            color = Color.White,
+                            fontSize = 9.5.sp,
+                            lineHeight = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
                             )
-                        }
+                        )
                     }
                 }
 
@@ -1165,17 +1205,25 @@ private fun DetailsNativePage(type: String, onBack: () -> Unit) {
 // ═══════════════════════════════════════════════════════
 @Composable
 private fun CoinsContent(onBuy: (Int, Long, Long) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val cardModifier = Modifier.weight(1f)
             Pack("7,00,000", "₹100", cardModifier) { onBuy(100, 700_000L, 0L) }
             Pack("20,93,000", "₹299", cardModifier) { onBuy(299, 2_093_000L, 0L) }
-            Pack("34,93,000", "₹499", cardModifier) { onBuy(499, 3_493_000L, 0L) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val cardModifier = Modifier.weight(1f)
+            Pack("34,93,000", "₹499", cardModifier) { onBuy(499, 3_493_000L, 0L) }
             Pack("42,00,000", "₹600", cardModifier) { onBuy(600, 4_200_000L, 0L) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val cardModifier = Modifier.weight(1f)
             Pack("56,00,000", "₹800", cardModifier) { onBuy(800, 5_600_000L, 0L) }
             Pack("70,00,000", "₹1,000", cardModifier) { onBuy(1000, 7_000_000L, 0L) }
         }
@@ -1285,7 +1333,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -1587,40 +1635,44 @@ private fun PillTab(t: String, selected: Boolean, m: Modifier, onClick: () -> Un
 @Composable
 private fun Pack(c: String, p: String, m: Modifier, onClick: () -> Unit) {
     Column(
-        // Yahan par aspectRatio(1f) se badha kar aspectRatio(0.85f) kar diya hai card ki thodi height badhane ke liye
-        m.fillMaxWidth().aspectRatio(0.85f)
-            .clip(RoundedCornerShape(6.dp)).background(Color.White)
-            .clickable { onClick() }.padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        m.fillMaxWidth()
+            .height(82.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        // 1st: Image (Top)
-        AsyncImage(
-            RAW_WALLET + "file_00000000b2d481fd8cd233482dbeb9ef.png",
-            null,
-            Modifier.size(38.dp),
-            contentScale = ContentScale.Fit
-        )
+        // 1st Line: Image + Value
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AsyncImage(
+                RAW_WALLET + "file_00000000b2d481fd8cd233482dbeb9ef.png",
+                null,
+                Modifier.size(22.dp),
+                contentScale = ContentScale.Fit
+            )
+            Text(
+                text = c,
+                fontSize = if (c.length >= 9) 17.sp else 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF111827),
+                lineHeight = 20.sp,
+                maxLines = 1
+            )
+        }
 
-        // 2nd: Coins Value (Ouper - Image ke turant niche)
+        // 2nd Line: Amount
         Text(
-            c,
-            Modifier.padding(top = 6.dp),
-            fontSize = if (c.length >= 9) 15.sp else 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF111827),
-            lineHeight = if (c.length >= 9) 16.sp else 18.sp,
-            maxLines = 1
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        // 3rd: ₹ Amount (Niche)
-        Text(
-            if (p.trimStart().startsWith("₹")) p else "₹$p",
+            text = if (p.trimStart().startsWith("₹")) p else "₹$p",
+            modifier = Modifier.padding(top = 4.dp),
             fontSize = 14.sp,
-            color = Color(0xFF6B7280),
+            color = Color(0xFF4B5563),
             fontWeight = FontWeight.Medium,
-            lineHeight = 14.sp,
+            lineHeight = 16.sp,
             maxLines = 1
         )
     }
