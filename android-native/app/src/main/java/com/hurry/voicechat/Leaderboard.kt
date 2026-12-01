@@ -504,6 +504,7 @@ private fun leaderboardFlag(country: String): String = when (country.trim().lowe
 fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(RoomUser)->Unit = {}) {
     val context = LocalContext.current
     val avatarImageLoader = rememberLeaderboardAvatarImageLoader()
+    val leaderboardPrefs = remember(context) { context.getSharedPreferences("zyora_leaderboard_cache", android.content.Context.MODE_PRIVATE) }
     var tab by remember { mutableStateOf(initialTab) }
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
@@ -572,29 +573,55 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         ownRoomRank?.image?.let { leaderboardAvatarUrl(it, raw) }?.takeIf { it.isNotBlank() } ?: ownRoomAvatar
     } else ownAvatar
 
-    // Always refresh the selected leaderboard from the active server.
-    // The old one-time preload left process-wide snapshots stale forever after gifts.
+    // All nine leaderboards are fetched together once and retained in process memory.
+    // Tab/period switches only select an already-loaded snapshot; reopening the screen
+    // reuses the same snapshots instead of showing the full-screen loader again.
+    LaunchedEffect(Unit) {
+        val keys = listOf("honour", "charm", "room").flatMap { t ->
+            listOf("daily", "weekly", "monthly").map { p -> t to p }
+        }
+        val missing = keys.filter { LeaderboardSnapshotCache.data[it] == null }
+        if (missing.isNotEmpty()) {
+            val loaded = kotlinx.coroutines.coroutineScope {
+                missing.map { key ->
+                    async(Dispatchers.IO) {
+                        key to runCatching {
+                            loadZyoraLeaderboard(if (key.first == "honour") "rich" else key.first, key.second)
+                        }.getOrNull()
+                    }
+                }.map { it.await() }
+            }
+            loaded.forEach { (key, value) ->
+                if (value != null) LeaderboardSnapshotCache.data[key] = value
+            }
+        }
+        keys.forEach { key ->
+            val snapshot = LeaderboardSnapshotCache.data[key] ?: return@forEach
+            val cacheKey = "rows_${key.first}_${key.second}"
+            val json = org.json.JSONArray().apply {
+                snapshot.rows.forEach { row ->
+                    put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
+                        .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
+                }
+            }.toString()
+            withContext(Dispatchers.IO) {
+                leaderboardPrefs.edit().putString(cacheKey, json)
+                    .putLong("ends_${key.first}_${key.second}", snapshot.endsAt).apply()
+            }
+        }
+        val selected = LeaderboardSnapshotCache.data[tab to period]
+        if (selected != null) {
+            leaderboardRows = selected.rows
+            leaderboardEndsAt = selected.endsAt
+        }
+        leaderboardInitialLoadComplete = true
+    }
     LaunchedEffect(tab, period) {
-        leaderboardInitialLoadComplete = false
-        while (true) {
-            val key = tab to period
-            val cached = LeaderboardSnapshotCache.data[key]
-            if (cached != null) {
-                leaderboardRows = cached.rows
-                leaderboardEndsAt = cached.endsAt
-            }
-            val fresh = runCatching {
-                loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period)
-            }.getOrNull()
-            if (fresh != null) {
-                LeaderboardSnapshotCache.data[key] = fresh
-                leaderboardRows = fresh.rows
-                leaderboardEndsAt = fresh.endsAt
-            } else if (cached == null) {
-                leaderboardRows = emptyList()
-            }
+        val snapshot = LeaderboardSnapshotCache.data[tab to period]
+        if (snapshot != null) {
+            leaderboardRows = snapshot.rows
+            leaderboardEndsAt = snapshot.endsAt
             leaderboardInitialLoadComplete = true
-            delay(15_000L)
         }
     }
     LaunchedEffect(Unit) {
