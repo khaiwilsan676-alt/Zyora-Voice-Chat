@@ -115,7 +115,7 @@ fun RoomDailyCupTotal(roomId: String) {
                     connection.useCaches = false
                     connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                     connection.setRequestProperty("Pragma", "no-cache")
-                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("Accept", "application/xml")
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                     try {
                         val status = connection.responseCode
@@ -130,7 +130,7 @@ fun RoomDailyCupTotal(roomId: String) {
                 }.getOrNull()
             }
             if (latest != null) total = latest
-            kotlinx.coroutines.delay(5_000)
+            kotlinx.coroutines.delay(2_000)
         }
     }
     Text(
@@ -172,7 +172,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 connection.useCaches = false
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
-                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty("Accept", "application/xml")
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                 try {
                     if (connection.responseCode !in 200..299) null else {
@@ -189,7 +189,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 mine = data.second
             }
             loading = false
-            kotlinx.coroutines.delay(10_000)
+            kotlinx.coroutines.delay(2_000)
         }
     }
     
