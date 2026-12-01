@@ -1199,7 +1199,7 @@ fun RoomPage(
         }
         // RoomPage stays composed while minimized, so its original socket is never
         // torn down or re-created merely because another page is shown.
-        val roomSocket = IO.socket("https://zyora-room.onrender.com", roomSocketOptions)
+        val roomSocket = IO.socket("https://zyora-server-xhfp.onrender.com", roomSocketOptions)
         roomSocketRef.value=roomSocket
         val mainHandler = Handler(Looper.getMainLooper())
         // Own room-scoped background work so requests cannot outlive this room instance.
