@@ -197,7 +197,7 @@ fun PublicProfileScreen(
     var liveRoomId by remember(targetPresenceId) { mutableStateOf("") }
     DisposableEffect(targetPresenceId) {
         if (targetPresenceId.isBlank()) return@DisposableEffect onDispose { }
-        val presenceSocket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+        val presenceSocket = IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
             transports = arrayOf("websocket")
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
