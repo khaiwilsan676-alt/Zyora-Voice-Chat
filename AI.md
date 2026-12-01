@@ -2327,3 +2327,9 @@ Current documentation does not certify that all historical features are build-, 
 - `android-native/app/src/main/java/com/hurry/voicechat/DragonBattle.kt`: moved static PCM `AudioTrack` construction, writes, playback, and the 165–270 ms hold interval onto one dedicated single-thread sound-effects executor. The previous synchronous `Thread.sleep` ran on whichever thread invoked the sound method; when invoked from a Compose/UI callback it could freeze taps and animation frames for the duration.
 - AudioTrack cleanup now runs in `finally`, including interrupted playback, and the executor is shut down when the sound manager is released. Existing PCM samples, sound timing, volume/mute checks, game events, and visible UI are unchanged.
 - Verification pending: Android Gradle build, Dragon Battle card-flip/DHAM playback, rapid repeated sound triggers, and screen-exit cleanup on Android 6+ devices. This is a targeted fix, not a claim that every app-wide performance issue has been resolved.
+
+
+## 2026-12-01 — Native leaderboard and Store backend host alignment
+- Root cause: native `Leaderboard.kt` and `StorePage.kt` still called the retired/legacy `zyora-server.onrender.com` host while the current app API, Socket.IO client, and Room Cup use `zyora-server-xhfp.onrender.com`. Requests therefore went to a different backend deployment and could return stale or missing leaderboard/inventory data.
+- Updated only the leaderboard endpoint and both Store inventory endpoint calls to the current shared Zyora backend host. `Roomcup.kt` was already using the current host and was left unchanged. No UI, Redis configuration, endpoint paths, or data models were changed.
+- Status: **Implemented in repository**. Native build, Render health, and live device verification remain pending.
