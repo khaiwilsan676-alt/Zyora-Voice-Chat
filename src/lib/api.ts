@@ -1,6 +1,6 @@
 const API_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ||
-  "https://zyora-server-xhfp.onrender.com";
+  "https://zyora-server-emo9.onrender.com";
 
 export const apiUrl = (path: string) => {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
