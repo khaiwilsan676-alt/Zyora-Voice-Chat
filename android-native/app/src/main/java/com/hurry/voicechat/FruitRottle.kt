@@ -3569,7 +3569,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                 roundTotalBet += amount
                 playFruitChipClick()
                 triggerFruitBetCoins(fruitIndex, amount)
-                walletSocket?.emit(
+                fruitGameSocket?.emit(
                     "fruitrottle_bet_update",
                     JSONObject()
                         .put("round", betRound).put("fruitIndex", fruitIndex)
