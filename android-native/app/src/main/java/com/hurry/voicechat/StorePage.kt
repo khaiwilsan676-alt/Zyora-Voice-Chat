@@ -2228,6 +2228,50 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                             if (!wasAlreadyOwned) ownedIds.remove(item.id)
                                                             purchaseMessage = if (it.message?.contains("insufficient", ignoreCase = true) == true) "Insufficient balance" else it.message ?: "Purchase failed"
                                                         }
+                                                        // A 409 "Item already owned" can mean the server has a valid
+                                                        // inventory row that the initial screen snapshot did not load.
+                                                        // Re-read the authoritative inventory instead of leaving the
+                                                        // optimistic Buy state rolled back and the Bag apparently empty.
+                                                        if (result.exceptionOrNull()?.message?.contains("already owned", ignoreCase = true) == true) {
+                                                            val refreshedInventory = withContext(Dispatchers.IO) {
+                                                                runCatching {
+                                                                    val encoded = URLEncoder.encode(storeInventoryUserId, "UTF-8")
+                                                                    val c = (URL("https://zyora-server-emo9.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                                                                        connectTimeout = 15000
+                                                                        readTimeout = 15000
+                                                                        useCaches = false
+                                                                        setRequestProperty("Cache-Control", "no-cache, no-store")
+                                                                        setRequestProperty("Pragma", "no-cache")
+                                                                        setRequestProperty("Accept", "application/json")
+                                                                    }
+                                                                    try {
+                                                                        val code = c.responseCode
+                                                                        val stream = if (code in 200..299) c.inputStream else c.errorStream
+                                                                        val json = JSONObject(stream.bufferedReader().use { it.readText() })
+                                                                        if (code !in 200..299) error(json.optString("error", "Inventory refresh failed"))
+                                                                        json.optJSONArray("items") ?: JSONArray()
+                                                                    } finally {
+                                                                        c.disconnect()
+                                                                    }
+                                                                }
+                                                            }
+                                                            refreshedInventory.onSuccess { latestItems ->
+                                                                serverInventory = JSONArray(latestItems.toString())
+                                                                ownedIds.clear()
+                                                                equippedIds.clear()
+                                                                expiryById.clear()
+                                                                val now = System.currentTimeMillis()
+                                                                for (index in 0 until latestItems.length()) {
+                                                                    val ownedItem = latestItems.optJSONObject(index) ?: continue
+                                                                    val ownedItemId = ownedItem.optString("itemId")
+                                                                    val expiresAt = ownedItem.optLong("expiresAt")
+                                                                    if (ownedItemId.isBlank() || expiresAt <= now) continue
+                                                                    ownedIds.add(ownedItemId)
+                                                                    expiryById[ownedItemId] = expiresAt
+                                                                    if (ownedItem.optBoolean("equipped")) equippedIds.add(ownedItemId)
+                                                                }
+                                                            }
+                                                        }
                                                         purchaseBusy = false
                                                         purchaseItemId = null
                                                     }
