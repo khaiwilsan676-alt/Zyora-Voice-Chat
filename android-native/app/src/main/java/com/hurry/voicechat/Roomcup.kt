@@ -34,7 +34,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int)
+private data class CupEntry(val id:String,val name:String,val image:String,val gender:String,val level:Int,val coins:Long,val rank:Int)
 
 private fun formatCupCoins(value: Long): String {
     val amount = value.coerceAtLeast(0L).toDouble()
@@ -60,6 +60,8 @@ private fun parseRoomCupXml(xml: String): RoomCupXmlData {
     var id = ""
     var name = "User"
     var image = ""
+    var gender = ""
+    var level = 1
     var coins = 0L
     var rank = 0
     val value = StringBuilder()
@@ -70,7 +72,7 @@ private fun parseRoomCupXml(xml: String): RoomCupXmlData {
                 when (parser.name) {
                     "roomCup" -> total = parser.getAttributeValue(null, "totalRoomCoins")?.toLongOrNull() ?: 0L
                     "currentUser" -> inCurrentUser = true
-                    "entry" -> { id = ""; name = "User"; image = ""; coins = 0L; rank = 0 }
+                    "entry" -> { id = ""; name = "User"; image = ""; gender = ""; level = 1; coins = 0L; rank = 0 }
                 }
                 value.setLength(0)
             }
@@ -80,10 +82,12 @@ private fun parseRoomCupXml(xml: String): RoomCupXmlData {
                     "id" -> id = value.toString()
                     "name" -> name = value.toString().ifBlank { "User" }
                     "image" -> image = value.toString()
+                    "gender" -> gender = value.toString()
+                    "level" -> level = value.toString().toIntOrNull()?.coerceAtLeast(1) ?: 1
                     "coins" -> coins = value.toString().toLongOrNull() ?: 0L
                     "rank" -> rank = value.toString().toIntOrNull() ?: 0
                     "entry" -> {
-                        val entry = CupEntry(id, name, image, coins, rank)
+                        val entry = CupEntry(id, name, image, gender, level, coins, rank)
                         if (inCurrentUser) currentUser = entry else entries.add(entry)
                     }
                     "currentUser" -> inCurrentUser = false
