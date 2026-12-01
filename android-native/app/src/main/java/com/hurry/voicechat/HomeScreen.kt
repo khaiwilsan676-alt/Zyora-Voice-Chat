@@ -572,16 +572,23 @@ fun HomeScreen(
                                 setRequestProperty("Accept", "application/json")
                             }
                             try {
+                                connection.useCaches = false
+                                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+                                connection.setRequestProperty("Pragma", "no-cache")
                                 if (connection.responseCode !in 200..299) error("Leaderboard unavailable")
                                 val rows = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("leaderboard") ?: org.json.JSONArray()
-                                val rankedAvatars = (0 until 3).map { index ->
+                                val rankedAvatars = (0 until minOf(3, rows.length())).map { index ->
                                     val row = rows.optJSONObject(index)
                                     val image = row?.optString("image", "").orEmpty().trim()
                                     if (image.isBlank() || image == "null" || image == "undefined") ""
                                     else if (image.startsWith("http", true)) image else RAW + image.removePrefix("/")
                                 }
+                                if (rankedAvatars.none { it.isNotBlank() }) {
+                                    error("Leaderboard returned no usable avatar URLs")
+                                }
                                 // Rank 1 stays centred; rank 2 left; rank 3 right.
-                                listOf(rankedAvatars[1], rankedAvatars[0], rankedAvatars[2])
+                                val padded = rankedAvatars + List(3 - rankedAvatars.size) { "" }
+                                listOf(padded[1], padded[0], padded[2])
                             } finally { connection.disconnect() }
                         }.getOrNull()
                         if (avatars != null) {
