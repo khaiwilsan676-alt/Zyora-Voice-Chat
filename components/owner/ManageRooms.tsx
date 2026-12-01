@@ -4,8 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { apiUrl } from '@/src/lib/api';
 
-const ROOM_API_BASE = 'https://zyora-room.onrender.com';
-const ROOM_CUP_API_BASE = 'https://leaderboard-xb7o.onrender.com';
+const ROOM_API_BASE = 'https://zyora-server-xhfp.onrender.com';
+const ROOM_CUP_API_BASE = 'https://zyora-server-xhfp.onrender.com';
 
 type RoomRecord = {
   id: string; name: string; dp: string; roomId: string; ownerId: string;
