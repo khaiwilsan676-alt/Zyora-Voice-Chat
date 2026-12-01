@@ -16,6 +16,16 @@ import { apiUrl } from "@/src/lib/api";
 
 const ROOM_API_BASE = "https://zyora-server-emo9.onrender.com";
 
+// User DPs returned by the API may be server-relative paths. Resolve them
+// against the active Render backend, not the GitHub Pages/Owner Panel origin.
+const ownerUserImageUrl = (value: unknown): string => {
+  const image = typeof value === "string" ? value.trim() : "";
+  if (!image || image === "null" || image === "undefined") return "";
+  if (/^(data:|blob:|https?:\/\/)/i.test(image)) return image;
+  if (image.startsWith("//")) return `https:${image}`;
+  return `${ROOM_API_BASE}/${image.replace(/^\/+/, "")}`;
+};
+
 // ==============================================================
 // INDEXEDDB HELPERS
 // ==============================================================
@@ -1492,7 +1502,7 @@ export default function StaffPanel() {
             hurryId: String(u.accountId || u.accountNumber || u.displayAccountNumber || u.displayUserNumber || u["Account ID"] || u["Account Number"] || u.hurryId || u.zyoraId || u.publicUserId || u.id || u.uid || u.appLongId || u._id || '—'),
             email: String(u.email || u.gmail || u.emailPhone || u.emailAddress || '—'),
             role: String(u.role || 'NORMAL'),
-            image: [u.image, u.dp, u.photo, u.photoURL, u.photoUrl, u.avatar, u.avatarUrl, u.profileImage, u.profileImageUrl, u.profile_image, u.imageUrl, u.picture, u.profile?.image, u.profile?.avatar, u.profile?.photo, u.userData?.image, u.userData?.avatar].find((value: any) => typeof value === 'string' && value.trim() && value.trim() !== 'null' && value.trim() !== 'undefined')?.trim() || '',
+            image: ownerUserImageUrl([u.image, u.dp, u.photo, u.photoURL, u.photoUrl, u.avatar, u.avatarUrl, u.profileImage, u.profileImageUrl, u.profile_image, u.imageUrl, u.picture, u.profile?.image, u.profile?.avatar, u.profile?.photo, u.userData?.image, u.userData?.avatar].find((value: any) => typeof value === 'string' && value.trim() && value.trim() !== 'null' && value.trim() !== 'undefined')),
             longId: String(u.longId || u.longID || u.userLongId || u.accountId || u.accountNumber || u.displayAccountNumber || u.publicUserId || u.hurryId || '—'),
             appLongId: String(u.firebaseUid || u.firebaseUID || u.uid || '—'),
             vipId: String(u.vipId || u.vipID || u.vipUserId || u.vipAccountId || ''),
@@ -1638,7 +1648,7 @@ export default function StaffPanel() {
               currentUserId = String(parsed.uid || parsed.userId || currentUserId || '');
               currentUserName = String(parsed.name || parsed.displayName || parsed.userName || currentUserName || '');
               currentUserUsername = String(parsed.username || parsed.userName || '');
-              currentUserPhoto = String(parsed.image || parsed.dp || parsed.photoURL || parsed.photoUrl || parsed.avatar || parsed.avatarUrl || parsed.profileImage || currentUserPhoto || '');
+              currentUserPhoto = ownerUserImageUrl(parsed.image || parsed.dp || parsed.photoURL || parsed.photoUrl || parsed.avatar || parsed.avatarUrl || parsed.profileImage || currentUserPhoto || '');
               if (parsed.email || parsed.gmail) currentUserEmail = String(parsed.email || parsed.gmail);
             } catch (e) {}
           }
