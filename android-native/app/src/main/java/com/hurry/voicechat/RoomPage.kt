@@ -2189,6 +2189,13 @@ fun RoomPage(
                     modifier = Modifier.size(17.dp).clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
+                Text(
+                    text = activeRoomUsers.distinctBy { it.accountId }.count { it.accountId.isNotBlank() }.toString(),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
                 val trackWave = rememberInfiniteTransition(label = "online_user_track_wave")
                 val waveOne by trackWave.animateFloat(
                     initialValue = 0.25f, targetValue = 0.95f,
