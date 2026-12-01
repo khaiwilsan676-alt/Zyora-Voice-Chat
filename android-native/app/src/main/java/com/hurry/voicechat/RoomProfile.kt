@@ -103,30 +103,22 @@ internal suspend fun loadRoomProfileCountry(
     fallbackCountry: String = ""
 ): String {
     if (accountId.isBlank()) return fallbackCountry
-    val cached = runCatching { NativeIndexDatabase(context).loadProfile(accountId) }.getOrNull()
     val remote = runCatching {
         ProfilePersistence.load(TargetUser(
             id = accountId, uid = accountId, accountId = accountId,
             name = name, image = image, country = fallbackCountry
         ))
     }.getOrNull()
-    val merged = org.json.JSONObject(cached?.toString() ?: "{}")
-    remote?.let { profile ->
-        sequenceOf("flag", "countryName", "country", "countryCode", "country_code", "nationality", "location").forEach { key ->
-            val value = profile.optString(key, "").trim()
-            if (value.isNotBlank() && value != "null") merged.put(key, value)
-        }
-    }
     return sequenceOf(
-        merged.optString("country", ""),
-        merged.optString("countryName", ""),
-        merged.optString("countryCode", ""),
-        merged.optString("country_code", ""),
-        merged.optString("flag", ""),
-        merged.optString("nationality", ""),
-        merged.optString("location", ""),
+        remote?.optString("country", ""),
+        remote?.optString("countryName", ""),
+        remote?.optString("countryCode", ""),
+        remote?.optString("country_code", ""),
+        remote?.optString("flag", ""),
+        remote?.optString("nationality", ""),
+        remote?.optString("location", ""),
         fallbackCountry
-    ).map { it.trim() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
+    ).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
 }
 
 // --- Main RoomProfile Component ---
@@ -154,84 +146,43 @@ fun RoomProfile(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val profileCacheKeys = listOfNotNull(user.uid, user.id, user.accountId).filter { it.isNotBlank() }.distinct()
-    val profileCacheKey = profileCacheKeys.firstOrNull().orEmpty()
-    val cachedProfile = remember(profileCacheKeys) { val db = NativeIndexDatabase(context); profileCacheKeys.firstNotNullOfOrNull { db.loadProfile(it) } }
-    var loadedProfile by remember(profileCacheKeys) { mutableStateOf(cachedProfile) }
+    var loadedProfile by remember(profileCacheKeys) { mutableStateOf<org.json.JSONObject?>(null) }
 
-    var displayName by remember(user.uid, user.id, user.accountId, user.name, cachedProfile) { mutableStateOf(cachedProfile?.optString("name")?.takeIf { it.isNotBlank() && it != "null" } ?: user.name.ifBlank { "User" }) }
-    var displayImage by remember(user.uid, user.id, user.accountId, user.image, cachedProfile) { mutableStateOf(sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { key -> cachedProfile?.optString(key, "").orEmpty().trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: user.image) }
+    var displayName by remember(user.uid, user.id, user.accountId, user.name) { mutableStateOf(user.name.ifBlank { "User" }) }
+    var displayImage by remember(user.uid, user.id, user.accountId, user.image) { mutableStateOf(user.image) }
     val displayProfileImage = displayImage.trim().takeIf {
         it.isNotBlank() && it != "null" && it != "undefined" &&
             !it.equals("default-avatar.png", true) && !it.endsWith("/default-avatar.png", true)
     } ?: ZYORA_DEFAULT_AVATAR_URL
-    var displayGender by remember(user.uid, user.id, user.accountId, user.gender, cachedProfile) { mutableStateOf(cachedProfile?.optString("gender")?.takeIf { it.isNotBlank() && it != "null" } ?: user.gender) }
-    var displayAge by remember(user.uid, user.id, user.accountId, user.age, cachedProfile) { mutableIntStateOf(if (cachedProfile?.has("age") == true) cachedProfile.optInt("age", user.age) else user.age) }
-    var displayBio by remember(user.uid, user.id, user.accountId, user.bio, cachedProfile) { mutableStateOf(cachedProfile?.optString("bio")?.takeIf { it != "null" } ?: user.bio) }
-    var displayCountry by remember(user.uid, user.id, user.accountId, user.country, cachedProfile) { mutableStateOf(sequenceOf(cachedProfile?.optString("country", ""), cachedProfile?.optString("countryName", ""), cachedProfile?.optString("countryCode", ""), cachedProfile?.optString("country_code", ""), cachedProfile?.optString("flag", ""), user.country, user.countryCode, user.flag).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
+    var displayGender by remember(user.uid, user.id, user.accountId, user.gender) { mutableStateOf(user.gender) }
+    var displayAge by remember(user.uid, user.id, user.accountId, user.age) { mutableIntStateOf(user.age) }
+    var displayBio by remember(user.uid, user.id, user.accountId, user.bio) { mutableStateOf(user.bio) }
+    var displayCountry by remember(user.uid, user.id, user.accountId, user.country) { mutableStateOf(sequenceOf(user.country, user.countryCode, user.flag).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
 
-    LaunchedEffect(user.uid, user.id, user.accountId, profileCacheKeys) {
-        val profileDb = NativeIndexDatabase(context)
-        val cached = profileCacheKeys.firstNotNullOfOrNull { profileDb.loadProfile(it) }
+    LaunchedEffect(user.uid, user.id, user.accountId) {
         val remote = ProfilePersistence.load(TargetUser(
             id = user.id, uid = user.uid, accountId = user.accountId,
             name = user.name, photo = user.image, image = user.image,
             gender = user.gender, age = user.age, bio = user.bio, country = user.country, countryCode = user.countryCode
-        ))
-        if (cached == null && remote == null) return@LaunchedEffect
-
-        val merged = org.json.JSONObject(cached?.toString() ?: "{}")
-        if (cached == null && remote != null) {
-            val keys = remote.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                if (key !in setOf("name", "displayName", "userName", "image", "avatar", "profileImageUrl")) merged.put(key, remote.opt(key))
-            }
-        }
-        remote?.let { latest ->
-            sequenceOf("name", "displayName", "userName", "nickname", "image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture", "flag", "country", "countryName", "countryCode", "country_code", "nationality", "location").forEach { key ->
-                val value = latest.optString(key, "").trim()
-                val isPlaceholderName = key in setOf("name", "displayName", "userName", "nickname") && value.equals("User", ignoreCase = true)
-                val isPlaceholderAvatar = key in setOf("image", "avatar", "profileImageUrl") &&
-                    (value.endsWith("/default-avatar.png") || value == "default-avatar.png")
-                if (value.isNotBlank() && value != "null" && !isPlaceholderName && (!isPlaceholderAvatar || key == "image")) merged.put(key, value)
-            }
-            // Always refresh tag flags from the same remote profile source used by Public Profile.
-            // Cached profile data must not hide a newly assigned Seller tag.
-            sequenceOf("officialHeadTag", "officialTag", "adminTag", "serviceTag", "csTag", "hostTag", "isHost", "coinSellerTag", "coinSeller", "sellerTag", "vipTag", "premiumTag", "vipId", "vipIdDays", "vipIdAssignedAt", "vipIdExpiresAt", "vipIdBadge", "vipIdBadgeType", "ownerImageTag", "ownerImageTagExpiresAt").forEach { key ->
-                if (latest.has(key)) merged.put(key, latest.opt(key))
-            }
-            val sellerEnabled = latest.optBoolean("coinSellerTag", false) ||
-                latest.optBoolean("coinSeller", false) || latest.optBoolean("sellerTag", false)
-            if (latest.has("coinSellerTag") || latest.has("coinSeller") || latest.has("sellerTag")) {
-                merged.put("coinSellerTag", sellerEnabled)
-            }
-            if (latest.has("serviceTag") || latest.has("csTag")) {
-                merged.put("serviceTag", latest.optBoolean("serviceTag", false) || latest.optBoolean("csTag", false))
-            }
-        }
-        profileCacheKeys.forEach { profileDb.saveProfile(it, merged) }
-        loadedProfile = merged
-        remote?.let { latest -> sequenceOf("name", "displayName", "userName", "nickname").map { latest.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && !it.equals("User", ignoreCase = true) }?.let { displayName = it } }
-        remote?.let { latest ->
-            sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { latest.optString(it, "").trim() }
-                .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }?.takeIf { it != displayImage }?.let { displayImage = it }
-        }
-        sequenceOf("country", "countryName", "countryCode", "country_code", "nationality", "location").map { merged.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }?.let { displayCountry = it }
-        val stableDetails = merged
-        stableDetails?.optString("gender")?.takeIf { it.isNotBlank() && it != "null" }?.let { displayGender = it }
-        if (stableDetails?.has("age") == true) displayAge = stableDetails.optInt("age", displayAge)
-        stableDetails?.optString("bio")?.takeIf { it != "null" }?.let { displayBio = it }
+        )) ?: return@LaunchedEffect
+        loadedProfile = remote
+        sequenceOf("name", "displayName", "userName", "nickname").map { remote.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && !it.equals("User", ignoreCase = true) }?.let { displayName = it }
+        sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { remote.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }?.let { displayImage = it }
+        sequenceOf("country", "countryName", "countryCode", "country_code", "nationality", "location").map { remote.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }?.let { displayCountry = it }
+        remote.optString("gender").takeIf { it.isNotBlank() && it != "null" }?.let { displayGender = it }
+        if (remote.has("age")) displayAge = remote.optInt("age", displayAge)
+        remote.optString("bio").takeIf { it != "null" }?.let { displayBio = it }
     }
 
     val isCoreOfficialAccount = user.accountId == "100002" || user.accountId == "100003" || user.id == "100002" || user.id == "100003"
     val isRedOfficialAccount = user.accountId == "500001" || user.id == "500001"
     val is500002OfficialAccount = user.accountId in setOf("500002", "500003", "500004", "500005", "500005") || user.id in setOf("500002", "500003", "500004", "500005", "500005")
-    var adminTag by remember(user.adminTag, cachedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.adminTag == true || cachedProfile?.optBoolean("adminTag", false) == true) }
-    var officialTag by remember(user.officialTag, cachedProfile, isCoreOfficialAccount, isRedOfficialAccount, is500002OfficialAccount) { mutableStateOf(isCoreOfficialAccount || isRedOfficialAccount || is500002OfficialAccount || user.officialTag == true || cachedProfile?.optBoolean("officialTag", false) == true) }
-    var officialHeadTag by remember(user.officialHeadTag, cachedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.officialHeadTag == true || cachedProfile?.optBoolean("officialHeadTag", false) == true) }
-    var serviceTag by remember(user.serviceTag, cachedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.serviceTag == true || cachedProfile?.optBoolean("serviceTag", false) == true) }
-    var coinSellerTag by remember(user.coinSellerTag, cachedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.coinSellerTag == true || cachedProfile?.optBoolean("coinSellerTag", false) == true) }
-    var hostTag by remember(cachedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || cachedProfile?.optBoolean("hostTag", false) == true || cachedProfile?.optBoolean("isHost", false) == true) }
+    var adminTag by remember(user.adminTag, loadedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.adminTag == true || loadedProfile?.optBoolean("adminTag", false) == true) }
+    var officialTag by remember(user.officialTag, loadedProfile, isCoreOfficialAccount, isRedOfficialAccount, is500002OfficialAccount) { mutableStateOf(isCoreOfficialAccount || isRedOfficialAccount || is500002OfficialAccount || user.officialTag == true || loadedProfile?.optBoolean("officialTag", false) == true) }
+    var officialHeadTag by remember(user.officialHeadTag, loadedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.officialHeadTag == true || loadedProfile?.optBoolean("officialHeadTag", false) == true) }
+    var serviceTag by remember(user.serviceTag, loadedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.serviceTag == true || loadedProfile?.optBoolean("serviceTag", false) == true) }
+    var coinSellerTag by remember(user.coinSellerTag, loadedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || user.coinSellerTag == true || loadedProfile?.optBoolean("coinSellerTag", false) == true) }
+    var hostTag by remember(loadedProfile, isCoreOfficialAccount) { mutableStateOf(isCoreOfficialAccount || loadedProfile?.optBoolean("hostTag", false) == true || loadedProfile?.optBoolean("isHost", false) == true) }
     var vipTag by remember(user.vipTag) { mutableStateOf(user.vipTag == true) }
     var premiumTag by remember(user.premiumTag) { mutableStateOf(user.premiumTag == true) }
     var showReports by remember(initialReportOpen) { mutableStateOf(initialReportOpen) }
@@ -286,7 +237,6 @@ fun RoomProfile(
     var followBusy by remember { mutableStateOf(false) }
     LaunchedEffect(user.uid, user.id, user.accountId, myFollowId) {
         if (myFollowId.isNotBlank() && targetFollowId.isNotBlank()) {
-            SocialFollowApi.cachedSnapshot(context, targetFollowId)?.let { isFollowing = it.isFollowing; followersCount = it.followers }
             SocialFollowApi.snapshot(context, myFollowId, targetFollowId)?.let { isFollowing = it.isFollowing; followersCount = it.followers }
         }
     }
