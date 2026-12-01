@@ -1509,7 +1509,7 @@ export default function StaffPanel() {
         }
 
         try {
-          const roomsResponse = await fetch(apiUrl('/api/rooms'), { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
+          const roomsResponse = await fetch('https://zyora-room.onrender.com/api/rooms', { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
           if (roomsResponse.ok) {
             const roomsData = await roomsResponse.json();
             const roomList = Array.isArray(roomsData?.rooms) ? roomsData.rooms : [];
