@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { apiUrl } from '@/src/lib/api';
 
+const ROOM_API_BASE = 'https://zyora-room.onrender.com';
+const ROOM_CUP_API_BASE = 'https://room-cup-count.onrender.com';
+
 type RoomRecord = {
   id: string; name: string; dp: string; roomId: string; ownerId: string;
   ownerName: string; ownerImage: string; raw: any;
@@ -51,7 +54,7 @@ export default function ManageRooms() {
     const loadTotals = async () => {
       try {
         const [daily, weekly] = await Promise.all(['daily', 'weekly'].map(period =>
-          fetch(apiUrl(`/api/rooms/${encodeURIComponent(selectedRoom.roomId)}/contributions?period=${period}`), { cache: 'no-store', headers: { Accept: 'application/json' } })
+          fetch(`${ROOM_CUP_API_BASE}/api/rooms/${encodeURIComponent(selectedRoom.roomId)}/contributions?period=${period}`, { cache: 'no-store', headers: { Accept: 'application/json' } })
         ));
         const [dailyData, weeklyData] = await Promise.all([
           daily.ok ? daily.json() : Promise.resolve({ totalRoomCoins: 0 }),
@@ -82,7 +85,7 @@ export default function ManageRooms() {
         country: firstValue(selectedRoom.raw, ['country', 'Country', 'roomCountry', 'room_country', 'countryName', 'roomCountryName']) || '🇮🇳'
       };
       if (editValues.password.trim()) payload.roomPassword = editValues.password.trim();
-      const response = await fetch(apiUrl('/api/rooms'), {
+      const response = await fetch(`${ROOM_API_BASE}/api/rooms`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload)
@@ -111,7 +114,7 @@ export default function ManageRooms() {
       try {
         // Resolve the room's stored owner UID/account ID against canonical user profiles.
         const [response, usersResponse] = await Promise.all([
-          fetch(apiUrl('/api/rooms?ownerPanel=true'), { cache: 'no-store', headers: { Accept: 'application/json' } }),
+          fetch(`${ROOM_API_BASE}/api/rooms?ownerPanel=true`, { cache: 'no-store', headers: { Accept: 'application/json' } }),
           fetch(apiUrl('/api/users'), { cache: 'no-store', headers: { Accept: 'application/json' } }).catch(() => null)
         ]);
         if (!response.ok) throw new Error(`Rooms API failed: ${response.status}`);
