@@ -579,7 +579,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         while (true) {
             val key = tab to period
             val cached = LeaderboardSnapshotCache.data[key]
-            if (cached != null && leaderboardRows.isEmpty()) {
+            if (cached != null) {
                 leaderboardRows = cached.rows
                 leaderboardEndsAt = cached.endsAt
             }
