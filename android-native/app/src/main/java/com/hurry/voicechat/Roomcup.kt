@@ -39,9 +39,9 @@ private data class CupEntry(val id:String,val name:String,val image:String,val c
 private fun formatCupCoins(value: Long): String {
     val amount = value.coerceAtLeast(0L).toDouble()
     return when {
-        amount >= 1_000_000_000.0 -> String.format(Locale.US, "%.1fB", amount / 1_000_000_000.0).replace(".0B", "0B")
-        amount >= 1_000_000.0 -> String.format(Locale.US, "%.1fM", amount / 1_000_000.0).replace(".0M", "0M")
-        amount >= 1_000.0 -> String.format(Locale.US, "%.1fK", amount / 1_000.0).replace(".0K", "0K")
+        amount >= 1_000_000_000.0 -> String.format(Locale.US, "%.1fB", amount / 1_000_000_000.0).replace(".0B", "B")
+        amount >= 1_000_000.0 -> String.format(Locale.US, "%.1fM", amount / 1_000_000.0).replace(".0M", "M")
+        amount >= 1_000.0 -> String.format(Locale.US, "%.1fK", amount / 1_000.0).replace(".0K", "K")
         else -> value.coerceAtLeast(0L).toString()
     }
 }
