@@ -355,7 +355,7 @@ fun HomeScreen(
         val freshRows = withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = java.net.URLEncoder.encode(checkInUserId, "UTF-8")
-                val connection = (java.net.URL("https://zyora-server-xhfp.onrender.com/api/room-follows?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
+                val connection = (java.net.URL("https://zyora-room.onrender.com/api/room-follows?userId=$encoded").openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10000
                     readTimeout = 10000
                     setRequestProperty("Accept", "application/json")
