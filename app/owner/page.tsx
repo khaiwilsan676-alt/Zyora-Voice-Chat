@@ -14,6 +14,8 @@ import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
 import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
 import { apiUrl } from "@/src/lib/api";
 
+const ROOM_API_BASE = "https://zyora-room.onrender.com";
+
 // ==============================================================
 // INDEXEDDB HELPERS
 // ==============================================================
@@ -649,7 +651,7 @@ function OwnerCustomRoomThemes({ ownerKey }: { ownerKey: string }) {
   const [error, setError] = useState("");
   const load = async () => {
     try {
-      const response = await fetch(apiUrl("/api/owner/custom-room-themes"), { headers: { "x-owner-key": ownerKey }, cache: "no-store" });
+      const response = await fetch(`${ROOM_API_BASE}/api/owner/custom-room-themes`, { headers: { "x-owner-key": ownerKey }, cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load theme requests");
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -662,7 +664,7 @@ function OwnerCustomRoomThemes({ ownerKey }: { ownerKey: string }) {
     if (busy) return;
     setBusy(id);
     try {
-      const response = await fetch(apiUrl("/api/owner/custom-room-themes/" + encodeURIComponent(id) + "/approve"), {
+      const response = await fetch(`${ROOM_API_BASE}/api/owner/custom-room-themes/${encodeURIComponent(id)}/approve`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-owner-key": ownerKey }, body: "{}"
       });
       const data = await response.json();
