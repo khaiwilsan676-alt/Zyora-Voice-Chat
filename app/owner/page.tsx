@@ -1497,7 +1497,7 @@ export default function StaffPanel() {
         try {
           // MongoDB is the sole source of user membership. Always fetch a fresh
           // snapshot so a deleted record cannot survive in an in-memory cache.
-          const response = await fetch(apiUrl('/api/owner/users.xml'), {
+          const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
             headers: { Accept: 'application/xml', 'Cache-Control': 'no-cache' }
