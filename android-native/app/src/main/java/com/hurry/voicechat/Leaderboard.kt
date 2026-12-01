@@ -47,6 +47,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -423,13 +426,13 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             connectTimeout = 60000
             readTimeout = 75000
             useCaches = false
             setRequestProperty("Cache-Control", "no-cache, no-store")
             setRequestProperty("Pragma", "no-cache")
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", "application/xml")
         }
         try {
             val responseCode = connection.responseCode
@@ -437,21 +440,40 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                 val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IllegalStateException("Leaderboard API failed (" + responseCode + "): " + errorBody.take(180))
             }
-            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val array = root.optJSONArray("leaderboard")
-            val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
-                val item = array?.optJSONObject(index) ?: return@mapNotNull null
-                ZyoraRank(
-                    id = item.optString(if (tab == "room") "roomId" else "userId"),
-                    name = item.optString("name", "User"),
-                    image = item.optString("image"),
-                    coins = item.optLong("coins"),
-                    country = item.optString("country"),
-                    gender = item.optString("gender").ifBlank { "Male" },
-                    level = item.optInt("level", 1)
-                )
+            val xml = connection.inputStream.bufferedReader().use { it.readText() }
+            val parser = Xml.newPullParser().apply { setInput(StringReader(xml)) }
+            var endsAt = 0L
+            val rows = mutableListOf<ZyoraRank>()
+            var current = mutableMapOf<String, String>()
+            var currentTag = ""
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                when (event) {
+                    XmlPullParser.START_TAG -> {
+                        currentTag = parser.name
+                        if (currentTag == "leaderboard") endsAt = parser.getAttributeValue(null, "endsAt")?.toLongOrNull() ?: 0L
+                        if (currentTag == "entry") current = mutableMapOf()
+                    }
+                    XmlPullParser.TEXT -> if (currentTag.isNotBlank()) current[currentTag] = (current[currentTag] ?: "") + parser.text
+                    XmlPullParser.END_TAG -> {
+                        if (parser.name == "entry") {
+                            rows += ZyoraRank(
+                                id = current["id"].orEmpty(),
+                                name = current["name"].orEmpty().ifBlank { "User" },
+                                image = current["image"].orEmpty(),
+                                coins = current["coins"]?.toLongOrNull() ?: 0L,
+                                country = current["country"].orEmpty(),
+                                gender = current["gender"].orEmpty().ifBlank { "Male" },
+                                level = current["level"]?.toIntOrNull() ?: 1
+                            )
+                            current = mutableMapOf()
+                        }
+                        currentTag = ""
+                    }
+                }
+                event = parser.next()
             }
-            ZyoraLeaderboardData(rows, root.optLong("endsAt"))
+            ZyoraLeaderboardData(rows, endsAt)
         } finally {
             connection.disconnect()
         }
