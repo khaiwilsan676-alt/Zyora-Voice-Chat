@@ -48,6 +48,53 @@ private fun formatCupCoins(value: Long): String {
 
 /** Room Cup API returns actual coin units; use the same K/M/B scale as gift totals. */
 private fun formatRoomCupTotal(value: Long): String = formatCupCoins(value)
+private data class RoomCupXmlData(val totalRoomCoins: Long, val entries: List<CupEntry>, val currentUser: CupEntry?)
+
+private fun parseRoomCupXml(xml: String): RoomCupXmlData {
+    val parser = android.util.Xml.newPullParser()
+    parser.setInput(java.io.StringReader(xml))
+    var total = 0L
+    val entries = mutableListOf<CupEntry>()
+    var currentUser: CupEntry? = null
+    var inCurrentUser = false
+    var id = ""
+    var name = "User"
+    var image = ""
+    var coins = 0L
+    var rank = 0
+    val value = StringBuilder()
+    var event = parser.eventType
+    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+        when (event) {
+            org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                when (parser.name) {
+                    "roomCup" -> total = parser.getAttributeValue(null, "totalRoomCoins")?.toLongOrNull() ?: 0L
+                    "currentUser" -> inCurrentUser = true
+                    "entry" -> { id = ""; name = "User"; image = ""; coins = 0L; rank = 0 }
+                }
+                value.setLength(0)
+            }
+            org.xmlpull.v1.XmlPullParser.TEXT -> value.append(parser.text)
+            org.xmlpull.v1.XmlPullParser.END_TAG -> {
+                when (parser.name) {
+                    "id" -> id = value.toString()
+                    "name" -> name = value.toString().ifBlank { "User" }
+                    "image" -> image = value.toString()
+                    "coins" -> coins = value.toString().toLongOrNull() ?: 0L
+                    "rank" -> rank = value.toString().toIntOrNull() ?: 0
+                    "entry" -> {
+                        val entry = CupEntry(id, name, image, coins, rank)
+                        if (inCurrentUser) currentUser = entry else entries.add(entry)
+                    }
+                    "currentUser" -> inCurrentUser = false
+                }
+            }
+        }
+        event = parser.next()
+    }
+    return RoomCupXmlData(total.coerceAtLeast(0L), entries, currentUser)
+}
+
 
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
@@ -58,7 +105,7 @@ fun RoomDailyCupTotal(roomId: String) {
             val latest = withContext(Dispatchers.IO) {
                 runCatching {
                     val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                    val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                    val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                     connection.connectTimeout = 15_000
                     connection.readTimeout = 15_000
                     connection.useCaches = false
@@ -70,9 +117,8 @@ fun RoomDailyCupTotal(roomId: String) {
                         val status = connection.responseCode
                         if (status !in 200..299) null
                         else {
-                            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                            if (!json.has("totalRoomCoins") || json.isNull("totalRoomCoins")) null
-                            else json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+                            val xml = connection.inputStream.bufferedReader().use { it.readText() }
+                            parseRoomCupXml(xml).totalRoomCoins
                         }
                     } finally {
                         connection.disconnect()
@@ -116,7 +162,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             val data = withContext(Dispatchers.IO) { runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                 val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
-                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 20_000
                 connection.useCaches = false
@@ -126,14 +172,9 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                 try {
                     if (connection.responseCode !in 200..299) null else {
-                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                        fun parse(item: JSONObject) = CupEntry(
-                            item.optString("userId"), item.optString("name", "User"),
-                            item.optString("image"), item.optLong("coins"), item.optInt("rank")
-                        )
-                        val array = json.optJSONArray("leaderboard")
-                        (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it)?.let(::parse) } to
-                            json.optJSONObject("currentUser")?.let(::parse)
+                        val xml = connection.inputStream.bufferedReader().use { it.readText() }
+                        val parsed = parseRoomCupXml(xml)
+                        parsed.entries to parsed.currentUser
                     }
                 } finally {
                     connection.disconnect()
