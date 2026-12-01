@@ -489,6 +489,10 @@ fun PublicProfileScreen(
             else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + syncedRewardTagFile
         } else ""
 
+        // Seed Compose's profile-backed state from the first successful server response.
+        // Without this assignment, remember(..., cachedProfile) stays permanently keyed to null,
+        // leaving cover photos and other profile sections at their incoming/default values.
+        if (cachedProfile == null) cachedProfile = org.json.JSONObject(merged.toString())
         liveProfileTags = merged
         val remoteFamilyCode = merged.optString("familyCode").takeIf { it.isNotBlank() && it != "null" }
             ?: merged.optString("familyId").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
