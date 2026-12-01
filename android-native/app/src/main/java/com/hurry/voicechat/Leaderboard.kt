@@ -1071,6 +1071,9 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                     }
                                                 }
                                             }
+                                            if (tab == "room") {
+                                                Text("Room ID: ${user.id}", color = Color.LightGray, fontSize = 10.sp, maxLines = 1)
+                                            }
                                             if (tab != "room") {
                                                 Spacer(Modifier.height(4.dp))
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
