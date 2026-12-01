@@ -2141,7 +2141,7 @@ private fun DragonBattleMainOverlay(
             // Phase 4: Winner Tag + White Rays + Bikharri Hui Chips on Winner Pot (2.5s) + Fly + '+' Popup (34,200ms -> 38,000ms)
             val winnerPageStartMs = roundStartMs + 38_000L
             dragonWinnerRoundId = sharedRoundId
-            dragonWinnerSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
+            dragonGameSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
             winnerDragon = winner
             highlightedWinnerDragon = winner
             historyList = buildDeterministicDragonHistory(sharedRoundId + 1L)
@@ -2156,7 +2156,7 @@ private fun DragonBattleMainOverlay(
                 dragonGameSocket?.emit("dragonbattle_winner_update", JSONObject()
                     .put("round", sharedRoundId).put("accountId", dragonAccountId)
                     .put("name", dragonUserName).put("avatar", dragonUserAvatar).put("win", prize))
-                dragonWinnerSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
+                dragonGameSocket?.emit("dragonbattle_top_winners_request", JSONObject().put("round", sharedRoundId))
             }
 
             if (System.currentTimeMillis() < winnerPageStartMs) {
