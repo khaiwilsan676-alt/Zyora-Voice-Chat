@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -364,37 +363,21 @@ fun ChromaVideoPlayer(url: String, modifier: Modifier = Modifier) {
 // IMAGE LOADER 
 @Composable
 private fun LeaderboardChromaImage(url: String, contentDescription: String?, modifier: Modifier, contentScale: ContentScale = ContentScale.Fit) {
-    val context = LocalContext.current.applicationContext
     var bitmap by remember(url) { mutableStateOf(LeaderboardChromaCache.images[url]) }
-    LaunchedEffect(url, context) {
+    LaunchedEffect(url) {
         if (bitmap == null) {
             bitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     LeaderboardChromaCache.images.get(url) ?: run {
-                        val cacheDir = java.io.File(context.cacheDir, "zyora_leaderboard_frames").apply { mkdirs() }
-                        val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
-                            .digest(url.toByteArray(Charsets.UTF_8))
-                            .joinToString("") { "%02x".format(it) }
-                        val cachedFile = java.io.File(cacheDir, "$cacheKey.img")
-                        if (!cachedFile.isFile || cachedFile.length() == 0L) {
-                            val connection = URL(url).openConnection().apply {
-                                connectTimeout = 7_000
-                                readTimeout = 9_000
-                                useCaches = true
-                            }
-                            val bytes = connection.getInputStream().use { it.readBytes() }
-                            if (bytes.isNotEmpty()) {
-                                val tempFile = java.io.File(cacheDir, "$cacheKey.tmp")
-                                tempFile.writeBytes(bytes)
-                                if (!tempFile.renameTo(cachedFile)) {
-                                    tempFile.copyTo(cachedFile, overwrite = true)
-                                    tempFile.delete()
-                                }
-                            }
+                        val connection = URL(url).openConnection().apply {
+                            connectTimeout = 7_000
+                            readTimeout = 9_000
+                            useCaches = true
                         }
-                        if (!cachedFile.isFile || cachedFile.length() == 0L) null
-                        else BitmapFactory.decodeFile(cachedFile.absolutePath)?.asImageBitmap()
-                            ?.also { LeaderboardChromaCache.images.put(url, it) }
+                        val source = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                        if (source == null) null else {
+                            source.asImageBitmap().also { LeaderboardChromaCache.images.put(url, it) }
+                        }
                     }
                 }.getOrNull()
             }
@@ -435,10 +418,6 @@ private data class ZyoraRank(
 
 private data class ZyoraLeaderboardData(val rows: List<ZyoraRank>, val endsAt: Long)
 
-private object LeaderboardSnapshotCache {
-    val data = java.util.concurrent.ConcurrentHashMap<Pair<String, String>, ZyoraLeaderboardData>()
-}
-
 private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLeaderboardData =
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
@@ -454,13 +433,9 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
             val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
                 val item = array?.optJSONObject(index) ?: return@mapNotNull null
                 ZyoraRank(
-                    id = if (tab == "room") sequenceOf("roomId", "id", "_id", "accountId").map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty() else item.optString("userId"),
-                    name = if (tab == "room") sequenceOf("roomName", "name").map { item.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty().ifBlank { "Room" } else item.optString("name", "User"),
-                    image = if (tab == "room") {
-                        sequenceOf("roomImage", "roomAvatar", "dp", "roomDp", "Room dp", "image", "avatar", "imageUrl")
-                            .map { item.optString(it).trim() }
-                            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
-                    } else item.optString("image"),
+                    id = item.optString(if (tab == "room") "roomId" else "userId"),
+                    name = item.optString("name", "User"),
+                    image = item.optString("image"),
                     coins = item.optLong("coins"),
                     country = item.optString("country"),
                     gender = item.optString("gender").ifBlank { "Male" },
@@ -509,13 +484,12 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
     var leaderboardRows by remember { mutableStateOf<List<ZyoraRank>>(emptyList()) }
-    var leaderboardInitialLoadComplete by remember { mutableStateOf(false) }
     var leaderboardEndsAt by remember { mutableLongStateOf(0L) }
     var leaderboardNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 
     val topTitleGradient = Brush.horizontalGradient(
         colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
@@ -532,96 +506,49 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownName = authPrefs.getString("name", authPrefs.getString("displayName", "You")).orEmpty().ifBlank { "You" }
     val ownGender = authPrefs.getString("gender", "Male").orEmpty().ifBlank { "Male" }
     val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
-    var ownRoomName by remember { mutableStateOf(ownName) }
-    var ownRoomAvatar by remember { mutableStateOf(ownAvatar) }
-    var ownRoomId by remember { mutableStateOf(authPrefs.getString("roomId", "").orEmpty()) }
-    LaunchedEffect(tab, ownUserId) {
-        if (tab == "room" && ownUserId.isNotBlank()) {
-            runCatching {
-                val lookupRoomId = ownRoomId.ifBlank { ownUserId }
-                val encoded = URLEncoder.encode(lookupRoomId, "UTF-8")
-                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/rooms?roomId=$encoded").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 7000
-                    readTimeout = 9000
-                }
-                try {
-                    if (connection.responseCode in 200..299) {
-                        val room = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONObject("room")
-                        if (room != null) {
-                            val name = sequenceOf("roomName", "name").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: ownRoomName
-                            val image = sequenceOf("dp", "image", "roomDp", "roomImage", "Room dp", "avatar", "imageUrl").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
-                            ownRoomName = name
-                            ownRoomId = sequenceOf("roomId", "id", "_id", "accountId").map { room.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: lookupRoomId
-                            if (image.isNotBlank()) ownRoomAvatar = leaderboardAvatarUrl(image, raw)
-                        }
-                    }
-                } finally { connection.disconnect() }
-            }
-        }
-    }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
-    val ownRoomIndex = leaderboardRows.indexOfFirst { row ->
-        (ownRoomId.isNotBlank() && row.id.trim() == ownRoomId.trim()) ||
-            (ownRoomName.isNotBlank() && row.name.trim().equals(ownRoomName.trim(), ignoreCase = true))
-    }
-    val ownRoomRank = leaderboardRows.getOrNull(ownRoomIndex)
-    val ownRankText = if (tab == "room") { if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-" } else if (ownIndex >= 0) "${ownIndex + 1}" else "-"
-    val ownCoins = if (tab == "room" && ownRoomRank != null) ownRoomRank.coins else if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
-    val bottomDisplayName = if (tab == "room") (ownRoomRank?.name ?: ownRoomName).trim().split(Regex("\\s+")).take(8).joinToString(" ") else leaderboardShortName(ownName)
-    val bottomDisplayAvatar = if (tab == "room") {
-        ownRoomRank?.image?.let { leaderboardAvatarUrl(it, raw) }?.takeIf { it.isNotBlank() } ?: ownRoomAvatar
-    } else ownAvatar
+    val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
+    val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
 
-    // All nine leaderboards are fetched together once and retained in process memory.
-    // Tab/period switches only select an already-loaded snapshot; reopening the screen
-    // reuses the same snapshots instead of showing the full-screen loader again.
-    LaunchedEffect(Unit) {
-        val keys = listOf("honour", "charm", "room").flatMap { t ->
-            listOf("daily", "weekly", "monthly").map { p -> t to p }
-        }
-        val missing = keys.filter { LeaderboardSnapshotCache.data[it] == null }
-        if (missing.isNotEmpty()) {
-            val loaded = kotlinx.coroutines.coroutineScope {
-                missing.map { key ->
-                    async(Dispatchers.IO) {
-                        key to runCatching {
-                            loadZyoraLeaderboard(if (key.first == "honour") "rich" else key.first, key.second)
-                        }.getOrNull()
-                    }
-                }.map { it.await() }
-            }
-            loaded.forEach { (key, value) ->
-                if (value != null) LeaderboardSnapshotCache.data[key] = value
-            }
-        }
-        keys.forEach { key ->
-            val snapshot = LeaderboardSnapshotCache.data[key] ?: return@forEach
-            val cacheKey = "rows_${key.first}_${key.second}"
-            val json = org.json.JSONArray().apply {
-                snapshot.rows.forEach { row ->
-                    put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
-                        .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
-                }
-            }.toString()
-            withContext(Dispatchers.IO) {
-                leaderboardPrefs.edit().putString(cacheKey, json)
-                    .putLong("ends_${key.first}_${key.second}", snapshot.endsAt).apply()
-            }
-        }
-        val selected = LeaderboardSnapshotCache.data[tab to period]
-        if (selected != null) {
-            leaderboardRows = selected.rows
-            leaderboardEndsAt = selected.endsAt
-        }
-        leaderboardInitialLoadComplete = true
-    }
     LaunchedEffect(tab, period) {
-        val snapshot = LeaderboardSnapshotCache.data[tab to period]
-        if (snapshot != null) {
-            leaderboardRows = snapshot.rows
-            leaderboardEndsAt = snapshot.endsAt
-            leaderboardInitialLoadComplete = true
+        val cacheKey = "rows_${tab}_${period}"
+        // Render the last successful snapshot immediately, then reconcile with MongoDB.
+        val cachedSnapshot = withContext(Dispatchers.IO) {
+            runCatching {
+                val array = org.json.JSONArray(leaderboardPrefs.getString(cacheKey, "[]") ?: "[]")
+                val rows = (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    ZyoraRank(
+                        id = item.optString("id"), name = item.optString("name", "User"),
+                        image = item.optString("image"), coins = item.optLong("coins"),
+                        country = item.optString("country"), gender = item.optString("gender"),
+                        level = item.optInt("level", 1)
+                    )
+                }
+                rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
+            }.getOrNull()
+        }
+        if (cachedSnapshot != null) {
+            leaderboardRows = cachedSnapshot.first
+            leaderboardEndsAt = cachedSnapshot.second
+        }
+        while (true) {
+            val latest = runCatching { loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period) }.getOrNull()
+            if (latest != null) {
+                leaderboardRows = latest.rows
+                leaderboardEndsAt = latest.endsAt
+                withContext(Dispatchers.IO) {
+                    val array = org.json.JSONArray()
+                    latest.rows.forEach { row ->
+                        array.put(JSONObject().put("id", row.id).put("name", row.name).put("image", row.image)
+                            .put("coins", row.coins).put("country", row.country).put("gender", row.gender).put("level", row.level))
+                    }
+                    leaderboardPrefs.edit().putString(cacheKey, array.toString())
+                        .putLong("ends_${tab}_${period}", latest.endsAt).apply()
+                }
+            }
+            delay(10000)
         }
     }
     LaunchedEffect(Unit) {
@@ -832,18 +759,15 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
                         // TOP 1 INFO
                         if (rank1 != null) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-43).dp).width(podiumTopWidth)) {
-                                if (tab == "room") {
-                                    Text(rank1.name, color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = "Target value", modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(text = leaderboardCoinText(rank1.coins), color = Color(0xFFE7B865), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                    }
-
-                                } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(leaderboardShortName(rank1.name), color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.offset(y = (-43).dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(leaderboardShortName(rank1.name), color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (tab == "room") {
+                                        Text(leaderboardFlag(rank1.country), fontSize = 14.sp)
+                                    } else {
                                         if (rank1.gender.isNotBlank()) {
                                             Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (rank1.gender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)), contentAlignment = Alignment.Center) {
                                                 CustomGenderIcon(rank1.gender.equals("female", true), Modifier.size(10.dp))
@@ -854,12 +778,12 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                             Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                         }
                                     }
-                                    Spacer(Modifier.height(2.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(text = leaderboardCoinText(rank1.coins), color = Color(0xFFE7B865), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                    }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(text = leaderboardCoinText(rank1.coins), color = Color(0xFFE7B865), fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 }
                             }
                         }
@@ -905,20 +829,17 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                     )
                                 }
 
-                                // TOP 2 INFO
+                                // TOP 2 INFO (Frame ke niche)
                                 if (rank2 != null) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-14).dp).fillMaxWidth()) {
-                                        if (tab == "room") {
-                                            Text(rank2.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = "Target value", modifier = Modifier.size(12.dp))
-                                                Spacer(Modifier.width(2.dp))
-                                                Text(text = leaderboardCoinText(rank2.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            }
-
-                                        } else {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(leaderboardShortName(rank2.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.offset(y = (-14).dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(leaderboardShortName(rank2.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (tab == "room") {
+                                                Text(leaderboardFlag(rank2.country), fontSize = 12.sp)
+                                            } else {
                                                 if (rank2.gender.isNotBlank()) {
                                                     Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (rank2.gender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)), contentAlignment = Alignment.Center) {
                                                         CustomGenderIcon(rank2.gender.equals("female", true), Modifier.size(10.dp))
@@ -929,16 +850,16 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                     Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                                 }
                                             }
-                                            Spacer(Modifier.height(2.dp))
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(12.dp))
-                                                Spacer(Modifier.width(2.dp))
-                                                Text(text = leaderboardCoinText(rank2.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            }
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(12.dp))
+                                            Spacer(Modifier.width(2.dp))
+                                            Text(text = leaderboardCoinText(rank2.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                         }
                                     }
                                 }
-                                }
+                            }
 
                             // Rank 3 Column (Avatar + Frame overlapping, Info below frame same as Top 1)
                             val rank3 = leaderboardRows.getOrNull(2)
@@ -974,20 +895,17 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                     )
                                 }
 
-                                // TOP 3 INFO
+                                // TOP 3 INFO (Frame ke niche)
                                 if (rank3 != null) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.offset(y = (-14).dp).fillMaxWidth()) {
-                                        if (tab == "room") {
-                                            Text(rank3.name, color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = "Target value", modifier = Modifier.size(12.dp))
-                                                Spacer(Modifier.width(2.dp))
-                                                Text(text = leaderboardCoinText(rank3.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            }
-
-                                        } else {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(leaderboardShortName(rank3.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.offset(y = (-14).dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(leaderboardShortName(rank3.name), color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (tab == "room") {
+                                                Text(leaderboardFlag(rank3.country), fontSize = 12.sp)
+                                            } else {
                                                 if (rank3.gender.isNotBlank()) {
                                                     Box(Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (rank3.gender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)), contentAlignment = Alignment.Center) {
                                                         CustomGenderIcon(rank3.gender.equals("female", true), Modifier.size(10.dp))
@@ -998,12 +916,12 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                     Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                                 }
                                             }
-                                            Spacer(Modifier.height(2.dp))
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(12.dp))
-                                                Spacer(Modifier.width(2.dp))
-                                                Text(text = leaderboardCoinText(rank3.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                            }
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            AsyncImage(model = raw + "file_00000000e56882119c217d508b6733dc.png", contentDescription = null, modifier = Modifier.size(12.dp))
+                                            Spacer(Modifier.width(2.dp))
+                                            Text(text = leaderboardCoinText(rank3.coins), color = Color(0xFFE7B865), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1173,91 +1091,91 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             }
         }
 
-        // BOTTOM BAR: Keep visible on every tab, including Room.
+        // BOTTOM BAR
         Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .offset(y = 24.dp) 
+                .height(150.dp) 
+        ) {
+            AsyncImage(
+                model = raw + "IMG_20261106_021443.png",
+                contentDescription = "Bottom Bar Background",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .offset(y = 24.dp) 
-                    .height(150.dp) 
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 30.dp), 
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
-                    model = raw + "IMG_20261106_021443.png",
-                    contentDescription = "Bottom Bar Background",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                Text(
+                    text = ownRankText,
+                    color = Color(0xFFE7B865),
+                    fontSize = 16.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    modifier = Modifier.width(28.dp),
+                    textAlign = TextAlign.Center
                 )
-                Row(
+                Spacer(Modifier.width(6.dp))
+                AsyncImage(
+                    model = ownAvatar,
+                    contentDescription = "Your avatar",
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 30.dp), 
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = ownRankText,
-                        color = Color(0xFFE7B865),
-                        fontSize = 16.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        modifier = Modifier.width(28.dp),
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    AsyncImage(
-                        model = bottomDisplayAvatar,
-                        contentDescription = if (tab == "room") "Your room avatar" else "Your avatar",
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(50)),
-                        contentScale = ContentScale.Crop,
-                        imageLoader = avatarImageLoader
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = bottomDisplayName, 
-                                color = Color.White, 
-                                fontSize = 15.sp, 
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (tab != "room") {
-                                Spacer(Modifier.width(6.dp))
-                                Box(
-                                    Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (ownGender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CustomGenderIcon(ownGender.equals("female", true), Modifier.size(10.dp))
-                                }
-                            }
-                        }
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(50)),
+                    contentScale = ContentScale.Crop,
+                    imageLoader = avatarImageLoader
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = leaderboardShortName(ownName), 
+                            color = Color.White, 
+                            fontSize = 15.sp, 
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (tab != "room") {
-                            Spacer(Modifier.height(4.dp))
-                            Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                                AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                Modifier.size(20.dp).clip(RoundedCornerShape(50)).background(if (ownGender.equals("female", true)) Color(0xFFFF5874) else Color(0xFF3B82F6)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CustomGenderIcon(ownGender.equals("female", true), Modifier.size(10.dp))
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = raw + "file_00000000e56882119c217d508b6733dc.png",
-                            contentDescription = "Coins Icon",
-                            modifier = Modifier.size(16.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = leaderboardCoinText(ownCoins), 
-                            color = Color(0xFFE7B865), 
-                            fontSize = 15.sp, 
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
+                    if (tab != "room") {
+                        Spacer(Modifier.height(4.dp))
+                        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
+                            AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                        }
                     }
                 }
+                Spacer(Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(
+                        model = raw + "file_00000000e56882119c217d508b6733dc.png",
+                        contentDescription = "Coins Icon",
+                        modifier = Modifier.size(16.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = leaderboardCoinText(ownCoins), 
+                        color = Color(0xFFE7B865), 
+                        fontSize = 15.sp, 
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                }
+            }
         }
 
         if (showRules) {
@@ -1359,11 +1277,6 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         }
                     }
                 }
-            }
-        }
-        if (!leaderboardInitialLoadComplete) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF1A0204)), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFFE7B865), trackColor = Color(0xFF4A2511), strokeWidth = 3.dp)
             }
         }
     }
