@@ -2229,7 +2229,7 @@ fun PublicProfile(
                 db.saveProfile(key, JSONObject().put("visitors", next))
                 runCatching {
                     val payload = JSONObject().put("viewerId", visitorIdentity).put("profileId", viewedProfileIdentity)
-                    val connection = (URL("https://zyora-server-emo9.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
+                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; connectTimeout = 10000; readTimeout = 10000; doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     }
