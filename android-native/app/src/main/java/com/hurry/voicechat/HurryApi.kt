@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val API_BASE = "https://zyora-server-xhfp.onrender.com"
+private const val ROOM_API_BASE = "https://zyora-room.onrender.com"
 
 data class RoomSyncResult(val rooms: List<HurryRoom>, val serverTime: Long)
 
@@ -35,7 +36,7 @@ object HurryApi {
 
     suspend fun roomsUpdatedSince(sinceUpdatedAt: Long): RoomSyncResult? = withContext(Dispatchers.IO) {
         runCatching {
-            val endpoint = "$API_BASE/api/rooms?sinceUpdatedAt=$sinceUpdatedAt"
+            val endpoint = "$ROOM_API_BASE/api/rooms?sinceUpdatedAt=$sinceUpdatedAt"
             val c = URL(endpoint).openConnection() as HttpURLConnection
             c.requestMethod = "GET"
             // Render free-tier may need tens of seconds to wake after idle.
@@ -66,8 +67,8 @@ object HurryApi {
                             .orEmpty()
                         val roomImage = when {
                             rawImage.startsWith("data:image/", ignoreCase = true) || rawImage.isBlank() ->
-                                "$API_BASE/api/rooms/image?roomId=${java.net.URLEncoder.encode(id, "UTF-8")}"
-                            rawImage.startsWith("/") -> "$API_BASE$rawImage"
+                                "$ROOM_API_BASE/api/rooms/image?roomId=${java.net.URLEncoder.encode(id, "UTF-8")}"
+                            rawImage.startsWith("/") -> "$ROOM_API_BASE$rawImage"
                             else -> rawImage
                         }
                         add(
