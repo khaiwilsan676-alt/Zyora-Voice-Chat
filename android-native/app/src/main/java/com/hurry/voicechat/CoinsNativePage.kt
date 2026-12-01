@@ -327,7 +327,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     }
     val walletSocket = remember(walletUserId, walletAccountId) {
         runCatching {
-            IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+            IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
             })
@@ -1320,7 +1320,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
     var presenceSocket by remember { mutableStateOf<Socket?>(null) }
     DisposableEffect(Unit) {
         val socket = runCatching {
-            IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
+            IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
