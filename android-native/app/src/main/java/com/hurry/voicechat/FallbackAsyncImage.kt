@@ -10,10 +10,27 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.AsyncImagePainter
 
 /**
- * Shows the selected room/user DP whenever one is provided.
- * The bundled-style fallback is used only when no valid DP was supplied.
+ * Normalize legacy image references before Coil loads them.
+ * All persisted Zyora media now lives behind the active Render service.
  */
+const val ZYORA_IMAGE_API_BASE = "https://zyora-server-emo9.onrender.com"
 const val ZYORA_DEFAULT_AVATAR_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png"
+
+internal fun resolveZyoraImageUrl(model: Any?): String {
+    val source = model?.toString()?.trim().orEmpty()
+    if (source.isBlank() || source.equals("null", true) || source.equals("undefined", true)) return ""
+    if (source.startsWith("data:image/", true) || source.startsWith("data:video/", true)) return source
+    if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
+        return source.replace(
+            Regex("^https?://zyora-server(?:-fo65|-emo9)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+            ZYORA_IMAGE_API_BASE
+        )
+    }
+    if (source.startsWith("/")) return "$ZYORA_IMAGE_API_BASE$source"
+    if (source.startsWith("api/", true) || source.startsWith("uploads/", true)) return "$ZYORA_IMAGE_API_BASE/$source"
+    // Older room/member APIs sometimes returned only the uploaded public asset filename.
+    return "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/${source.removePrefix("/")}"
+}
 
 @Composable
 fun FallbackAsyncImage(
@@ -30,9 +47,10 @@ fun FallbackAsyncImage(
         !source.equals("default-avatar.png", ignoreCase = true) &&
         !source.substringBefore("?").endsWith("/default-avatar.png", ignoreCase = true)
 
-    // Never cover an assigned DP with the fallback while its image is loading.
+    // Normalize relative paths and old Render hosts consistently for every room DP.
+    val resolvedSource = resolveZyoraImageUrl(model)
     val painter = rememberAsyncImagePainter(
-        model = if (validSource) model else ZYORA_DEFAULT_AVATAR_URL
+        model = if (validSource) resolvedSource else ZYORA_DEFAULT_AVATAR_URL
     )
     val painterState by painter.state.collectAsState()
     val fallbackPainter = rememberAsyncImagePainter(model = ZYORA_DEFAULT_AVATAR_URL)
