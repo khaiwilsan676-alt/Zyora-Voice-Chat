@@ -1604,11 +1604,11 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
      val image = wpAsset(wpAnimals.first { it.name == name }.image)
      if (image.isNotBlank()) winnerImages.put(image)
     }
-    walletSocket?.emit("game_round_result_update", JSONObject()
+    gameSocket?.emit("game_round_result_update", JSONObject()
      .put("game", "wildparty").put("round", round)
      .put("winnerKey", outcome.second.toString()).put("winnerMode", outcome.first.name)
      .put("winnerImages", winnerImages))
-    walletSocket?.emit("wildparty_top_winners_request", JSONObject().put("round", round))
+    gameSocket?.emit("wildparty_top_winners_request", JSONObject().put("round", round))
    }
    mode=outcome.first;winnerIndex=outcome.second
    when{
