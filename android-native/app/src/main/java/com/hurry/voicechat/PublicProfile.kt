@@ -367,10 +367,6 @@ fun PublicProfileScreen(
     LaunchedEffect(myFollowIdentity, targetFollowIdentity) {
         if (myFollowIdentity.isNotBlank() && targetFollowIdentity.isNotBlank()) {
             val isOwnProfile = myFollowIdentity == targetFollowIdentity
-            SocialFollowApi.cachedSnapshot(context, targetFollowIdentity)?.let {
-                isFollowing = if (isOwnProfile) false else it.isFollowing
-                followersCount = it.followers
-            }
             SocialFollowApi.snapshot(context, myFollowIdentity, targetFollowIdentity)?.let {
                 isFollowing = if (isOwnProfile) false else it.isFollowing
                 followersCount = it.followers
