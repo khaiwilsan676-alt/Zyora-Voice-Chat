@@ -6,5 +6,5 @@ package com.hurry.voicechat
  */
 object SocketIOConfig {
     const val BASE_URL = "https://zyora-server-emo9.onrender.com"
-    const val GAME_URL = "$" + "{BASE_URL}/game"
+    const val GAME_URL = BASE_URL + "/game"
 }
