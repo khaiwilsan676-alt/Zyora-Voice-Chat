@@ -2,8 +2,6 @@ package com.hurry.voicechat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -88,7 +86,7 @@ fun BagPage(onBack: () -> Unit = {}) {
             Spacer(Modifier.width(12.dp))
             Text("Bag", fontSize = 20.sp, color = Color(0xFF111827), fontWeight = FontWeight.Bold)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf("Vehicle", "Avatar Frame", "Theme", "Room Theme", "Voice", "Chat Bubble", "ID", "Medal").forEach { tab ->
                 Column(Modifier.clickable { selectedTab = tab }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(when (tab) { "Avatar Frame" -> "Frame"; "Room Theme" -> "Room Theme"; "Chat Bubble" -> "Chat Bubble"; else -> tab }, color = if (selectedTab == tab) Color(0xFF2563EB) else Color(0xFF6B7280), fontWeight = FontWeight.Bold, fontSize = 15.sp)
