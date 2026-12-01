@@ -2574,7 +2574,7 @@ fun Lucky777(
     var winnerDataRound by remember { mutableIntStateOf(-1) }
     val luckySocket = remember(luckyUserId, luckyAccountId) {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
