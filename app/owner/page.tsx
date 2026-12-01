@@ -14,7 +14,7 @@ import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
 import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
 import { apiUrl } from "@/src/lib/api";
 
-const ROOM_API_BASE = "https://zyora-server-xhfp.onrender.com";
+const ROOM_API_BASE = "https://zyora-server-emo9.onrender.com";
 
 // ==============================================================
 // INDEXEDDB HELPERS
@@ -1511,7 +1511,7 @@ export default function StaffPanel() {
         }
 
         try {
-          const roomsResponse = await fetch('https://zyora-server-xhfp.onrender.com/api/rooms', { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
+          const roomsResponse = await fetch('https://zyora-server-emo9.onrender.com/api/rooms', { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
           if (roomsResponse.ok) {
             const roomsData = await roomsResponse.json();
             const roomList = Array.isArray(roomsData?.rooms) ? roomsData.rooms : [];
