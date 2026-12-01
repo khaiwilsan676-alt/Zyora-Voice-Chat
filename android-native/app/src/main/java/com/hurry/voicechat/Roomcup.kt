@@ -61,7 +61,7 @@ fun RoomDailyCupTotal(roomId: String) {
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(5_000)
+            kotlinx.coroutines.delay(30_000)
             refresh++
         }
     }
@@ -99,11 +99,11 @@ fun RoomDailyCupTotal(roomId: String) {
             }.getOrNull()
         }
         if (latest != null) {
-            // API response is the complete MongoDB room/day snapshot. Use it as
-            // authoritative data so a genuine reset/correction can decrease too;
-            // maxOf() permanently pinned the display to stale high values.
-            total = latest
-            prefs.edit().putLong(totalCacheKey(todayKey), latest).apply()
+            // Keep the known-good Saturday behavior: a delayed/partial response
+            // must never roll the live daily counter backwards. The IST day rollover
+            // above is the only place where the counter is reset.
+            total = maxOf(total, latest)
+            prefs.edit().putLong(totalCacheKey(todayKey), total).apply()
         }
     }
     Text(
