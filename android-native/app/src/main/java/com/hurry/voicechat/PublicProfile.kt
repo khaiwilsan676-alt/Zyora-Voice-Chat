@@ -242,14 +242,13 @@ fun PublicProfileScreen(
     }
     val profileCacheKeys = listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber).filter { !it.isNullOrBlank() }.map { it!! }.distinct()
     val profileCacheKey = profileCacheKeys.firstOrNull().orEmpty()
+    // Public profile data is server-authoritative; never hydrate it from a device cache.
     var cachedProfile by remember(profileCacheKeys) { mutableStateOf<JSONObject?>(null) }
-    // SQLite profile-cache reads must never run during composition on the UI thread.
-    // Start with the caller's already-available TargetUser data, then hydrate the
-    // richer cached profile asynchronously so the profile opens without disk stalls.
+    var profileRefreshTick by remember(profileCacheKeys) { mutableIntStateOf(0) }
     LaunchedEffect(profileCacheKeys) {
-        cachedProfile = withContext(Dispatchers.IO) {
-            val db = NativeIndexDatabase(context)
-            profileCacheKeys.firstNotNullOfOrNull { key -> runCatching { db.loadProfile(key) }.getOrNull() }
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            kotlinx.coroutines.delay(15_000)
+            profileRefreshTick++
         }
     }
 
@@ -379,17 +378,9 @@ fun PublicProfileScreen(
         }
     }
 
-    LaunchedEffect(targetUser?.uid, targetUser?.id, targetUser?.accountId, profileCacheKey) {
-        // Keep SQLite reads off the Compose main thread; profile UI already renders
-        // immediately from TargetUser and the first cache snapshot above.
-        val cache = NativeIndexDatabase(context)
-        val cached = withContext(Dispatchers.IO) {
-            profileCacheKeys.firstNotNullOfOrNull { key -> runCatching { cache.loadProfile(key) }.getOrNull() }
-        }
-        // Permanent cache-first profile opening: fetch the complete profile only
-        // once, when this account has no local snapshot. Reopening the profile must
-        // never trigger another full-profile API/Mongo read.
-        val remote = if (cached == null) ProfilePersistence.load(targetUser) else null
+    LaunchedEffect(targetUser?.uid, targetUser?.id, targetUser?.accountId, profileCacheKey, profileRefreshTick) {
+        // Always fetch the latest public profile from the main server on open and every 15 seconds.
+        val remote = ProfilePersistence.load(targetUser)
         // Republish families created by older app builds only during a real
         // server refresh, never on every cache-first profile open.
         if (remote != null && !isOtherUser && familyPrefs.getBoolean("familyCreated", false) && remote.optBoolean("familyCreated", false) != true) {
@@ -419,7 +410,7 @@ fun PublicProfileScreen(
                 }
             }
         }
-        if (remote == null && cached == null) {
+        if (remote == null) {
             val localFamilyCode = familyPrefs.getString("familyCode", "").orEmpty().ifBlank { familyPrefs.getString("familyId", "").orEmpty() }
             if (!isOtherUser && (localFamilyCode.isNotBlank() || familyPrefs.getBoolean("familyCreated", false))) {
                 ownFamilyCode = localFamilyCode
@@ -439,7 +430,7 @@ fun PublicProfileScreen(
             return@LaunchedEffect
         }
 
-        val merged = org.json.JSONObject(cached?.toString() ?: "{}")
+        val merged = org.json.JSONObject()
         val rewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
         val rewardTagRank = merged.optInt("familyRewardTagRank", 0)
         ownFamilyRewardTagExpiresAt = rewardTagExpiry
@@ -500,13 +491,6 @@ fun PublicProfileScreen(
             else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + syncedRewardTagFile
         } else ""
 
-        if (profileCacheKey.isNotBlank()) {
-            withContext(Dispatchers.IO) {
-                merged.put("localCacheSyncedAt", System.currentTimeMillis())
-                listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber, profileCacheKey)
-                    .filter { !it.isNullOrBlank() }.distinct().forEach { cache.saveProfile(it!!, merged) }
-            }
-        }
         liveProfileTags = merged
         val remoteFamilyCode = merged.optString("familyCode").takeIf { it.isNotBlank() && it != "null" }
             ?: merged.optString("familyId").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
