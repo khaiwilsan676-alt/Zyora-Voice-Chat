@@ -564,11 +564,7 @@ fun RoomInfo(
                     
                     items(roomFans, key = { "room-share-" + it.accountId }) { fan ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (fan.image.isNotBlank()) {
-                                AsyncImage(model=fan.image,contentDescription=fan.name,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
-                            } else {
-                                Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha=.10f)))
-                            }
+                            FallbackAsyncImage(model=fan.image,contentDescription=fan.name,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Text(fan.name.takeIf { it.isNotBlank() } ?: " ", Modifier.weight(1f).padding(start = 10.dp),
                                 color = Color.White, fontSize = 14.sp, maxLines = 1)
                             
@@ -671,8 +667,8 @@ private fun MemberRow(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = if (image.isBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png" else image,
+        FallbackAsyncImage(
+            model = image,
             contentDescription = name,
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Crop
