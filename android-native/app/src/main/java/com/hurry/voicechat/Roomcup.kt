@@ -53,7 +53,7 @@ private data class RoomCupData(val totalRoomCoins: Long, val entries: List<CupEn
 private fun parseRoomCupJson(json: String): RoomCupData {
     val root = JSONObject(json)
     val total = root.optLong("totalRoomCoins", root.optLong("total", 0L))
-    val rows = root.optJSONArray("entries") ?: root.optJSONArray("users") ?: org.json.JSONArray()
+    val rows = root.optJSONArray("leaderboard") ?: root.optJSONArray("entries") ?: root.optJSONArray("users") ?: org.json.JSONArray()
     val entries = mutableListOf<CupEntry>()
     var currentUser: CupEntry? = null
     for (index in 0 until rows.length()) {
