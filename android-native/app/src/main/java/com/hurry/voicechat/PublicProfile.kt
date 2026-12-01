@@ -246,7 +246,7 @@ fun PublicProfileScreen(
     var cachedProfile by remember(profileCacheKeys) { mutableStateOf<JSONObject?>(null) }
     var profileRefreshTick by remember(profileCacheKeys) { mutableIntStateOf(0) }
     LaunchedEffect(profileCacheKeys) {
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        while (true) {
             kotlinx.coroutines.delay(15_000)
             profileRefreshTick++
         }
