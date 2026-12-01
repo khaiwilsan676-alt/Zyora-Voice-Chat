@@ -405,52 +405,6 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                     Spacer(Modifier.height(48.dp))
 
-                    Text(
-                        text = "Forgot password?",
-                        color = Color(0xFF2563EB),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .clickable(
-                                enabled = !loading,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                scope.launch {
-                                    error = ""
-                                    val accountInput = email.trim()
-                                    if (accountInput.isBlank()) {
-                                        error = "Enter your email or Zyora Account ID first."
-                                        return@launch
-                                    }
-                                    loading = true
-                                    try {
-                                        val resetEmail = if (accountInput.matches(Regex("\\d{4,12}"))) {
-                                            withContext(Dispatchers.IO) { lookupAccountEmail(accountInput) }
-                                        } else accountInput
-                                        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(resetEmail).matches()) {
-                                            throw IllegalArgumentException("Enter a valid email or Zyora Account ID.")
-                                        }
-                                        withContext(Dispatchers.IO) {
-                                            Tasks.await(
-                                                FirebaseAuth.getInstance().sendPasswordResetEmail(resetEmail),
-                                                45,
-                                                java.util.concurrent.TimeUnit.SECONDS
-                                            )
-                                        }
-                                        error = "Password reset email sent. Check your inbox and spam folder."
-                                    } catch (t: Throwable) {
-                                        error = authErrorText(t.message ?: "Could not send password reset email.")
-                                    } finally {
-                                        loading = false
-                                    }
-                                }
-                            }
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
                     // Login Button (Blue)
                     Button(
                         onClick = {
