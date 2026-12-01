@@ -2220,7 +2220,8 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                             if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
                                                             if (bought != null) {
                                                                 expiryById[item.id] = bought.optLong("expiresAt")
-                                                                serverInventory.put(JSONObject(bought.toString()))                                                            }
+                                                                serverInventory.put(JSONObject(bought.toString()))
+                                                            }
                                                             purchaseMessage = "Purchase successful"
                                                             if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeUserId] = (nativeAvatarFrameRefreshVersions[storeUserId] ?: 0L) + 1L
                                                         }.onFailure {
@@ -2644,7 +2645,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                 connection.disconnect()
                                 if (response.has("balance")) withContext(Dispatchers.Main) {
                                     balance = response.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                                    walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
                                 }
                                 if (status !in 200..299 || !response.optBoolean("success")) throw IllegalStateException(response.optString("error", "Gift failed"))
                                 response
