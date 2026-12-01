@@ -545,7 +545,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             val latest = runCatching {
                 loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period)
             }.getOrNull()
-            if (latest != null && (latest.rows.isNotEmpty() || cachedSnapshot?.first.isNullOrEmpty())) {
+            if (latest != null) {
                 leaderboardRows = latest.rows
                 leaderboardEndsAt = latest.endsAt
                 withContext(Dispatchers.IO) {
