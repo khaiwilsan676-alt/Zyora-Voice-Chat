@@ -236,19 +236,14 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             horizontalAlignment=Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(13.dp))
-            val visibleOnlineUsers = remember(roomUsers,roomOwnerId) {
-                roomUsers.filter { it.accountId.isNotBlank() }
-                    .distinctBy { it.accountId }
-                    .sortedWith(compareBy<ActiveUserNative> { if(it.accountId==roomOwnerId) 0 else 1 }.thenBy { it.name.lowercase() })
-            }
             Row(horizontalArrangement=Arrangement.spacedBy(34.dp),verticalAlignment=Alignment.CenterVertically) {
                 CupTab("Contribution", !selectedOnline) { selectedOnline = false }
-                CupTab("Online Users (${visibleOnlineUsers.size})", selectedOnline) { selectedOnline = true }
+                CupTab("Online Users", selectedOnline) { selectedOnline = true }
             }
             Spacer(Modifier.height(16.dp))
             
             if (selectedOnline) {
-                val visibleUsers = visibleOnlineUsers
+                val visibleUsers = remember(roomUsers,roomOwnerId) { roomUsers.filter { it.accountId.isNotBlank() }.distinctBy { it.accountId }.sortedWith(compareBy<ActiveUserNative> { if(it.accountId==roomOwnerId) 0 else 1 }.thenBy { it.name.lowercase() }) }
                 var genderByUser by remember(roomId) { mutableStateOf<Map<String,String>>(emptyMap()) }
                 LaunchedEffect(roomId, visibleUsers) {
                     genderByUser = withContext(Dispatchers.IO) {
