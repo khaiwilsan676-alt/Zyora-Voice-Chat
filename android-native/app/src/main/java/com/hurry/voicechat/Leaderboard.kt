@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import org.json.JSONObject
+import org.json.JSONObject\nimport org.json.JSONArray
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
@@ -427,13 +427,13 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             connectTimeout = 60000
             readTimeout = 75000
             useCaches = false
             setRequestProperty("Cache-Control", "no-cache, no-store")
             setRequestProperty("Pragma", "no-cache")
-            setRequestProperty("Accept", "application/xml")
+            setRequestProperty("Accept", "application/json")
         }
         try {
             val responseCode = connection.responseCode
@@ -441,40 +441,23 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                 val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IllegalStateException("Leaderboard API failed (" + responseCode + "): " + errorBody.take(180))
             }
-            val xml = connection.inputStream.bufferedReader().use { it.readText() }
-            val parser = Xml.newPullParser().apply { setInput(StringReader(xml)) }
-            var endsAt = 0L
-            val rows = mutableListOf<ZyoraRank>()
-            var current = mutableMapOf<String, String>()
-            var currentTag = ""
-            var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                when (event) {
-                    XmlPullParser.START_TAG -> {
-                        currentTag = parser.name
-                        if (currentTag == "leaderboard") endsAt = parser.getAttributeValue(null, "endsAt")?.toLongOrNull() ?: 0L
-                        if (currentTag == "entry") current = mutableMapOf()
-                    }
-                    XmlPullParser.TEXT -> if (currentTag.isNotBlank()) current[currentTag] = (current[currentTag] ?: "") + parser.text
-                    XmlPullParser.END_TAG -> {
-                        if (parser.name == "entry") {
-                            rows += ZyoraRank(
-                                id = current["id"].orEmpty(),
-                                name = current["name"].orEmpty().ifBlank { "User" },
-                                image = current["image"].orEmpty(),
-                                coins = current["coins"]?.toLongOrNull() ?: 0L,
-                                country = current["country"].orEmpty(),
-                                gender = current["gender"].orEmpty().ifBlank { "Male" },
-                                level = current["level"]?.toIntOrNull() ?: 1
-                            )
-                            current = mutableMapOf()
-                        }
-                        currentTag = ""
-                    }
+            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val rowsJson = root.optJSONArray("leaderboard") ?: JSONArray()
+            val rows = buildList {
+                for (index in 0 until rowsJson.length()) {
+                    val item = rowsJson.optJSONObject(index) ?: continue
+                    add(ZyoraRank(
+                        id = item.optString("userId", item.optString("roomId", item.optString("id", ""))),
+                        name = item.optString("name", "User").ifBlank { "User" },
+                        image = item.optString("image", item.optString("avatar", item.optString("dp", ""))),
+                        coins = item.optLong("coins", item.optLong("amount", 0L)),
+                        country = item.optString("country", item.optString("countryName", "")),
+                        gender = item.optString("gender", item.optString("sex", "")),
+                        level = item.optInt("level", item.optInt("lv", 1)).coerceAtLeast(1)
+                    ))
                 }
-                event = parser.next()
             }
-            ZyoraLeaderboardData(rows, endsAt)
+            ZyoraLeaderboardData(rows, root.optLong("endsAt", 0L))
         } finally {
             connection.disconnect()
         }
@@ -1043,7 +1026,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                 remainingUsers.forEachIndexed { index, user ->
                                     val i = index
                                     val resolvedAvatarUrl = leaderboardAvatarUrl(user.image, raw)
-                                        .ifBlank { "https://zyora-server-emo9.onrender.com/default-avatar.png" }
+                                        .ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png" }
 
                                     Row(
                                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp).clickable(enabled = tab != "room") { onOpenProfile(RoomUser(id = user.id, uid = user.id, accountId = user.id, name = user.name, image = user.image, gender = user.gender, country = user.country)) },
