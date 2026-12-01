@@ -314,10 +314,17 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                             AsyncImage(model=e.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
-                                    // 1dp Right (x=-23.dp se x=-22.dp)
-                                    Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    val isFemale = e.gender.equals("female", true) || e.gender.equals("f", true) || e.gender == "♀"
+                                    if (e.gender.isNotBlank()) {
+                                        Box(Modifier.size(16.dp).clip(CircleShape).background(if(isFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
+                                            CustomGenderIcon(isFemale=isFemale,modifier=Modifier.size(8.dp))
+                                        }
+                                    }
+                                    Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd) {
+                                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                                        Text("Lv.${e.level}",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-1).dp,y=(-3).dp).padding(end=5.dp))
+                                    }
                                 }
                             }
                             Text(formatRoomCupTotal(e.coins),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,textAlign=TextAlign.End,modifier=Modifier.width(42.dp))
@@ -341,14 +348,22 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                         Text(if(myRank>0) "$myRank" else "-",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(28.dp).padding(end=12.dp))
                     }
                     
-                    AsyncImage(model=userImage.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                    AsyncImage(model=mine?.image?.takeIf { it.isNotBlank() } ?: userImage.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=mine?.name ?: userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                     
                     Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
-                            // 1dp Right (x=-23.dp se x=-22.dp)
-                            Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
+                        Text(mine?.name?.takeIf { it.isNotBlank() } ?: userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            val mineGender = mine?.gender.orEmpty()
+                            val mineFemale = mineGender.equals("female", true) || mineGender.equals("f", true) || mineGender == "♀"
+                            if (mineGender.isNotBlank()) {
+                                Box(Modifier.size(16.dp).clip(CircleShape).background(if(mineFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
+                                    CustomGenderIcon(isFemale=mineFemale,modifier=Modifier.size(8.dp))
+                                }
+                            }
+                            Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd) {
+                                AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                                Text("Lv.${mine?.level ?: 1}",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-1).dp,y=(-3).dp).padding(end=5.dp))
+                            }
                         }
                     }
                     
