@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -153,31 +152,22 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState()
- val appContext=LocalContext.current.applicationContext
- val cachePrefs=remember{appContext.getSharedPreferences("zyora_room_support_cache",android.content.Context.MODE_PRIVATE)}
- val cacheKey="snapshot_"+(FirebaseAuth.getInstance().currentUser?.uid?: "guest")
- val cachedSnapshot=remember(cacheKey){cachePrefs.getString(cacheKey,null)}
- var data by remember(cacheKey){mutableStateOf(cachedSnapshot?.let{runCatching{parseRoomSupport(JSONObject(it))}.getOrNull()}?:RoomSupportSnapshot())}
+ var data by remember { mutableStateOf(RoomSupportSnapshot()) }
  var token by remember{mutableStateOf("")}
- var loading by remember{mutableStateOf(cachedSnapshot.isNullOrBlank())}
- LaunchedEffect(cacheKey){
-  if(!cachedSnapshot.isNullOrBlank()) loading=false
+ var loading by remember{mutableStateOf(true)}
+ LaunchedEffect(Unit){
   try{
    token=roomSupportToken()
-   val fresh=roomSupportRequest("GET",token)
-   data=parseRoomSupport(fresh)
-   cachePrefs.edit().putString(cacheKey,fresh.toString()).apply()
+   data=parseRoomSupport(roomSupportRequest("GET",token))
    loading=false
    while(true){
     delay(15_000)
     try{
-     val updated=roomSupportRequest("GET",token)
-     data=parseRoomSupport(updated)
-     cachePrefs.edit().putString(cacheKey,updated.toString()).apply()
-    }catch(_:Exception){ /* Keep the last good local snapshot visible. */ }
+     data=parseRoomSupport(roomSupportRequest("GET",token))
+    }catch(_:Exception){ /* Keep current screen state until the next live API refresh. */ }
    }
   }catch(e:Exception){
-   if(cachedSnapshot.isNullOrBlank()) onShowPopup(e.message?:"Could not load your room")
+   onShowPopup(e.message?:"Could not load your room")
   }finally{loading=false}
  }
  Column(Modifier.fillMaxSize().verticalScroll(scroll)){
@@ -187,7 +177,7 @@ fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit)
   }
   Column(Modifier.fillMaxWidth().offset(y=(-30).dp).padding(horizontal=10.dp)){
    RoomStatsTable(data);Spacer(Modifier.height(16.dp))
-   ThisWeekCountdownCard(onShowPopup,data){id->if(token.isBlank())throw IllegalStateException("Please sign in again");roomSupportRequest("POST",token,JSONObject().put("accountId",id));val updated=roomSupportRequest("GET",token);data=parseRoomSupport(updated);val uid=FirebaseAuth.getInstance().currentUser?.uid?: "guest";appContext.getSharedPreferences("zyora_room_support_cache",android.content.Context.MODE_PRIVATE).edit().putString("snapshot_"+uid,updated.toString()).apply()}
+   ThisWeekCountdownCard(onShowPopup,data){id->if(token.isBlank())throw IllegalStateException("Please sign in again");roomSupportRequest("POST",token,JSONObject().put("accountId",id));data=parseRoomSupport(roomSupportRequest("GET",token))}
    Spacer(Modifier.height(16.dp));TargetRewardTable();Spacer(Modifier.height(16.dp));RewardCountdownCard();Spacer(Modifier.height(24.dp));RulesSection()
   }
   if(loading)Text("Loading your room data...",color=Color.White,modifier=Modifier.padding(16.dp))
