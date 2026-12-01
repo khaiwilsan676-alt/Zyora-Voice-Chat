@@ -715,7 +715,7 @@ internal fun NativeChatBubbleMessage(
                 val latest = withContext(Dispatchers.IO) {
                     runCatching {
                         val encoded = URLEncoder.encode(userId, "UTF-8")
-                        val connection = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                             connectTimeout = 8000
                             readTimeout = 8000
                             useCaches = false
@@ -1232,7 +1232,7 @@ internal fun NativeEquippedVoiceWaveOverlay(userId: String, modifier: Modifier =
         withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(userId, "UTF-8")
-                val connection = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                     useCaches = false
@@ -1343,7 +1343,7 @@ fun NativeAvatarFrameOverlay(
                 lookupIds.firstNotNullOfOrNull { lookupId ->
                     runCatching {
                         val encoded = URLEncoder.encode(lookupId, "UTF-8")
-                        val connection = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                        val connection = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                             connectTimeout = 8000
                             readTimeout = 8000
                             useCaches = false
@@ -1437,7 +1437,7 @@ fun NativeOwnedFrameShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)? 
         if (userId.isNotBlank()) withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(userId, "UTF-8")
-                val c = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                val c = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                 }
@@ -1545,7 +1545,7 @@ fun NativeOwnedMedalShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)? 
         if (userId.isNotBlank()) withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(userId, "UTF-8")
-                val connection = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000; readTimeout = 8000; useCaches = false
                     setRequestProperty("Cache-Control", "no-cache, no-store")
                     setRequestProperty("Pragma", "no-cache")
@@ -1620,7 +1620,7 @@ fun NativeOwnedVehicleShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)
         if (userId.isNotBlank()) withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(userId, "UTF-8")
-                val connection = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 8000
                     readTimeout = 8000
                     useCaches = false
@@ -1796,7 +1796,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
         withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(storeInventoryUserId, "UTF-8")
-                val c = (URL("https://zyora-server.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply { connectTimeout=15000; readTimeout=15000; useCaches=false; setRequestProperty("Cache-Control", "no-cache, no-store"); setRequestProperty("Pragma", "no-cache") }
+                val c = (URL("https://zyora-server-xhfp.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply { connectTimeout=15000; readTimeout=15000; useCaches=false; setRequestProperty("Cache-Control", "no-cache, no-store"); setRequestProperty("Pragma", "no-cache") }
                 val code = c.responseCode
                 val stream = if (code in 200..299) c.inputStream else c.errorStream
                 val json = JSONObject(stream.bufferedReader().use { it.readText() }); c.disconnect()
