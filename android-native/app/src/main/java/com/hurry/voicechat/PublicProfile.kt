@@ -426,7 +426,9 @@ fun PublicProfileScreen(
             return@LaunchedEffect
         }
 
-        val merged = org.json.JSONObject()
+        // Start with the actual MongoDB/API profile response. An empty object here
+        // discarded every remote field (avatar, received gifts, and family metadata).
+        val merged = org.json.JSONObject(remote.toString())
         val rewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
         val rewardTagRank = merged.optInt("familyRewardTagRank", 0)
         ownFamilyRewardTagExpiresAt = rewardTagExpiry
