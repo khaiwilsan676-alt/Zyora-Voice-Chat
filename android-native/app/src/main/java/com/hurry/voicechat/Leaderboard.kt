@@ -46,10 +46,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import org.json.JSONObject\nimport org.json.JSONArray
-import android.util.Xml
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
+import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
