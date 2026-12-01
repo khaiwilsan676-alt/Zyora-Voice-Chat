@@ -1716,7 +1716,7 @@ private fun DragonBattleMainOverlay(
     var activeDragonRoundId by remember { mutableLongStateOf(dragonRoundId()) }
     val dragonWinnerSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-361f.onrender.com", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
             })
@@ -1724,7 +1724,7 @@ private fun DragonBattleMainOverlay(
     }
     val dragonGameSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+            IO.socket("https://zyora-server-361f.onrender.com/game", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
