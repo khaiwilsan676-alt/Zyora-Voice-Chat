@@ -3083,7 +3083,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val walletSocket = remember(walletUserId, walletAccountNumber) {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply {
+            IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
@@ -3095,7 +3095,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val fruitGameSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+            IO.socket("https://zyora-server-emo9.onrender.com/game", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
@@ -3130,7 +3130,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }
         if (transactions.length() == 0) return@withLock
         val response = withContext(Dispatchers.IO) {
-            val connection = (URL("https://zyora-server-xhfp.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("https://zyora-server-emo9.onrender.com/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"; connectTimeout = 12000; readTimeout = 20000; doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
@@ -3344,7 +3344,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         runCatching {
             withContext(Dispatchers.IO) {
                 val encoded = java.net.URLEncoder.encode(walletUserId, "UTF-8")
-                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000; readTimeout = 15000
                     setRequestProperty("Cache-Control", "no-cache"); setRequestProperty("Accept", "application/json")
                 }
