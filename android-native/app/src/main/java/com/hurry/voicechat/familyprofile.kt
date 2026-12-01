@@ -91,6 +91,7 @@ internal object FamilyProfileApi {
         }
     }
 
+    suspend fun mine():FamilyRecord? = request("/api/families/mine").optJSONObject("family")?.let { parse(JSONObject().put("family", it)) }
     suspend fun create(id:String,name:String,image:String,announcement:String)=request("/api/families","POST",JSONObject().put("familyId",id).put("name",name).put("image",image).put("announcement",announcement))
     suspend fun load(id:String)=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}"))
     suspend fun memberCount(id:String):Int=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}")).members.size
