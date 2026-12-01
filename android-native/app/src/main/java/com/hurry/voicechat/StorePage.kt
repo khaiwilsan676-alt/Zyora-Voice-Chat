@@ -1696,8 +1696,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
     var activeTab by remember { mutableStateOf(if (initialView.equals("bag", true)) "Avatar Frame" else "Vehicle") }
     val appContext = LocalContext.current
     val authPrefs = remember { appContext.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE) }
-    val walletCachePrefs = remember { appContext.getSharedPreferences("zyora_wallet_cache", android.content.Context.MODE_PRIVATE) }
-    val storeInventoryCache = remember { appContext.getSharedPreferences(NativeStoreCachePrefs, android.content.Context.MODE_PRIVATE) }
+
     val previewAvatar = remember(userId) { authPrefs.getString("image", "").orEmpty().trim().takeIf { it.isNotBlank() && it != "null" && it != "undefined" } ?: ZYORA_DEFAULT_AVATAR_URL }
     val storeUserId = remember(userId) { authPrefs.getString("uid", null)?.takeIf { it.isNotBlank() } ?: userId.ifBlank { authPrefs.getString("accountId", "").orEmpty() } }
     val storeInventoryUserId = remember(userId) { userId.ifBlank { authPrefs.getString("accountId", "").orEmpty() } }
@@ -1707,31 +1706,11 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
     val giftSearchUsers = remember { mutableStateListOf<JSONObject>() }
     var giftSelectedUser by remember { mutableStateOf<JSONObject?>(null) }
     var giftBusy by remember { mutableStateOf(false) }
-    var balance by remember(storeUserId) { mutableIntStateOf(walletCachePrefs.getLong("balance_$storeUserId", 0L).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) }
-    val cachedInventory = remember(storeInventoryUserId) { readNativeStoreInventoryCache(appContext, storeInventoryUserId) }
-    var serverInventory by remember(storeInventoryUserId) { mutableStateOf(cachedInventory) }
-    val ownedIds = remember(storeInventoryUserId) {
-        mutableStateListOf<String>().apply {
-            for (i in 0 until cachedInventory.length()) cachedInventory.optJSONObject(i)?.let { item ->
-                if (item.optLong("expiresAt") > System.currentTimeMillis()) add(item.optString("itemId"))
-            }
-        }
-    }
-    val equippedIds = remember(storeInventoryUserId) {
-        mutableStateListOf<String>().apply {
-            for (i in 0 until cachedInventory.length()) cachedInventory.optJSONObject(i)?.let { item ->
-                if (item.optBoolean("equipped") && item.optLong("expiresAt") > System.currentTimeMillis()) add(item.optString("itemId"))
-            }
-        }
-    }
-    val expiryById = remember(storeInventoryUserId) {
-        mutableStateMapOf<String, Long>().apply {
-            for (i in 0 until cachedInventory.length()) cachedInventory.optJSONObject(i)?.let { item ->
-                val id = item.optString("itemId"); val expiry = item.optLong("expiresAt")
-                if (id.isNotBlank() && expiry > System.currentTimeMillis()) put(id, expiry)
-            }
-        }
-    }
+    var balance by remember(storeUserId) { mutableIntStateOf(0) }
+    var serverInventory by remember(storeInventoryUserId) { mutableStateOf(JSONArray()) }
+    val ownedIds = remember(storeInventoryUserId) { mutableStateListOf<String>() }
+    val equippedIds = remember(storeInventoryUserId) { mutableStateListOf<String>() }
+    val expiryById = remember(storeInventoryUserId) { mutableStateMapOf<String, Long>() }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseItemId by remember { mutableStateOf<String?>(null) }
     var purchaseMessage by remember { mutableStateOf<String?>(null) }
@@ -1803,7 +1782,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 if (code !in 200..299) throw IllegalStateException(json.optString("error", "Wallet unavailable"))
                 val owned = mutableListOf<String>(); val equipped = mutableListOf<String>(); val expiries = mutableMapOf<String,Long>()
                 val arr = json.optJSONArray("items") ?: JSONArray()
-                writeNativeStoreInventoryCache(appContext, storeInventoryUserId, arr)
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i); val id = item.optString("itemId"); val expiry = item.optLong("expiresAt")
                     if (id.isNotBlank() && expiry > System.currentTimeMillis()) {
@@ -1818,17 +1796,23 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 walletConn.disconnect()
                 if (walletCode !in 200..299) throw IllegalStateException("Wallet unavailable")
                 val serverCoins = walletJson.optLong("balance", 0L).coerceAtLeast(0L)
-                Triple(serverCoins.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), owned, Pair(equipped,expiries))
+                Triple(serverCoins.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), arr.toString(), Pair(equipped,expiries))
             }.onSuccess { result ->
-                serverInventory = readNativeStoreInventoryCache(appContext, storeInventoryUserId)
+                serverInventory = JSONArray(result.second)
                 balance = result.first
-                walletCachePrefs.edit().putLong("balance_$storeUserId", result.first.toLong()).apply()
-                // Inventory GET may have started before a Buy request and finish after it.
-                // Merge server-owned IDs instead of clearing a newer successful local purchase.
-                result.second.forEach { id -> if (!ownedIds.contains(id)) ownedIds.add(id) }
+                ownedIds.clear()
                 equippedIds.clear()
-                equippedIds.addAll(result.third.first)
-                result.third.second.forEach { (id, expiry) -> expiryById[id] = expiry }
+                expiryById.clear()
+                for (i in 0 until serverInventory.length()) {
+                    val item = serverInventory.optJSONObject(i) ?: continue
+                    val id = item.optString("itemId")
+                    val expiry = item.optLong("expiresAt")
+                    if (id.isNotBlank() && expiry > System.currentTimeMillis()) {
+                        ownedIds.add(id)
+                        expiryById[id] = expiry
+                        if (item.optBoolean("equipped")) equippedIds.add(id)
+                    }
+                }
             }.onFailure { purchaseMessage = it.message ?: "Wallet unavailable" }
         }
     }
@@ -1853,7 +1837,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
             }
             if (latest != null && latest != balance) {
                 balance = latest
-                walletCachePrefs.edit().putLong("balance_$storeUserId", latest.toLong()).apply()
             }
         }
     }
@@ -2126,7 +2109,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                 ) {
                                     Text(
                                         text = "Event Based",
-                                        color = Color(0xFF60A5FA),
+                                        color = Color.White,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -2175,7 +2158,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                             equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
                                                             equippedIds.add(item.id)
                                                         } else equippedIds.remove(item.id)
-                                                        updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, nextEquipped)
                                                         purchaseBusy = true
                                                         storeScope.launch {
                                                             val result = withContext(Dispatchers.IO) { runCatching {
@@ -2197,9 +2179,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                                 equippedIds.removeAll { id -> nativeStoreItems.find { it.id == id }?.tab == item.tab }
                                                                 equippedIds.addAll(previousTabEquipped)
                                                                 previousTabEquipped.forEach { previousId ->
-                                                                    updateNativeStoreCachedEquip(appContext, storeInventoryUserId, previousId, item.tab, true)
                                                                 }
-                                                                updateNativeStoreCachedEquip(appContext, storeInventoryUserId, item.id, item.tab, false)
                                                                 purchaseMessage = if (nextEquipped) "Could not use item" else "Could not remove item"
                                                             }
                                                             purchaseBusy = false
@@ -2229,7 +2209,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                                 c.disconnect()
                                                                 if (json.has("balance")) withContext(Dispatchers.Main) {
                                                                     balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                                                                    walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
                                                                 }
                                                                 if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Purchase failed"))
                                                                 json
@@ -2237,13 +2216,11 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                         }
                                                         result.onSuccess { json ->
                                                             balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                                                            walletCachePrefs.edit().putLong("balance_$storeUserId", balance.toLong()).apply()
                                                             val bought = json.optJSONObject("item")
                                                             if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
                                                             if (bought != null) {
                                                                 expiryById[item.id] = bought.optLong("expiresAt")
-                                                                upsertNativeStoreCachedItem(appContext, storeInventoryUserId, bought)
-                                                            }
+                                                                serverInventory.put(JSONObject(bought.toString()))                                                            }
                                                             purchaseMessage = "Purchase successful"
                                                             if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeUserId] = (nativeAvatarFrameRefreshVersions[storeUserId] ?: 0L) + 1L
                                                         }.onFailure {
@@ -2396,7 +2373,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                             }
                             Text(
                                 text = "Event Based",
-                                color = Color(0xFF60A5FA),
+                                color = Color.White,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(top = 8.dp)
