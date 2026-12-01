@@ -111,7 +111,7 @@ fun SellerCenter(
     val scope = rememberCoroutineScope()
 
     val walletSocket = remember(userId, accountId) {
-        runCatching { IO.socket(SellerApi, IO.Options().apply {
+        runCatching { IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
             transports = arrayOf("websocket"); reconnection = true
             reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
         }) }.getOrNull()
