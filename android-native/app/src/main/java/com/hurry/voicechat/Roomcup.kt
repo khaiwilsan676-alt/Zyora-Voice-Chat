@@ -52,61 +52,37 @@ private fun formatRoomCupTotal(value: Long): String = formatCupCoins(value)
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
 fun RoomDailyCupTotal(roomId: String) {
-    val context = LocalContext.current
-    val dayKey = remember(roomId) { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Kolkata") }.format(Date()) }
-    val prefs = remember { context.getSharedPreferences("zyora_room_cup_cache", android.content.Context.MODE_PRIVATE) }
-    var totalDayKey by remember(roomId) { mutableStateOf(dayKey) }
-    fun totalCacheKey(dateKey: String) = "daily_total_${roomId.hashCode()}_${dateKey}"
-    var total by remember(roomId) { mutableLongStateOf(prefs.getLong(totalCacheKey(dayKey), 0L)) }
-    var refresh by remember(roomId) { mutableIntStateOf(0) }
+    var total by remember(roomId) { mutableLongStateOf(0L) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(5_000)
-            refresh++
-        }
-    }
-    LaunchedEffect(roomId, refresh) {
-        // Roll the visible counter at the IST calendar boundary even if Render is
-        // asleep or the network is temporarily unavailable. Do not wait for HTTP.
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-        }.format(Date())
-        if (todayKey != totalDayKey) {
-            totalDayKey = todayKey
-            total = prefs.getLong(totalCacheKey(todayKey), 0L)
-        }
-        val latest = withContext(Dispatchers.IO) {
-            runCatching {
-                val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                connection.connectTimeout = 10_000
-                connection.readTimeout = 10_000
-                connection.useCaches = false
-                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-                connection.setRequestProperty("Pragma", "no-cache")
-                connection.setRequestProperty("Accept", "application/json")
-                try {
-                    val status = connection.responseCode
-                    if (status !in 200..299) null
-                    else {
-                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                        if (!json.has("totalRoomCoins") || json.isNull("totalRoomCoins")) null
-                        else json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+            val latest = withContext(Dispatchers.IO) {
+                runCatching {
+                    val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
+                    val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                    connection.connectTimeout = 10_000
+                    connection.readTimeout = 15_000
+                    connection.useCaches = false
+                    connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+                    connection.setRequestProperty("Pragma", "no-cache")
+                    connection.setRequestProperty("Accept", "application/json")
+                    try {
+                        val status = connection.responseCode
+                        if (status !in 200..299) null
+                        else {
+                            val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                            if (!json.has("totalRoomCoins") || json.isNull("totalRoomCoins")) null
+                            else json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+                        }
+                    } finally {
+                        connection.disconnect()
                     }
-                } finally {
-                    connection.disconnect()
-                }
-            }.getOrNull()
-        }
-        if (latest != null) {
-            // The API is the authoritative MongoDB snapshot for this room and IST day.
-            // Do not max against disk cache: that pins stale values and hides corrections.
-            total = latest
-            prefs.edit().putLong(totalCacheKey(todayKey), latest).apply()
+                }.getOrNull()
+            }
+            if (latest != null) total = latest
+            kotlinx.coroutines.delay(5_000)
         }
     }
     Text(
-        // Room header uses compact K/M/B formatting for the complete daily sent-gift coin total.
         text = formatRoomCupTotal(total),
         maxLines = 1,
         softWrap = false,
@@ -123,75 +99,51 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     var selectedOnline by remember(initialOnline) { mutableStateOf(initialOnline) }
     
     var period by remember { mutableStateOf("daily") }
-    val diskPrefs = remember { context.getSharedPreferences("zyora_room_cup_cache", android.content.Context.MODE_PRIVATE) }
-    fun cacheKey(p: String) = "cup_${roomId.hashCode()}_${userId.hashCode()}_${p}"
-    fun readDisk(p: String): Pair<List<CupEntry>, CupEntry?>? = runCatching {
-        val raw = diskPrefs.getString(cacheKey(p), null) ?: return null
-        val root = JSONObject(raw)
-        val a = root.optJSONArray("entries") ?: org.json.JSONArray()
-        val list = (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { CupEntry(it.optString("id"), it.optString("name", "User"), it.optString("image"), it.optLong("coins"), it.optInt("rank")) }
-        }
-        val m = root.optJSONObject("mine")?.let { CupEntry(it.optString("id"), it.optString("name", "User"), it.optString("image"), it.optLong("coins"), it.optInt("rank")) }
-        list to m
-    }.getOrNull()
-    fun saveDisk(p: String, data: Pair<List<CupEntry>, CupEntry?>) {
-        runCatching {
-            fun encode(e: CupEntry) = JSONObject().put("id", e.id).put("name", e.name).put("image", e.image).put("coins", e.coins).put("rank", e.rank)
-            val root = JSONObject().put("entries", org.json.JSONArray().apply { data.first.forEach { put(encode(it)) } })
-            data.second?.let { root.put("mine", encode(it)) }
-            diskPrefs.edit().putString(cacheKey(p), root.toString()).apply()
-        }
-    }
-    val diskDaily = remember(roomId, userId) { readDisk("daily") }
-    var entries by remember { mutableStateOf(diskDaily?.first ?: emptyList()) }
-    var mine by remember { mutableStateOf(diskDaily?.second) }
-    // Persisted leaderboard is shown immediately; network refresh happens in background.
-    var periodCache by remember(roomId, userId) {
-        mutableStateOf<Map<String, Pair<List<CupEntry>, CupEntry?>>>(
-            if (diskDaily != null) mapOf("daily" to diskDaily) else emptyMap()
-        )
-    }
-    var loading by remember { mutableStateOf(diskDaily == null) }
+    var entries by remember(roomId, userId) { mutableStateOf<List<CupEntry>>(emptyList()) }
+    var mine by remember(roomId, userId) { mutableStateOf<CupEntry?>(null) }
+    var loading by remember(roomId, userId) { mutableStateOf(true) }
     var refreshTick by remember { mutableIntStateOf(0) }
     
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(30000); refreshTick++ } }
-    
-    LaunchedEffect(roomId,period,refreshTick) {
-        val cached = periodCache[period] ?: readDisk(period)
-        if (cached != null) {
-            entries = cached.first
-            mine = cached.second
-            periodCache = periodCache + (period to cached)
-            loading = false
-        } else {
-            entries = emptyList()
-            mine = null
-            loading = true
+    LaunchedEffect(roomId, period) {
+        entries = emptyList()
+        mine = null
+        loading = true
+        while (true) {
+            kotlinx.coroutines.delay(10_000)
+            refreshTick++
         }
-        val data=withContext(Dispatchers.IO) { runCatching {
-            val r=java.net.URLEncoder.encode(roomId,"UTF-8")
-            val u=java.net.URLEncoder.encode(userId,"UTF-8")
-            val c=URL("https://zyora-server-xhfp.onrender.com/api/rooms/$r/contributions?period=$period&userId=$u&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-            c.connectTimeout=3000; c.readTimeout=5000
-            c.useCaches = false
-            c.setRequestProperty("Cache-Control", "no-cache, no-store")
-            c.setRequestProperty("Pragma", "no-cache")
+    }
+    
+    LaunchedEffect(roomId, period, refreshTick) {
+        val data = withContext(Dispatchers.IO) { runCatching {
+            val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
+            val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
+            val connection = URL("https://zyora-server-xhfp.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 15_000
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+            connection.setRequestProperty("Pragma", "no-cache")
+            connection.setRequestProperty("Accept", "application/json")
             try {
-                if(c.responseCode !in 200..299) null else {
-                    val j=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
-                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"))
-                    val a=j.optJSONArray("leaderboard")
-                    (0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)?.let(::parse)} to j.optJSONObject("currentUser")?.let(::parse)
+                if (connection.responseCode !in 200..299) null else {
+                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    fun parse(item: JSONObject) = CupEntry(
+                        item.optString("userId"), item.optString("name", "User"),
+                        item.optString("image"), item.optLong("coins"), item.optInt("rank")
+                    )
+                    val array = json.optJSONArray("leaderboard")
+                    (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it)?.let(::parse) } to
+                        json.optJSONObject("currentUser")?.let(::parse)
                 }
-            } finally { c.disconnect() }
+            } finally {
+                connection.disconnect()
+            }
         }.getOrNull() }
         if (data != null) {
-            saveDisk(period, data)
-            periodCache = periodCache + (period to data)
             entries = data.first
             mine = data.second
         }
