@@ -75,7 +75,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
                 } else {
                     prefs.getString("idToken", null)
                 }?.takeIf { it.isNotBlank() } ?: error("No auth token")
-                val connection = (URL("https://zyora-server-xhfp.onrender.com/api/cd-key/status").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://zyora-server-emo9.onrender.com/api/cd-key/status").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10000
                     readTimeout = 15000
@@ -156,7 +156,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     val followScope = rememberCoroutineScope()
     DisposableEffect(visitorUserId) {
         if (visitorUserId.isBlank()) return@DisposableEffect onDispose { }
-        val socket = IO.socket("https://zyora-server-xhfp.onrender.com", IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
+        val socket = IO.socket("https://zyora-server-emo9.onrender.com", IO.Options().apply { transports=arrayOf("websocket"); reconnection=true })
         val refresh: suspend () -> Unit = {
             SocialFollowApi.snapshot(context, visitorUserId, visitorUserId)?.let {
                 fansCount=it.followers; followingCount=it.followingCount; friendsCount=it.friends; followCountsReady=true
@@ -245,7 +245,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
                 var total = 0
                 listOf("received", "sent").forEach { type ->
                     val remoteRows = runCatching {
-                        val url = URL("https://zyora-server-xhfp.onrender.com/api/profile-visitors?userId=" +
+                        val url = URL("https://zyora-server-emo9.onrender.com/api/profile-visitors?userId=" +
                             java.net.URLEncoder.encode(visitorUserId, "UTF-8") + "&type=" + type)
                         val connection = (url.openConnection() as HttpURLConnection).apply {
                             connectTimeout = 7000; readTimeout = 8000; requestMethod = "GET"
@@ -550,7 +550,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
                                             } else {
                                                 prefs.getString("idToken", null)
                                             }?.takeIf { it.isNotBlank() } ?: error("Please sign in again")
-                                            val connection = (URL("https://zyora-server-xhfp.onrender.com/api/cd-key/apply").openConnection() as HttpURLConnection).apply {
+                                            val connection = (URL("https://zyora-server-emo9.onrender.com/api/cd-key/apply").openConnection() as HttpURLConnection).apply {
                                                 requestMethod = "POST"; connectTimeout = 10000; readTimeout = 15000
                                                 doOutput = true; setRequestProperty("Authorization", "Bearer $token")
                                                 setRequestProperty("Content-Type", "application/json")
@@ -596,7 +596,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
                                             } else {
                                                 prefs.getString("idToken", null)
                                             }?.takeIf { it.isNotBlank() } ?: error("Please sign in again")
-                                            val connection = (URL("https://zyora-server-xhfp.onrender.com/api/cd-key/redeem").openConnection() as HttpURLConnection).apply {
+                                            val connection = (URL("https://zyora-server-emo9.onrender.com/api/cd-key/redeem").openConnection() as HttpURLConnection).apply {
                                                     requestMethod = "POST"; connectTimeout = 10000; readTimeout = 15000
                                                     doOutput = true; setRequestProperty("Authorization", "Bearer $token")
                                                     setRequestProperty("Content-Type", "application/json")
