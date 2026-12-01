@@ -3095,7 +3095,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val fruitGameSocket = remember {
         runCatching {
-            IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+            IO.socket("https://zyora-server-361f.onrender.com/game", IO.Options().apply {
                 transports = arrayOf("websocket")
                 reconnection = true
                 reconnectionAttempts = Int.MAX_VALUE
