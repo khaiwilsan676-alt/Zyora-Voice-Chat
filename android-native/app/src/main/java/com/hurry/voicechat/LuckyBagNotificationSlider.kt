@@ -75,7 +75,7 @@ private fun luckyBagClaimImage(claim: JSONObject): String {
     }
 }
 
-private const val LUCKY_BAG_SOCKET_URL = "https://zyora-server-emo9.onrender.com"
+private const val LUCKY_BAG_SOCKET_URL = SocketIOConfig.BASE_URL
 private const val LUCKY_BAG_CARD_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_182446.png"
 private const val LUCKY_BAG_COIN_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
 
