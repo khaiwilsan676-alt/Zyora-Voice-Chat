@@ -2333,3 +2333,10 @@ Current documentation does not certify that all historical features are build-, 
 - Root cause: native `Leaderboard.kt` and `StorePage.kt` still called the retired/legacy `zyora-server.onrender.com` host while the current app API, Socket.IO client, and Room Cup use `zyora-server-xhfp.onrender.com`. Requests therefore went to a different backend deployment and could return stale or missing leaderboard/inventory data.
 - Updated only the leaderboard endpoint and both Store inventory endpoint calls to the current shared Zyora backend host. `Roomcup.kt` was already using the current host and was left unchanged. No UI, Redis configuration, endpoint paths, or data models were changed.
 - Status: **Implemented in repository**. Native build, Render health, and live device verification remain pending.
+
+
+## 2026-12-01 — Room Cup daily counter stale snapshot and IST rollover fix
+- Deep inspection confirmed Room Cup reads the MongoDB-backed `/api/rooms/:roomId/contributions?period=daily` endpoint; gift transfers persist one `kind: "sent"` contribution per transfer in the same MongoDB transaction as the wallet debit. Redis is not the source of Room Cup totals.
+- Found the native daily header treated each server snapshot as a monotonic maximum (`maxOf(previous, latest)`). That prevents a legitimate lower authoritative snapshot from ever appearing, including after data correction/reset. It also waited until after the HTTP request before applying an IST date rollover, so a sleeping Render service/network stall delayed reset display.
+- Updated `Roomcup.kt`: apply IST day rollover before network I/O, extend cold-start request timeout to 10 seconds, and replace the cached display with the complete server snapshot when the response contains `totalRoomCoins`. Failed requests preserve the current same-day cached value; a new IST day still resets locally immediately.
+- UI, gift debit/credit, Redis, endpoint contract, and weekly calculations were not changed. Android build and live gift/reset verification are pending.
