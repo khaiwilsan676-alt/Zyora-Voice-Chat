@@ -120,7 +120,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
         val fetched=withContext(Dispatchers.IO) {
             runCatching {
                 val encoded=URLEncoder.encode(q,"UTF-8")
-                val endpoint = if (tab == "Room") "https://zyora-room.onrender.com/api/rooms?sinceUpdatedAt=0" else "https://zyora-server-xhfp.onrender.com/api/users?search=$encoded&accountId=$encoded&q=$encoded"
+                val endpoint = if (tab == "Room") "https://zyora-server-xhfp.onrender.com/api/rooms?sinceUpdatedAt=0" else "https://zyora-server-xhfp.onrender.com/api/users?search=$encoded&accountId=$encoded&q=$encoded"
                 val conn=URL(endpoint).openConnection() as HttpURLConnection
                 conn.connectTimeout=10000; conn.readTimeout=10000
                 conn.setRequestProperty("Accept", "application/json")
@@ -164,8 +164,8 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                                 .firstOrNull{it.isNotEmpty() && it!="null" && it!="undefined"}.orEmpty()
                             val roomImage = when {
                                 rawRoomImage.startsWith("data:image/",true) || rawRoomImage.isBlank() ->
-                                    "https://zyora-room.onrender.com/api/rooms/image?roomId=${URLEncoder.encode(roomId,"UTF-8")}"
-                                rawRoomImage.startsWith("/") -> "https://zyora-room.onrender.com$rawRoomImage"
+                                    "https://zyora-server-xhfp.onrender.com/api/rooms/image?roomId=${URLEncoder.encode(roomId,"UTF-8")}"
+                                rawRoomImage.startsWith("/") -> "https://zyora-server-xhfp.onrender.com$rawRoomImage"
                                 else -> rawRoomImage
                             }
                             if (roomId.isBlank() || !seen.add(roomId)) continue
