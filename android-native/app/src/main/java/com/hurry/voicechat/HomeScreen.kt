@@ -59,6 +59,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import io.socket.client.IO
+import io.socket.client.Socket
+import org.json.JSONObject
+import kotlinx.coroutines.awaitCancellation
 import androidx.room.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,6 +139,7 @@ abstract class HurryDatabase : RoomDatabase() {
 // Process-wide fast cache: survives HomeScreen being removed during tab changes.
 private object NativeRoomMemoryCache {
     var rooms by mutableStateOf<List<HurryRoom>?>(null)
+    var liveRoomCounts by mutableStateOf<Map<String, Int>>(emptyMap())
     var lastRefreshAt: Long = 0L
     var refreshInFlight: Boolean = false
     var isRefreshing by mutableStateOf(false)
@@ -270,6 +275,58 @@ fun HomeScreen(
         authPrefs.getString("accountId", null)?.takeIf { it.isNotBlank() }
             ?: authPrefs.getString("uid", "").orEmpty()
     }
+    // Homepage room cards are driven only by the server's live Socket.IO presence.
+    // A full server snapshot is sent immediately after register and refreshed on every
+    // room join/leave/disconnect; never infer online members from Room DB or cache.
+    LaunchedEffect(selectedTab, mine, checkInUserId) {
+        if (selectedTab != HurryTab.HOME || mine || checkInUserId.isBlank()) {
+            NativeRoomMemoryCache.liveRoomCounts = emptyMap()
+            return@LaunchedEffect
+        }
+        val accountId = authPrefs.getString("accountId", "").orEmpty()
+        val socket = runCatching { IO.socket("https://zyora-server-xhfp.onrender.com") }.getOrNull()
+            ?: return@LaunchedEffect
+        val onConnect = io.socket.emitter.Emitter.Listener {
+            socket.emit("register", JSONObject()
+                .put("userId", authPrefs.getString("uid", checkInUserId).orEmpty().ifBlank { checkInUserId })
+                .put("accountId", accountId)
+                .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+        }
+        val onPresence = io.socket.emitter.Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            val rows = payload.optJSONArray("rooms") ?: org.json.JSONArray()
+            val counts = buildMap {
+                for (i in 0 until rows.length()) {
+                    val item = rows.optJSONObject(i) ?: continue
+                    val id = item.optString("roomId").trim()
+                    val count = item.optInt("activeUserCount", 0).coerceAtLeast(0)
+                    if (id.isNotBlank() && count > 0) put(id, count)
+                }
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                NativeRoomMemoryCache.liveRoomCounts = counts
+            }
+        }
+        val onDisconnect = io.socket.emitter.Emitter.Listener {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                NativeRoomMemoryCache.liveRoomCounts = emptyMap()
+            }
+        }
+        socket.on(Socket.EVENT_CONNECT, onConnect)
+        socket.on("global_room_presence", onPresence)
+        socket.on(Socket.EVENT_DISCONNECT, onDisconnect)
+        socket.connect()
+        try {
+            awaitCancellation()
+        } finally {
+            socket.off(Socket.EVENT_CONNECT, onConnect)
+            socket.off("global_room_presence", onPresence)
+            socket.off(Socket.EVENT_DISCONNECT, onDisconnect)
+            socket.disconnect()
+            socket.close()
+        }
+    }
+
     var followingRooms by remember { mutableStateOf<List<HurryRoom>>(emptyList()) }
     LaunchedEffect(checkInUserId, mine) {
         if (!mine || checkInUserId.isBlank()) return@LaunchedEffect
@@ -584,14 +641,21 @@ fun HomeScreen(
     // thread caused a short scroll hitch when the server snapshot arrived.
     // Keep the exact same ordering/UI, but prepare the visible list off the UI thread.
     var filteredRooms by remember { mutableStateOf<List<HurryRoom>>(emptyList()) }
-    LaunchedEffect(rooms, selectedCountry) {
+    LaunchedEffect(rooms, selectedCountry, NativeRoomMemoryCache.liveRoomCounts) {
         val sourceRooms = rooms.orEmpty()
+        val liveCounts = NativeRoomMemoryCache.liveRoomCounts
         val country = selectedCountry
         filteredRooms = withContext(Dispatchers.Default) {
-            val officialRoom = sourceRooms.firstOrNull {
+            // Require a positive live server count for every card, including official rooms.
+            val liveRooms = sourceRooms.filter { room ->
+                val id = room.id.trim()
+                val accountId = room.accountId.trim()
+                (liveCounts[id] ?: liveCounts[accountId] ?: 0) >= 1
+            }
+            val officialRoom = liveRooms.firstOrNull {
                 it.id.trim() == "100002" || it.accountId.trim() == "100002"
             }
-            val otherRooms = sourceRooms.filterNot {
+            val otherRooms = liveRooms.filterNot {
                 it.id.trim() == "100002" || it.accountId.trim() == "100002"
             }
             val visibleOthers = if (country == "all") otherRooms
