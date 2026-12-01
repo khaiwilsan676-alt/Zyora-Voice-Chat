@@ -1280,6 +1280,12 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
   }
+  val gameSocket = remember {
+   runCatching { IO.socket("https://zyora-server-xhfp.onrender.com/game", IO.Options().apply {
+    transports = arrayOf("websocket"); reconnection = true
+    reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
+   }) }.getOrNull()
+  }
   DisposableEffect(walletSocket, walletAccountId, walletAccountNumber) {
    val registerWallet = { if (walletAccountId.isNotBlank()) walletSocket?.emit(
     "register", JSONObject().put("userId", walletAccountId).put("accountId", walletAccountNumber)
@@ -1301,7 +1307,7 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
      winnerDataRound = currentRound
      globalRoundWinners = emptyList()
     }
-    walletSocket?.emit("wildparty_top_winners_request", JSONObject().put("round", currentRound))
+    gameSocket?.emit("wildparty_top_winners_request", JSONObject().put("round", currentRound))
    }
    // Re-publish the current real outcome after every Socket.IO reconnect.
    // The game loop may calculate a round before the socket finishes connecting.
@@ -1319,12 +1325,13 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
      val image = wpAsset(wpAnimals.first { it.name == name }.image)
      if (image.startsWith("https://")) images.put(image)
     }
-    if (images.length() > 0) walletSocket?.emit("game_round_result_update", JSONObject()
+    if (images.length() > 0) gameSocket?.emit("game_round_result_update", JSONObject()
      .put("game", "wildparty").put("round", currentRound)
      .put("winnerKey", outcome.second.toString()).put("winnerMode", outcome.first.name)
      .put("winnerImages", images))
    }
-   val onConnect = Emitter.Listener { registerWallet(); requestWinners(); publishCurrentWinner() }
+   val onConnect = Emitter.Listener { registerWallet() }
+   val onGameConnect = Emitter.Listener { requestWinners(); publishCurrentWinner() }
    val onBalanceUpdated = Emitter.Listener { args ->
     val payload = args.firstOrNull() as? JSONObject ?: return@Listener
     val eventUserId = payload.optString("userId")
@@ -1358,13 +1365,17 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
    }
    walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
    walletSocket?.on("wallet_balance_updated", onBalanceUpdated)
-   walletSocket?.on("wildparty_top_winners_v2", onWinners)
-   if (walletSocket?.connected() == true) { registerWallet(); requestWinners(); publishCurrentWinner() } else walletSocket?.connect()
+   gameSocket?.on(Socket.EVENT_CONNECT, onGameConnect)
+   gameSocket?.on("wildparty_top_winners_v2", onWinners)
+   if (walletSocket?.connected() == true) registerWallet() else walletSocket?.connect()
+   if (gameSocket?.connected() != true) gameSocket?.connect() else { requestWinners(); publishCurrentWinner() }
    onDispose {
     walletSocket?.off(Socket.EVENT_CONNECT, onConnect)
     walletSocket?.off("wallet_balance_updated", onBalanceUpdated)
-    walletSocket?.off("wildparty_top_winners_v2", onWinners)
+    gameSocket?.off(Socket.EVENT_CONNECT, onGameConnect)
+    gameSocket?.off("wildparty_top_winners_v2", onWinners)
     walletSocket?.disconnect(); walletSocket?.close()
+    gameSocket?.disconnect(); gameSocket?.close()
    }
   }
  LaunchedEffect(Unit){
@@ -1649,7 +1660,7 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
     val winnerName = walletAuthPrefs.getString("name", walletAuthPrefs.getString("displayName", "User")).orEmpty().ifBlank { "User" }
     val winnerAvatar = sequenceOf("image", "photo", "avatar").map { walletAuthPrefs.getString(it, "").orEmpty() }
      .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty()
-    walletSocket?.emit("wildparty_winner_update", JSONObject()
+    gameSocket?.emit("wildparty_winner_update", JSONObject()
      .put("round", round).put("userId", walletAccountId).put("accountId", walletAccountNumber)
      .put("name", winnerName).put("avatar", winnerAvatar).put("win", winAmount))
     launch{runCatching{walletChange(winAmount,"Won in Wild Party")}.onFailure{android.util.Log.e("WildParty","Wallet win queue failed",it)}}
