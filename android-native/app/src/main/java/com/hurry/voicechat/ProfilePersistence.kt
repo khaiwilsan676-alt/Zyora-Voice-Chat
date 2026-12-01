@@ -15,7 +15,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 internal object ProfilePersistence {
-    private const val API = "https://zyora-server-xhfp.onrender.com"
+    private const val API = SocketIOConfig.BASE_URL
 
 
     suspend fun uploadImageToMongoDB(dataUri: String, userId: String, folder: String = "user-dp"): String? = withContext(Dispatchers.IO) {
