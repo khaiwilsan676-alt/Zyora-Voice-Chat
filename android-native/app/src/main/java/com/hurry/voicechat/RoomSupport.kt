@@ -130,6 +130,18 @@ private suspend fun roomSupportRequest(method:String,token:String,body:JSONObjec
  val c=(URL("https://zyora-server-emo9.onrender.com/api/room-support/"+endpoint).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=60000;readTimeout=75000;useCaches=false;setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Accept","application/json");setRequestProperty("Cache-Control","no-cache, no-store");setRequestProperty("Pragma","no-cache");if(body!=null){doOutput=true;setRequestProperty("Content-Type","application/json; charset=utf-8")}}
  try{if(body!=null)c.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))};val code=c.responseCode;val raw=(if(code in 200..299)c.inputStream else c.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty();val j=if(raw.isBlank())JSONObject()else JSONObject(raw);if(code !in 200..299||!j.optBoolean("success",false))throw IllegalStateException(j.optString("error").ifBlank{"Room Support request failed ("+code+")"});j}finally{c.disconnect()}
 }
+
+
+private fun roomSupportAvatarUrl(raw: String): String {
+    val value = raw.trim()
+    return when {
+        value.isBlank() || value == "null" || value == "undefined" -> "https://zyora-server-emo9.onrender.com/default-avatar.png"
+        value.startsWith("http://", true) || value.startsWith("https://", true) -> value
+        value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
+        else -> "https://zyora-server-emo9.onrender.com/$value"
+    }
+}
+
 private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
  val c=j.optJSONObject("current")?:JSONObject();val p=j.optJSONObject("last")?:JSONObject();val r=j.optJSONObject("room")?:JSONObject();val a=j.optJSONArray("partners")
  val partners=(0 until (a?.length()?:0)).mapNotNull{i->val x=a?.optJSONObject(i)?:return@mapNotNull null;val id=x.optString("accountId").ifBlank{x.optString("uid")};if(id.isBlank())null else PartnerData(id,x.optString("name","User"),roomSupportAvatarUrl(x.optString("avatarUrl")))}
@@ -152,27 +164,22 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState()
- var data by remember { mutableStateOf(RoomSupportMemory.snapshot ?: RoomSupportSnapshot()) }
+ var data by remember { mutableStateOf(RoomSupportSnapshot()) }
  var token by remember{mutableStateOf("")}
- var loading by remember{mutableStateOf(RoomSupportMemory.snapshot == null)}
+ var loading by remember{mutableStateOf(true)}
  LaunchedEffect(Unit){
   try{
    token=roomSupportToken()
-   val latest=parseRoomSupport(roomSupportRequest("GET",token))
-   data=latest
-   RoomSupportMemory.snapshot=latest
+   data=parseRoomSupport(roomSupportRequest("GET",token))
    loading=false
-   // Refresh in the background; cached content remains visible during tab changes.
    while(true){
-    delay(60_000)
+    delay(15_000)
     try{
-     val refreshed=parseRoomSupport(roomSupportRequest("GET",token))
-     data=refreshed
-     RoomSupportMemory.snapshot=refreshed
-    }catch(_:Exception){ /* Preserve the last successful snapshot. */ }
+     data=parseRoomSupport(roomSupportRequest("GET",token))
+    }catch(_:Exception){ /* Keep current screen state until the next live API refresh. */ }
    }
   }catch(e:Exception){
-   if(RoomSupportMemory.snapshot == null) onShowPopup(e.message?:"Could not load your room")
+   onShowPopup(e.message?:"Could not load your room")
   }finally{loading=false}
  }
  Column(Modifier.fillMaxSize().verticalScroll(scroll)){
