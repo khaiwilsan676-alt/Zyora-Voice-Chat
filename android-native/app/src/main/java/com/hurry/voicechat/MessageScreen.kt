@@ -2208,18 +2208,30 @@ fun NativeChatScreen(
         val blockedListener = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val code = payload.optString("code")
-            if (code == "BLOCKED_BY_ME" || code == "YOU_ARE_BLOCKED") {
-                val messageId = payload.optString("id")
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    if (messageId.isNotBlank()) {
-                        val index = messageIds.indexOf(messageId)
-                        if (index >= 0) {
-                            if (index < messages.size) messages.removeAt(index)
-                            if (index < messageTimestamps.size) messageTimestamps.removeAt(index)
-                            messageIds.removeAt(index)
-                        }
+            val messageId = payload.optString("id")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                // Remove the optimistic bubble for every server rejection, not only
+                // block errors; otherwise failed sends remain visible as if delivered.
+                if (messageId.isNotBlank()) {
+                    val index = messageIds.indexOf(messageId)
+                    if (index >= 0) {
+                        if (index < messages.size) messages.removeAt(index)
+                        if (index < messageTimestamps.size) messageTimestamps.removeAt(index)
+                        messageIds.removeAt(index)
                     }
-                    blockPopupText = if (code == "BLOCKED_BY_ME") "You blocked this person" else "You are blocked"
+                }
+                when (code) {
+                    "BLOCKED_BY_ME" -> blockPopupText = "You blocked this person"
+                    "YOU_ARE_BLOCKED" -> blockPopupText = "You are blocked"
+                    "SENDER_NOT_REGISTERED" -> {
+                        chatRegistered = false
+                        android.widget.Toast.makeText(context, "Chat reconnecting. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+                        socket?.connect()
+                    }
+                    else -> {
+                        val errorText = payload.optString("message").ifBlank { "Message could not be sent. Please try again." }
+                        android.widget.Toast.makeText(context, errorText, android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
