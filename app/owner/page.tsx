@@ -30,15 +30,11 @@ import ManageUsers from '@/components/owner/ManageUsers';
 import SellerCenterUsers from '@/components/owner/SellerCenterUsers';
 import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
 import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
-import AppStaffTab from '@/components/owner/AppStaffTab';
 import GameManagementTab from '@/components/owner/GameManagementTab';
 import ThemesTab from '@/components/owner/ThemesTab';
-import PrivateChatTab from '@/components/owner/PrivateChatTab';
-import AiChatsTab from '@/components/owner/AiChatsTab';
 import MasterWalletTab from '@/components/owner/MasterWalletTab';
 import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
-import EventsTab from '@/components/owner/EventsTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
@@ -1279,17 +1275,6 @@ export default function StaffPanel() {
           />
         )}
 
-        {activeTab === 'host_apps' && (
-          <AppStaffTab
-            users={users}
-            loadingUsers={loadingUsers}
-            searchQuery={searchQuery}
-            handleSearchQueryChange={handleSearchQueryChange}
-            usersPage={usersPage}
-            setUsersPage={setUsersPage}
-          />
-        )}
-
         {activeTab === 'manage_rooms' && <ManageRooms />}
 
         {activeTab === 'seller_center' && (
@@ -1344,17 +1329,6 @@ export default function StaffPanel() {
           </div>
         )}
 
-        {activeTab === 'tickets' && (
-          <PrivateChatTab
-            privateMessages={privateMessages}
-            loadingPrivateMessages={loadingPrivateMessages}
-          />
-        )}
-
-        {activeTab === 'ai_chats' && (
-          <AiChatsTab supportChats={supportChats} daisyEnabled={daisyEnabled} />
-        )}
-
         {activeTab === 'wallet' && (
           <MasterWalletTab
             masterWalletHistory={masterWalletHistory}
@@ -1373,14 +1347,6 @@ export default function StaffPanel() {
         {activeTab === 'feedback' && <FeedbackTab feedbacks={feedbacks} />}
 
         {activeTab === 'official_msg' && <OfficialMsgTab officialHistory={officialHistory} />}
-
-        {activeTab === 'events' && (
-          <EventsTab
-            inviteBindRows={inviteBindRows}
-            setInviteBindRows={setInviteBindRows}
-            isLoggedIn={isLoggedIn}
-          />
-        )}
 
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
