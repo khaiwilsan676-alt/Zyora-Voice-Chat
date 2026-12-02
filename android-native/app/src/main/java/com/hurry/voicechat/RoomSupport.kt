@@ -119,7 +119,7 @@ fun RoomSupport(onBack: () -> Unit) {
 }
 
 
-private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val lastLevel:Int=0,val lastReward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
+NaN
 private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
  val user=FirebaseAuth.getInstance().currentUser
  if(user==null){c.resumeWithException(IllegalStateException("Please sign in again"));return@suspendCancellableCoroutine}
@@ -132,7 +132,7 @@ private suspend fun roomSupportRequest(method:String,token:String,body:JSONObjec
 }
 private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
  val c=j.optJSONObject("current")?:JSONObject();val p=j.optJSONObject("last")?:JSONObject();val r=j.optJSONObject("room")?:JSONObject();val a=j.optJSONArray("partners")
- val partners=(0 until (a?.length()?:0)).mapNotNull{i->val x=a?.optJSONObject(i)?:return@mapNotNull null;val id=x.optString("accountId").ifBlank{x.optString("uid")};if(id.isBlank())null else PartnerData(id,x.optString("name","User"),x.optString("avatarUrl"))}
+ val partners=(0 until (a?.length()?:0)).mapNotNull{i->val x=a?.optJSONObject(i)?:return@mapNotNull null;val id=x.optString("accountId").ifBlank{x.optString("uid")};if(id.isBlank())null else PartnerData(id,x.optString("name","User"),roomSupportAvatarUrl(x.optString("avatarUrl")))}
  val v=c.optInt("visitors");val coins=c.optLong("roomCoins");val lastVisitors=p.optInt("visitors");val lastCoins=p.optLong("roomCoins");val targets=j.optJSONArray("targets")
  val targetRows=(0 until (targets?.length()?:0)).mapNotNull{targets?.optJSONObject(it)}
  val currentTargets=targetRows.filter{v>=it.optInt("visitors")&&coins>=it.optLong("roomCoins")}
@@ -152,22 +152,27 @@ private fun roomSupportCoinLabel(v:Long):String=when{v>=1_000_000_000->String.fo
 @Composable
 fun RoomSupportContent(bgColor:Color,onShowPopup:(String)->Unit,onBack:()->Unit){
  val scroll=rememberScrollState()
- var data by remember { mutableStateOf(RoomSupportSnapshot()) }
+ var data by remember { mutableStateOf(RoomSupportMemory.snapshot ?: RoomSupportSnapshot()) }
  var token by remember{mutableStateOf("")}
- var loading by remember{mutableStateOf(true)}
+ var loading by remember{mutableStateOf(RoomSupportMemory.snapshot == null)}
  LaunchedEffect(Unit){
   try{
    token=roomSupportToken()
-   data=parseRoomSupport(roomSupportRequest("GET",token))
+   val latest=parseRoomSupport(roomSupportRequest("GET",token))
+   data=latest
+   RoomSupportMemory.snapshot=latest
    loading=false
+   // Refresh in the background; cached content remains visible during tab changes.
    while(true){
-    delay(15_000)
+    delay(60_000)
     try{
-     data=parseRoomSupport(roomSupportRequest("GET",token))
-    }catch(_:Exception){ /* Keep current screen state until the next live API refresh. */ }
+     val refreshed=parseRoomSupport(roomSupportRequest("GET",token))
+     data=refreshed
+     RoomSupportMemory.snapshot=refreshed
+    }catch(_:Exception){ /* Preserve the last successful snapshot. */ }
    }
   }catch(e:Exception){
-   onShowPopup(e.message?:"Could not load your room")
+   if(RoomSupportMemory.snapshot == null) onShowPopup(e.message?:"Could not load your room")
   }finally{loading=false}
  }
  Column(Modifier.fillMaxSize().verticalScroll(scroll)){
