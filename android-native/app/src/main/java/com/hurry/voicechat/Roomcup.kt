@@ -63,16 +63,20 @@ private fun roomCupAvatarUrl(image: String): String {
 }
 
 private fun parseRoomCupJson(json: String): RoomCupXmlData {
-    val root = JSONObject(json)
-    val rows = root.optJSONArray("leaderboard") ?: org.json.JSONArray()
+    val response = JSONObject(json)
+    val root = response.optJSONObject("data") ?: response.optJSONObject("result") ?: response
+    val rows = root.optJSONArray("leaderboard") ?: root.optJSONArray("entries")
+        ?: root.optJSONArray("users") ?: org.json.JSONArray()
     fun entry(row: JSONObject, fallbackRank: Int): CupEntry {
-        val image = sequenceOf("image", "dp", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage")
+        val image = sequenceOf("image", "dp", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "senderImage")
             .map { row.optString(it, "").trim() }
-            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
-            .orEmpty()
+            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" &&
+                !it.equals("/default-avatar.png", true) && !it.endsWith("/default-avatar.png", true) }.orEmpty()
         return CupEntry(
-            id = sequenceOf("userId", "accountId", "id", "uid").map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() }.orEmpty(),
-            name = sequenceOf("name", "displayName", "userName", "username").map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "User",
+            id = sequenceOf("userId", "senderId", "senderAccountId", "accountId", "accountNumber", "id", "uid")
+                .map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "rank-$fallbackRank",
+            name = sequenceOf("name", "displayName", "userName", "username", "senderName")
+                .map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "User",
             image = image,
             gender = sequenceOf("gender", "sex").map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty(),
             level = sequenceOf("level", "userLevel", "lv").mapNotNull { row.optInt(it, -1).takeIf { value -> value >= 1 } }.firstOrNull() ?: 1,
@@ -85,8 +89,9 @@ private fun parseRoomCupJson(json: String): RoomCupXmlData {
     val entries = (0 until rows.length()).mapNotNull { index ->
         rows.optJSONObject(index)?.let { entry(it, index + 1) }
     }
-    val current = root.optJSONObject("currentUser")?.let { entry(it, it.optInt("rank", 0)) }
-    return RoomCupXmlData(root.optLong("totalRoomCoins", 0L).coerceAtLeast(0L), entries, current)
+    val current = (root.optJSONObject("currentUser") ?: response.optJSONObject("currentUser"))
+        ?.let { entry(it, it.optInt("rank", 0)) }
+    return RoomCupXmlData(root.optLong("totalRoomCoins", response.optLong("totalRoomCoins", 0L)).coerceAtLeast(0L), entries, current)
 }
 
 /** Daily room cup total shown in the room's top cup pill. */
@@ -151,34 +156,38 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
         entries = emptyList()
         mine = null
         loading = true
-        while (true) {
-            val data = withContext(Dispatchers.IO) { runCatching {
-                val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
-                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 20_000
-                connection.useCaches = false
-                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-                connection.setRequestProperty("Pragma", "no-cache")
-                connection.setRequestProperty("Accept", "application/json")
-                    connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
-                try {
-                    if (connection.responseCode !in 200..299) null else {
-                        val xml = connection.inputStream.bufferedReader().use { it.readText() }
-                        val parsed = parseRoomCupJson(xml)
-                        parsed.entries to parsed.currentUser
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            val data = withContext(Dispatchers.IO) {
+                runCatching {
+                    val encodedRoom = java.net.URLEncoder.encode(roomId.trim(), "UTF-8")
+                    val encodedUser = java.net.URLEncoder.encode(userId.trim(), "UTF-8")
+                    val url = "https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}"
+                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8_000
+                        readTimeout = 8_000
+                        useCaches = false
+                        setRequestProperty("Cache-Control", "no-cache, no-store")
+                        setRequestProperty("Pragma", "no-cache")
+                        setRequestProperty("Accept", "application/json")
                     }
-                } finally {
-                    connection.disconnect()
-                }
-            }.getOrNull() }
+                    try {
+                        val status = connection.responseCode
+                        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        if (status !in 200..299 || body.isBlank()) null
+                        else parseRoomCupJson(body).let { it.entries to it.currentUser }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }.getOrNull()
+            }
             if (data != null) {
                 entries = data.first
                 mine = data.second
             }
             loading = false
-            kotlinx.coroutines.delay(2_000)
+            kotlinx.coroutines.delay(5_000)
         }
     }
     
