@@ -139,11 +139,38 @@ internal object FamilyProfileApi {
         if(family!=null){
             context.getSharedPreferences("hurry_user",Context.MODE_PRIVATE).edit()
                 .putBoolean("familyCreated",true).putString("familyCode",id)
+                .putString("familyId",id)
                 .putString("familyName",family.optString("name"))
                 .putString("familyImage",family.optString("image"))
                 .putString("familyAnnouncement",family.optString("announcement"))
                 .putString("familyCreatorId",family.optString("ownerAccountId"))
                 .apply()
+
+            // Publish accepted membership to the member's server-backed public profile
+            // so other users can resolve the same Family card from their own devices.
+            runCatching {
+                val authPrefs = context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE)
+                val accountId = authPrefs.getString("accountId", "").orEmpty()
+                    .ifBlank { authPrefs.getString("id", "").orEmpty() }
+                val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                    .ifBlank { authPrefs.getString("uid", "").orEmpty() }
+                val profileId = authPrefs.getString("id", "").orEmpty().ifBlank { uid }
+                if (uid.isNotBlank()) {
+                    ProfilePersistence.save(
+                        TargetUser(id = profileId, uid = uid, accountId = accountId.ifBlank { uid },
+                            displayAccountNumber = accountId.ifBlank { uid }),
+                        mapOf(
+                            "familyCreated" to "true",
+                            "familyCode" to id,
+                            "familyId" to id,
+                            "familyName" to family.optString("name"),
+                            "familyImage" to family.optString("image"),
+                            "familyAnnouncement" to family.optString("announcement"),
+                            "familyCreatorId" to family.optString("ownerAccountId")
+                        )
+                    )
+                }
+            }
         }
         return result
     }
