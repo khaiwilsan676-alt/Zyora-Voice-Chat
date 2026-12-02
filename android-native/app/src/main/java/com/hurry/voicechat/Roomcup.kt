@@ -48,11 +48,8 @@ private fun formatCupCoins(value: Long): String {
     }
 }
 
-/** Room header API values below 1,000 are already expressed in millions (e.g. 305 = 305M). */
-private fun formatRoomCupTotal(value: Long): String {
-    val formatted = formatCupCoins(value)
-    return if (formatted.any { it.isLetter() }) formatted else "${formatted}M"
-}
+/** Room Cup API returns actual coin amounts; use the same K/M/B units as every leaderboard. */
+private fun formatRoomCupTotal(value: Long): String = formatCupCoins(value)
 
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
