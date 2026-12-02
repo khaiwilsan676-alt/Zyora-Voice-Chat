@@ -1414,7 +1414,7 @@ export default function StaffPanel() {
           />
         )}
 
-        {activeTab === 'themes' && <ThemesTab ownerKey={LEGACY_OWNER_API_KEY} />}
+        {activeTab === 'themes' && <ThemesTab />}
 
         {activeTab === 'gift_catalog' && (
           <div className="p-5 md:p-6 w-full h-full overflow-y-auto">
