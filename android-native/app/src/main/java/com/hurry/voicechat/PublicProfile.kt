@@ -454,6 +454,27 @@ fun PublicProfileScreen(
                     ownFamilyMemberCount = family.members.size
                     hasOwnFamily = family.members.isNotEmpty()
                 }
+                if (!hasOwnFamily) {
+                    runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
+                        if (myFamily.id.isNotBlank()) {
+                            ownFamilyCode = myFamily.id
+                            ownFamilyName = myFamily.name
+                            ownFamilyImage = myFamily.image
+                            ownFamilyCreatorId = myFamily.ownerAccountId.ifBlank { ownFamilyCreatorId }
+                            ownFamilyMemberCount = myFamily.members.size
+                            hasOwnFamily = true
+                            familyPrefs.edit()
+                                .putBoolean("familyCreated", true)
+                                .putString("familyCode", myFamily.id)
+                                .putString("familyId", myFamily.id)
+                                .putString("familyName", myFamily.name)
+                                .putString("familyImage", myFamily.image)
+                                .putString("familyCreatorId", myFamily.ownerAccountId)
+                                .putString("familyAnnouncement", myFamily.announcement)
+                                .apply()
+                        }
+                    }
+                }
             }
             return@LaunchedEffect
         }
