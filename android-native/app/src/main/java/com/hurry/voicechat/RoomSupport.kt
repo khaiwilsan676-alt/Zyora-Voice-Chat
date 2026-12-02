@@ -47,6 +47,10 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.TimeZone
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -120,10 +124,34 @@ fun RoomSupport(onBack: () -> Unit) {
 
 
 private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val lastLevel:Int=0,val lastReward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
-private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
- val user=FirebaseAuth.getInstance().currentUser
- if(user==null){c.resumeWithException(IllegalStateException("Please sign in again"));return@suspendCancellableCoroutine}
- user.getIdToken(false).addOnCompleteListener{t->if(t.isSuccessful){val v=t.result?.token.orEmpty();if(v.isNotBlank())c.resume(v)else c.resumeWithException(IllegalStateException("Authentication token missing"))}else c.resumeWithException(t.exception?:IllegalStateException("Authentication failed"))}
+private suspend fun roomSupportAwaitSignedInUser(): FirebaseUser {
+ val auth=FirebaseAuth.getInstance()
+ auth.currentUser?.let{return it}
+ return withTimeout(15_000L){
+  suspendCancellableCoroutine{continuation->
+   lateinit var listener:FirebaseAuth.AuthStateListener
+   listener=FirebaseAuth.AuthStateListener{firebaseAuth->
+    val restored=firebaseAuth.currentUser
+    if(restored!=null&&continuation.isActive){
+     firebaseAuth.removeAuthStateListener(listener)
+     continuation.resume(restored)
+    }
+   }
+   auth.addAuthStateListener(listener)
+   continuation.invokeOnCancellation{auth.removeAuthStateListener(listener)}
+   auth.currentUser?.let{restored->
+    if(continuation.isActive){
+     auth.removeAuthStateListener(listener)
+     continuation.resume(restored)
+    }
+   }
+  }
+ }
+}
+private suspend fun roomSupportToken():String {
+ val user=roomSupportAwaitSignedInUser()
+ return Tasks.await(user.getIdToken(false),30,TimeUnit.SECONDS).token
+  ?.takeIf{it.isNotBlank()}?:throw IllegalStateException("Authentication token unavailable")
 }
 private suspend fun roomSupportRequest(method:String,token:String,body:JSONObject?=null):JSONObject=withContext(Dispatchers.IO){
  val endpoint=if(method=="GET")"me" else "partner"
