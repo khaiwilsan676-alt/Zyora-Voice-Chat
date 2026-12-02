@@ -712,7 +712,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             FirstRechargePackageDialog(
                 onDismiss = { showFirstRechargePopup = false },
                 onBuyClick = {
-                    selectedPrice = 219
+                    selectedPrice =  0.99 $
                     selectedCoins = 700_000L
                     selectedBonus = 150_000L
                     showFirstRechargePopup = false
@@ -1062,7 +1062,7 @@ private fun FirstRechargePackageDialog(
                         }
 
                         Text(
-                            text = "20.00 $",
+                            text = "$20.00",
                             modifier = Modifier.offset(y = (-10).dp),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
