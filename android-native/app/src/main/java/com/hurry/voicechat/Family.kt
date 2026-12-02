@@ -201,22 +201,6 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
             accountId = familyCreatorId,
             displayAccountNumber = familyCreatorId
         )
-        // Resolve the authenticated account's actual MongoDB family membership first.
-        // Profile fields and local preferences can be stale or absent after reinstall/account refresh.
-        runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { serverFamily ->
-            myFamilyRecord = serverFamily
-            familyName = serverFamily.name
-            familyImage = serverFamily.image
-            announcement = serverFamily.announcement
-            prefs.edit()
-                .putBoolean("familyCreated", true)
-                .putString("familyCode", serverFamily.id)
-                .putString("familyName", serverFamily.name)
-                .putString("familyImage", serverFamily.image)
-                .putString("familyAnnouncement", serverFamily.announcement)
-                .putString("familyCreatorId", serverFamily.ownerAccountId)
-                .apply()
-        }
         val remoteProfile = runCatching { ProfilePersistence.load(profileTarget) }.getOrNull()
         val remoteFamilyCode = remoteProfile?.optString("familyCode").orEmpty()
             .takeIf { it.isNotBlank() && it != "null" }
