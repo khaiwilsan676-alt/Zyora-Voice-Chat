@@ -391,8 +391,12 @@ private fun leaderboardAvatarUrl(image: String, raw: String): String =
     image.trim().let { value ->
         when {
             value.isBlank() || value == "null" || value == "undefined" -> ""
+            value.startsWith("data:image/", true) -> value
             value.startsWith("http://", true) || value.startsWith("https://", true) ->
-                value.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
+                value.replace(
+                    Regex("^https?://zyora-server(?:-[a-z0-9-]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+                    "https://zyora-server-emo9.onrender.com"
+                )
             value.startsWith("/") || value.startsWith("uploads/", true) || value.startsWith("api/", true) ->
                 "https://zyora-server-emo9.onrender.com/" + value.removePrefix("/")
             else -> raw + value.removePrefix("/")
