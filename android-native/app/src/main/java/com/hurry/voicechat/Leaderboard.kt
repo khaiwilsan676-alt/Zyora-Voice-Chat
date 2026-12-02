@@ -418,7 +418,7 @@ private fun rememberLeaderboardAvatarImageLoader(): ImageLoader {
 
 private data class ZyoraRank(
     val id: String, val name: String, val image: String, val coins: Long,
-    val country: String = "", val gender: String = "", val level: Int = 1
+    val country: String = "", val gender: String = "", val level: Int = 0
 )
 
 private data class ZyoraLeaderboardData(val rows: List<ZyoraRank>, val endsAt: Long)
@@ -441,38 +441,26 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                 val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IllegalStateException("Leaderboard API failed (" + responseCode + "): " + errorBody.take(180))
             }
-            val xml = connection.inputStream.bufferedReader().use { it.readText() }
-            val parser = Xml.newPullParser().apply { setInput(StringReader(xml)) }
-            var endsAt = 0L
-            val rows = mutableListOf<ZyoraRank>()
-            var current = mutableMapOf<String, String>()
-            var currentTag = ""
-            var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                when (event) {
-                    XmlPullParser.START_TAG -> {
-                        currentTag = parser.name
-                        if (currentTag == "leaderboard") endsAt = parser.getAttributeValue(null, "endsAt")?.toLongOrNull() ?: 0L
-                        if (currentTag == "entry") current = mutableMapOf()
-                    }
-                    XmlPullParser.TEXT -> if (currentTag.isNotBlank()) current[currentTag] = (current[currentTag] ?: "") + parser.text
-                    XmlPullParser.END_TAG -> {
-                        if (parser.name == "entry") {
-                            rows += ZyoraRank(
-                                id = current["id"].orEmpty(),
-                                name = current["name"].orEmpty().ifBlank { "User" },
-                                image = current["image"].orEmpty(),
-                                coins = current["coins"]?.toLongOrNull() ?: 0L,
-                                country = current["country"].orEmpty(),
-                                gender = current["gender"].orEmpty().ifBlank { "Male" },
-                                level = current["level"]?.toIntOrNull() ?: 1
-                            )
-                            current = mutableMapOf()
-                        }
-                        currentTag = ""
-                    }
+            // The canonical /api/leaderboard response is JSON, not XML.
+            // Parse its real shape instead of silently returning an empty ranking.
+            val payload = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val endsAt = payload.optLong("endsAt", 0L)
+            val entries = payload.optJSONArray("leaderboard") ?: org.json.JSONArray()
+            val rows = (0 until entries.length()).mapNotNull { index ->
+                val item = entries.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("userId").ifBlank {
+                    item.optString("roomId").ifBlank { item.optString("id") }
                 }
-                event = parser.next()
+                if (id.isBlank()) return@mapNotNull null
+                ZyoraRank(
+                    id = id,
+                    name = item.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: id,
+                    image = item.optString("image").takeIf { it != "null" } ?: "",
+                    coins = item.optLong("coins", 0L).coerceAtLeast(0L),
+                    country = item.optString("country").takeIf { it != "null" } ?: "",
+                    gender = item.optString("gender").takeIf { it != "null" } ?: "",
+                    level = item.optInt("level", 0).coerceAtLeast(0)
+                )
             }
             ZyoraLeaderboardData(rows, endsAt)
         } finally {
@@ -555,7 +543,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         id = item.optString("id"), name = item.optString("name", "User"),
                         image = item.optString("image"), coins = item.optLong("coins"),
                         country = item.optString("country"), gender = item.optString("gender"),
-                        level = item.optInt("level", 1)
+                        level = item.optInt("level", 0)
                     )
                 }
                 rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
