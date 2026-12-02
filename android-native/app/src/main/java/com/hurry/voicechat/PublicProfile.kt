@@ -642,11 +642,17 @@ fun PublicProfileScreen(
             val grouped = linkedMapOf<String, Pair<String, Int>>()
             for (index in 0 until giftArray.length()) {
                 val gift = giftArray.optJSONObject(index) ?: continue
-                val image = gift.optString("image", "").trim()
-                val count = gift.optInt("count", gift.optInt("multiplier", gift.optInt("giftCount", 0)))
-                    .takeIf { it > 0 }
+                // API versions and older gift receipts used different field names.
+                // Normalize them here so valid received gifts are never silently dropped.
+                val image = sequenceOf("image", "giftImage", "giftImageUrl", "giftUrl", "imageUrl")
+                    .map { gift.optString(it, "").trim() }
+                    .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
+                    .orEmpty()
+                val count = sequenceOf("count", "multiplier", "giftCount", "quantity")
+                    .map { key -> gift.optInt(key, 0) }
+                    .firstOrNull { it > 0 }
                     ?: gift.optJSONArray("transferIds")?.length()?.takeIf { it > 0 }
-                    ?: 0
+                    ?: 1
                 if (image.isBlank() || count <= 0) continue
                 // Merge the same gift asset even if records use different hosts or public/ paths.
                 val key = runCatching {
