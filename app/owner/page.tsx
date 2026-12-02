@@ -30,16 +30,11 @@ import ManageRooms from '@/components/owner/ManageRooms';
 import ManageUsers from '@/components/owner/ManageUsers';
 import SellerCenterUsers from '@/components/owner/SellerCenterUsers';
 import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
-import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
-import AppStaffTab from '@/components/owner/AppStaffTab';
 import GameManagementTab from '@/components/owner/GameManagementTab';
 import ThemesTab from '@/components/owner/ThemesTab';
-import PrivateChatTab from '@/components/owner/PrivateChatTab';
-import AiChatsTab from '@/components/owner/AiChatsTab';
 import MasterWalletTab from '@/components/owner/MasterWalletTab';
 import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
-import EventsTab from '@/components/owner/EventsTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
@@ -378,7 +373,6 @@ export default function StaffPanel() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
-  const [inviteBindRows, setInviteBindRows] = useState<any[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1257,7 +1251,6 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'manage_users', label: 'Manage Users', icon: '👤' },
-              { id: 'host_apps', label: 'App Staff', icon: '📝' },
             ]}
           />
           <SidebarCategory
@@ -1276,8 +1269,7 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'themes', label: 'Themes', icon: '🎨' },
-              { id: 'special_ids', label: 'Special ID / Tags', icon: '💎' },
-              { id: 'gift_catalog', label: 'Gift Catalog', icon: '🎁' },
+              { id: 'gift_catalog', label: 'Gift Catalogue', icon: '🎁' },
             ]}
           />
           <SidebarCategory
@@ -1289,7 +1281,6 @@ export default function StaffPanel() {
             items={[
               { id: 'wallet', label: 'Master Wallet', icon: '💳' },
               { id: 'seller_center', label: 'Seller Center', icon: '🛒' },
-              { id: 'revenue', label: 'Bean Revenue', icon: '📈' },
             ]}
           />
           <SidebarCategory
@@ -1299,7 +1290,6 @@ export default function StaffPanel() {
             setActiveItem={setActiveTab}
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
-              { id: 'events', label: 'Events', icon: '🎪' },
               { id: 'banners', label: 'Banners', icon: '🖼️' },
             ]}
           />
@@ -1311,10 +1301,8 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'feedback', label: 'User Feedback', icon: '💬' },
-              { id: 'ai_chats', label: 'AI Chats', icon: '🤖' },
               { id: 'reports', label: 'Reports', icon: '🚫' },
               { id: 'bans', label: 'ID Ban', icon: '⛔' },
-              { id: 'tickets', label: 'Private Chat', icon: '🎫' },
               { id: 'official_msg', label: 'Official Msg', icon: '📢' },
             ]}
           />
@@ -1388,17 +1376,6 @@ export default function StaffPanel() {
           />
         )}
 
-        {activeTab === 'host_apps' && (
-          <AppStaffTab
-            users={users}
-            loadingUsers={loadingUsers}
-            searchQuery={searchQuery}
-            handleSearchQueryChange={handleSearchQueryChange}
-            usersPage={usersPage}
-            setUsersPage={setUsersPage}
-          />
-        )}
-
         {activeTab === 'manage_rooms' && <ManageRooms />}
 
         {activeTab === 'seller_center' && (
@@ -1439,29 +1416,11 @@ export default function StaffPanel() {
 
         {activeTab === 'themes' && <ThemesTab ownerKey={LEGACY_OWNER_API_KEY} />}
 
-        {activeTab === 'special_ids' && (
-          <div className="p-5 md:p-6 max-w-6xl mx-auto w-full h-full overflow-y-auto">
-            <h2 className="mb-5 text-xl font-bold text-slate-800">Special ID / Tags</h2>
-            <SpecialIdsPanel users={users} ownerKey={LEGACY_OWNER_API_KEY} />
-          </div>
-        )}
-
         {activeTab === 'gift_catalog' && (
           <div className="p-5 md:p-6 w-full h-full overflow-y-auto">
-            <h2 className="mb-5 text-xl font-bold text-slate-800">Assets</h2>
-            <OwnerAssetsPanel ownerKey={LEGACY_OWNER_API_KEY} />
+            <h2 className="mb-5 text-xl font-bold text-slate-800">Gift Catalogue</h2>
+            <OwnerAssetsPanel ownerKey={LEGACY_OWNER_API_KEY} users={users} />
           </div>
-        )}
-
-        {activeTab === 'tickets' && (
-          <PrivateChatTab
-            privateMessages={privateMessages}
-            loadingPrivateMessages={loadingPrivateMessages}
-          />
-        )}
-
-        {activeTab === 'ai_chats' && (
-          <AiChatsTab supportChats={supportChats} daisyEnabled={daisyEnabled} />
         )}
 
         {activeTab === 'wallet' && (
@@ -1482,14 +1441,6 @@ export default function StaffPanel() {
         {activeTab === 'feedback' && <FeedbackTab feedbacks={feedbacks} />}
 
         {activeTab === 'official_msg' && <OfficialMsgTab officialHistory={officialHistory} />}
-
-        {activeTab === 'events' && (
-          <EventsTab
-            inviteBindRows={inviteBindRows}
-            setInviteBindRows={setInviteBindRows}
-            isLoggedIn={isLoggedIn}
-          />
-        )}
 
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
