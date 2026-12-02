@@ -33,6 +33,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import io.socket.client.Socket
+import io.socket.emitter.Emitter
 
 private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int)
 
@@ -54,7 +56,7 @@ private fun formatRoomCupTotal(value: Long): String {
 
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
-fun RoomDailyCupTotal(roomId: String) {
+fun RoomDailyCupTotal(roomId: String, roomSocket: Socket? = null) {
     var total by remember(roomId) { mutableStateOf(0L) }
     var totalDayKey by remember(roomId) {
         mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
@@ -64,9 +66,17 @@ fun RoomDailyCupTotal(roomId: String) {
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(2_000)
+            kotlinx.coroutines.delay(30_000)
             refresh++
         }
+    }
+    DisposableEffect(roomSocket, roomId) {
+        val listener = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject
+            if (payload?.optString("roomId") == roomId) refresh++
+        }
+        roomSocket?.on("room_cup_updated", listener)
+        onDispose { roomSocket?.off("room_cup_updated", listener) }
     }
     LaunchedEffect(roomId, refresh) {
         val latest = withContext(Dispatchers.IO) {
@@ -119,7 +129,7 @@ fun RoomDailyCupTotal(roomId: String) {
 }
 
 @Composable
-fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,onClose:()->Unit,initialOnline:Boolean=false,roomUsers:List<ActiveUserNative> = emptyList(),roomOwnerId:String="",roomAdminIds:List<String> = emptyList(),onOpenProfile:(ActiveUserNative)->Unit={},onCopyUserId:(String)->Unit={}) {
+fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,onClose:()->Unit,initialOnline:Boolean=false,roomUsers:List<ActiveUserNative> = emptyList(),roomOwnerId:String="",roomAdminIds:List<String> = emptyList(),onOpenProfile:(ActiveUserNative)->Unit={},onCopyUserId:(String)->Unit={},roomSocket:Socket?=null) {
     val context = LocalContext.current
     var selectedOnline by remember(initialOnline) { mutableStateOf(initialOnline) }
     
@@ -132,7 +142,15 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(2000); refreshTick++ } }
+    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(30_000); refreshTick++ } }
+    DisposableEffect(roomSocket, roomId) {
+        val listener = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject
+            if (payload?.optString("roomId") == roomId) refreshTick++
+        }
+        roomSocket?.on("room_cup_updated", listener)
+        onDispose { roomSocket?.off("room_cup_updated", listener) }
+    }
     
     LaunchedEffect(roomId,period,refreshTick) {
         val data=withContext(Dispatchers.IO) { runCatching {
