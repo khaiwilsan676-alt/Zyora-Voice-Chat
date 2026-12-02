@@ -317,11 +317,17 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                                             )
                                         } catch (familyError: Throwable) {
                                             walletDao.saveUserData(current)
-                                            ProfilePersistence.save(
-                                                TargetUser(id = familyAuthId, uid = familyAuthUid, accountId = familyCreatorId, displayAccountNumber = familyCreatorId),
-                                                mapOf("familyCreated" to "false", "familyName" to "", "familyImage" to "", "familyCreatorId" to "", "familyCode" to "", "familyAnnouncement" to "")
-                                            )
-                                            throw familyError
+                                            // A concurrent create/join may have completed after the pre-check.
+                                            // Preserve its server membership instead of clearing profile family fields.
+                                            val membershipAfterConflict = runCatching { FamilyProfileApi.mine() }.getOrNull()
+                                            if (membershipAfterConflict == null) {
+                                                ProfilePersistence.save(
+                                                    TargetUser(id = familyAuthId, uid = familyAuthUid, accountId = familyCreatorId, displayAccountNumber = familyCreatorId),
+                                                    mapOf("familyCreated" to "false", "familyName" to "", "familyImage" to "", "familyCreatorId" to "", "familyCode" to "", "familyAnnouncement" to "")
+                                                )
+                                                throw familyError
+                                            }
+                                            "EXISTING_FAMILY:${membershipAfterConflict.id}"
                                         }
                                         null
                                     }
