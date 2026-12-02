@@ -1,9 +1,16 @@
 package com.hurry.voicechat
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -12,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +41,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
@@ -52,6 +61,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import coil3.compose.AsyncImage
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -64,6 +74,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -73,7 +85,6 @@ import java.net.URL
 private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1796221810833.png"
-private const val GOOGLE_LOADING_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261031_215612.png"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +106,13 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
 
+    // Pre-warm server & TCP/TLS connection as soon as login screen opens to reduce login delay
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            warmUpAuthServer()
+        }
+    }
+
     val legacyGoogleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -108,8 +126,20 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 googleLoading = true
                 error = ""
                 try {
-                    val user = withContext(Dispatchers.IO) { legacyGoogleBackendSignIn(context, result.data!!) }
-                    val deviceLock = if (isOfficialAuthUser(user)) JSONObject().put("allowed", true) else withContext(Dispatchers.IO) { verifyDeviceGoogleAccount(user, context) }
+                    val (user, deviceLock, existingProfile) = withContext(Dispatchers.IO) {
+                        val signedInUser = legacyGoogleBackendSignIn(context, result.data!!)
+                        val (lock, profile) = coroutineScope {
+                            val lockDeferred = async {
+                                if (isOfficialAuthUser(signedInUser)) JSONObject().put("allowed", true)
+                                else verifyDeviceGoogleAccount(signedInUser, context)
+                            }
+                            val profileDeferred = async {
+                                fetchExistingUserProfile(signedInUser.optString("localId"))
+                            }
+                            lockDeferred.await() to profileDeferred.await()
+                        }
+                        Triple(signedInUser, lock, profile)
+                    }
                     if (!deviceLock.optBoolean("allowed", false)) {
                         registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
                         registeredDeviceEmail = deviceLock.optString("registeredEmail")
@@ -118,7 +148,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         FirebaseAuth.getInstance().signOut()
                         return@launch
                     }
-                    withContext(Dispatchers.IO) { syncHurryUser(user, context) }
+                    withContext(Dispatchers.IO) { syncHurryUser(user, context, existingProfile) }
                     if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
                     context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
                         .putString("uid", user.optString("localId"))
@@ -144,16 +174,17 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             loading = true
             error = ""
             try {
-                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                val trimmedEmail = email.trim()
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
                     throw IllegalArgumentException("Please enter a valid email.")
                 }
                 if (password.length < 6) {
                     throw IllegalArgumentException("Password must be at least 6 characters long.")
                 }
                 var accountCreated = false
-                val user = withContext(Dispatchers.IO) {
-                    try {
-                        backendEmailAuth(context, email.trim(), password, false)
+                val (user, deviceLock, existingProfile) = withContext(Dispatchers.IO) {
+                    val signedInUser = try {
+                        backendEmailAuth(context, trimmedEmail, password, false)
                     } catch (authError: Throwable) {
                         val missingAccount = authError is FirebaseAuthInvalidUserException ||
                             authError.message.orEmpty().let { message ->
@@ -163,11 +194,19 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                             }
                         if (!missingAccount) throw authError
                         accountCreated = true
-                        backendEmailAuth(context, email.trim(), password, true)
+                        backendEmailAuth(context, trimmedEmail, password, true)
                     }
-                }
-                val deviceLock = if (isOfficialAuthUser(user)) JSONObject().put("allowed", true) else withContext(Dispatchers.IO) {
-                    verifyDeviceGoogleAccount(user, context, "Email/Password")
+                    val (lock, profile) = coroutineScope {
+                        val lockDeferred = async {
+                            if (isOfficialAuthUser(signedInUser)) JSONObject().put("allowed", true)
+                            else verifyDeviceGoogleAccount(signedInUser, context, "Email/Password")
+                        }
+                        val profileDeferred = async {
+                            fetchExistingUserProfile(signedInUser.optString("localId"))
+                        }
+                        lockDeferred.await() to profileDeferred.await()
+                    }
+                    Triple(signedInUser, lock, profile)
                 }
                 if (!deviceLock.optBoolean("allowed", false)) {
                     registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
@@ -177,11 +216,11 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                     FirebaseAuth.getInstance().signOut()
                     return@launch
                 }
-                withContext(Dispatchers.IO) { syncHurryUser(user, context) }
+                withContext(Dispatchers.IO) { syncHurryUser(user, context, existingProfile) }
                 val authPrefs = context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE)
                 authPrefs.edit()
                     .putString("uid", user.optString("localId"))
-                    .putString("email", user.optString("email", email.trim()))
+                    .putString("email", user.optString("email", trimmedEmail))
                     .putString("idToken", user.optString("idToken"))
                     .remove("banReason")
                     .apply()
@@ -231,15 +270,18 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 if (accountInput.isEmpty()) throw IllegalArgumentException("Please enter a valid account.")
                 if (password.length < 6) throw IllegalArgumentException("Password must be at least 6 characters long.")
 
-                val loginEmail = if (accountInput.matches(Regex("\\d{4,12}"))) {
-                    withContext(Dispatchers.IO) { lookupAccountEmail(accountInput) }
-                } else accountInput
-                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(loginEmail).matches()) {
-                    throw IllegalArgumentException("Enter a valid Zyora Account ID.")
+                val user = withContext(Dispatchers.IO) {
+                    val loginEmail = if (accountInput.matches(Regex("\\d{4,12}"))) {
+                        lookupAccountEmail(accountInput)
+                    } else accountInput
+                    if (!android.util.Patterns.EMAIL_ADDRESS.matcher(loginEmail).matches()) {
+                        throw IllegalArgumentException("Enter a valid Zyora Account ID.")
+                    }
+                    FirebaseAuth.getInstance().signOut()
+                    val signedInUser = backendEmailAuth(context, loginEmail, password, false)
+                    syncHurryUser(signedInUser, context)
+                    signedInUser
                 }
-                FirebaseAuth.getInstance().signOut()
-                val user = withContext(Dispatchers.IO) { backendEmailAuth(context, loginEmail, password, false) }
-                withContext(Dispatchers.IO) { syncHurryUser(user, context) }
 
                 val authPrefs = context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE)
                 authPrefs.edit()
@@ -342,11 +384,23 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                 error = ""
                                 scope.launch {
                                     loading = true
+                                    var launchingLegacy = false
                                     try {
                                         val user = googleBackendSignIn(context) {
                                             googleLoading = true
                                         }
-                                        val deviceLock = if (isOfficialAuthUser(user)) JSONObject().put("allowed", true) else withContext(Dispatchers.IO) { verifyDeviceGoogleAccount(user, context) }
+                                        val (deviceLock, existingProfile) = withContext(Dispatchers.IO) {
+                                            coroutineScope {
+                                                val lockDeferred = async {
+                                                    if (isOfficialAuthUser(user)) JSONObject().put("allowed", true)
+                                                    else verifyDeviceGoogleAccount(user, context)
+                                                }
+                                                val profileDeferred = async {
+                                                    fetchExistingUserProfile(user.optString("localId"))
+                                                }
+                                                lockDeferred.await() to profileDeferred.await()
+                                            }
+                                        }
                                         if (!deviceLock.optBoolean("allowed", false)) {
                                             registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
                                             registeredDeviceEmail = deviceLock.optString("registeredEmail")
@@ -355,7 +409,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                             FirebaseAuth.getInstance().signOut()
                                             return@launch
                                         }
-                                        withContext(Dispatchers.IO) { syncHurryUser(user, context) }
+                                        withContext(Dispatchers.IO) { syncHurryUser(user, context, existingProfile) }
                                         if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
                                         context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
                                             .putString("uid", user.optString("localId"))
@@ -365,18 +419,26 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                             .apply()
                                         onLoginSuccess()
                                     } catch (t: Throwable) {
-                                        if (t is androidx.credentials.exceptions.NoCredentialException) {
+                                        if (t is GetCredentialCancellationException) {
+                                            error = "Google sign-in was cancelled. Please try again."
+                                        } else if (t is androidx.credentials.exceptions.NoCredentialException) {
+                                            launchingLegacy = true
                                             val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                                                 .requestIdToken(context.getString(R.string.default_web_client_id))
                                                 .requestEmail()
                                                 .build()
                                             legacyGoogleLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
                                         } else {
+                                            if (t.message?.startsWith("Your account has been banned") == true) {
+                                                FirebaseAuth.getInstance().signOut()
+                                            }
                                             error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
                                         }
                                     } finally {
                                         googleLoading = false
-                                        loading = false
+                                        if (!launchingLegacy) {
+                                            loading = false
+                                        }
                                     }
                                 }
                             },
@@ -592,30 +654,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
         }
 
         if (googleLoading) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.18f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {},
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    Modifier
-                        .width(82.dp)
-                        .height(88.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black.copy(alpha = 0.60f)),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    AsyncImage(model = GOOGLE_LOADING_IMAGE, contentDescription = null, modifier = Modifier.size(39.dp))
-                    Spacer(Modifier.height(0.1.dp))
-                    CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 1.5.dp)
-                }
-            }
+            BlueDotsLoadingOverlay()
         }
 
         if (error.isNotBlank() && error.startsWith("Your account has been banned", ignoreCase = true)) {
@@ -698,6 +737,60 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White)
                     ) { Text("OK", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlueDotsLoadingOverlay() {
+    val infiniteTransition = rememberInfiniteTransition(label = "blueDotsLoader")
+    val progress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "blueDotsWave"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(148.dp)
+                .height(112.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (index in 0..2) {
+                    val phase = ((progress - index * 0.22f) % 1f + 1f) % 1f
+                    val wave = (kotlin.math.sin(phase * 2.0 * kotlin.math.PI).toFloat() + 1f) * 0.5f
+                    val dotScale = 0.42f + 0.68f * wave
+                    Box(
+                        modifier = Modifier
+                            .size(11.dp)
+                            .graphicsLayer {
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
+                            .background(Color(0xFF2563EB), CircleShape)
+                    )
                 }
             }
         }
@@ -974,6 +1067,28 @@ private fun SheetAuthField(
     }
 }
 
+private fun warmUpAuthServer() {
+    runCatching {
+        val connection = (URL("$AUTH_API_BASE/").openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            connectTimeout = 4000
+            readTimeout = 4000
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        stream?.use { it.readBytes() }
+    }
+}
+
+private fun findActivity(context: android.content.Context): Activity? {
+    var current = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
 private fun lookupRegisteredEmailAccount(
     context: android.content.Context,
     email: String
@@ -1056,14 +1171,18 @@ private suspend fun googleBackendSignIn(
     context: android.content.Context,
     onAccountPicked: () -> Unit = {}
 ): JSONObject {
-    val credentialManager = CredentialManager.create(context)
+    val activityContext = findActivity(context) ?: context
+    val credentialManager = CredentialManager.create(activityContext)
     val serverClientId = context.getString(R.string.default_web_client_id)
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId).build()
     val signInRequest = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
     val credential = try {
-        credentialManager.getCredential(context, signInRequest).credential
+        credentialManager.getCredential(activityContext, signInRequest).credential
     } catch (firstError: Exception) {
-        if (firstError is kotlinx.coroutines.CancellationException) throw firstError
+        if (firstError is kotlinx.coroutines.CancellationException ||
+            firstError is GetCredentialCancellationException) {
+            throw firstError
+        }
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setServerClientId(serverClientId)
@@ -1073,7 +1192,7 @@ private suspend fun googleBackendSignIn(
             .addCredentialOption(googleIdOption)
             .build()
         try {
-            credentialManager.getCredential(context, fallbackRequest).credential
+            credentialManager.getCredential(activityContext, fallbackRequest).credential
         } catch (fallbackError: Exception) {
             fallbackError.addSuppressed(firstError)
             throw fallbackError
@@ -1149,7 +1268,6 @@ private fun postAuthJson(path: String, payload: JSONObject): JSONObject {
     val code = connection.responseCode
     val stream = if (code in 200..299) connection.inputStream else connection.errorStream
     val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-    connection.disconnect()
     val json = runCatching { JSONObject(response) }.getOrElse { JSONObject() }
     if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Authentication failed. Please try again." })
     return json
@@ -1165,41 +1283,63 @@ private fun lookupAccountEmail(accountId: String): String {
         requestMethod = "GET"; connectTimeout = 12000; readTimeout = 15000
         setRequestProperty("Accept", "application/json")
     }
-    try {
-        val code = connection.responseCode
-        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val root = runCatching { JSONObject(response) }.getOrElse { JSONObject() }
-        if (code !in 200..299) throw IllegalArgumentException("Zyora Account ID not found.")
-        val candidates = buildList {
-            root.optJSONObject("user")?.let(::add)
-            val users = root.optJSONArray("users")
-            if (users != null) {
-                for (index in 0 until users.length()) {
-                    users.optJSONObject(index)?.let(::add)
-                }
+    val code = connection.responseCode
+    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+    val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    val root = runCatching { JSONObject(response) }.getOrElse { JSONObject() }
+    if (code !in 200..299) throw IllegalArgumentException("Zyora Account ID not found.")
+    val candidates = buildList {
+        root.optJSONObject("user")?.let(::add)
+        val users = root.optJSONArray("users")
+        if (users != null) {
+            for (index in 0 until users.length()) {
+                users.optJSONObject(index)?.let(::add)
             }
         }
-        val profile = candidates.firstOrNull { candidate ->
-            sequenceOf("accountId", "accountNumber", "displayAccountNumber", "displayUserNumber", "Account Number", "Account ID")
-                .map { candidate.optString(it, "").trim() }
-                .any { it == normalizedId }
-        } ?: throw IllegalArgumentException("Zyora Account ID not found.")
-        val returnedId = sequenceOf("accountId", "accountNumber", "displayAccountNumber", "displayUserNumber", "Account Number", "Account ID")
-            .map { profile.optString(it, "").trim() }
-            .firstOrNull { it.isNotBlank() && it != "null" }
-            .orEmpty()
-        if (returnedId != normalizedId) throw IllegalArgumentException("Zyora Account ID verification failed.")
-        return sequenceOf("email", "gmail", "emailPhone", "emailAddress", "Email")
-            .map { profile.optString(it, "").trim() }
-            .firstOrNull { it.contains("@") }
-            ?: throw IllegalArgumentException("This Zyora account has no linked email. Contact Zyora Support.")
-    } finally {
-        connection.disconnect()
     }
+    val profile = candidates.firstOrNull { candidate ->
+        sequenceOf("accountId", "accountNumber", "displayAccountNumber", "displayUserNumber", "Account Number", "Account ID")
+            .map { candidate.optString(it, "").trim() }
+            .any { it == normalizedId }
+    } ?: throw IllegalArgumentException("Zyora Account ID not found.")
+    val returnedId = sequenceOf("accountId", "accountNumber", "displayAccountNumber", "displayUserNumber", "Account Number", "Account ID")
+        .map { profile.optString(it, "").trim() }
+        .firstOrNull { it.isNotBlank() && it != "null" }
+        .orEmpty()
+    if (returnedId != normalizedId) throw IllegalArgumentException("Zyora Account ID verification failed.")
+    return sequenceOf("email", "gmail", "emailPhone", "emailAddress", "Email")
+        .map { profile.optString(it, "").trim() }
+        .firstOrNull { it.contains("@") }
+        ?: throw IllegalArgumentException("This Zyora account has no linked email. Contact Zyora Support.")
 }
 
-private fun syncHurryUser(user: JSONObject, context: android.content.Context) {
+private fun fetchExistingUserProfile(uid: String): JSONObject {
+    if (uid.isBlank()) return JSONObject()
+    return runCatching {
+        val get = (URL("$HURRY_API_BASE/api/users?uid=${java.net.URLEncoder.encode(uid, "UTF-8")}&compact=true").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 10000; readTimeout = 10000
+            setRequestProperty("Accept", "application/json")
+        }
+        val code = get.responseCode
+        val stream = if (code in 200..299) get.inputStream else get.errorStream
+        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299 || response.isBlank()) JSONObject()
+        else {
+            val root = JSONObject(response)
+            root.optJSONObject("user")
+                ?: root.optJSONObject("data")
+                ?: root.optJSONArray("users")?.optJSONObject(0)
+                ?: root.optJSONArray("results")?.optJSONObject(0)
+                ?: if (root.has("name") || root.has("displayName") || root.has("image") || root.has("photo")) root else JSONObject()
+        }
+    }.getOrDefault(JSONObject())
+}
+
+private fun syncHurryUser(
+    user: JSONObject,
+    context: android.content.Context,
+    preFetchedProfile: JSONObject? = null
+) {
     val uid = user.optString("localId")
     val email = user.optString("email")
     if (uid.isBlank()) throw IllegalStateException("Sign-in service did not return a user ID.")
@@ -1232,25 +1372,7 @@ private fun syncHurryUser(user: JSONObject, context: android.content.Context) {
         else -> (10000000L + accountHash % 90000000L).toString()
     }
 
-    val existingProfile = runCatching {
-        val get = (URL("$HURRY_API_BASE/api/users?uid=${java.net.URLEncoder.encode(uid, "UTF-8")}&compact=true").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; connectTimeout = 10000; readTimeout = 10000
-            setRequestProperty("Accept", "application/json")
-        }
-        val code = get.responseCode
-        val stream = if (code in 200..299) get.inputStream else get.errorStream
-        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        get.disconnect()
-        if (code !in 200..299 || response.isBlank()) JSONObject()
-        else {
-            val root = JSONObject(response)
-            root.optJSONObject("user")
-                ?: root.optJSONObject("data")
-                ?: root.optJSONArray("users")?.optJSONObject(0)
-                ?: root.optJSONArray("results")?.optJSONObject(0)
-                ?: if (root.has("name") || root.has("displayName") || root.has("image") || root.has("photo")) root else JSONObject()
-        }
-    }.getOrDefault(JSONObject())
+    val existingProfile = preFetchedProfile ?: fetchExistingUserProfile(uid)
 
     val existingAccount = existingProfile.optString("accountId").ifBlank {
         existingProfile.optString("accountNumber").ifBlank { existingProfile.optString("Account Number") }
@@ -1276,23 +1398,19 @@ private fun syncHurryUser(user: JSONObject, context: android.content.Context) {
             requestMethod = "POST"; connectTimeout = 8000; readTimeout = 8000; doOutput = true
             setRequestProperty("Content-Type", "application/json")
         }
-        try {
-            banConnection.outputStream.use {
-                it.write(JSONObject().put("accountId", accountId).put("deviceId", deviceId).toString().toByteArray(Charsets.UTF_8))
-            }
-            val banCode = banConnection.responseCode
-            val banStream = if (banCode in 200..299) banConnection.inputStream else banConnection.errorStream
-            val banJson = runCatching {
-                JSONObject(banStream?.bufferedReader()?.use { it.readText() }.orEmpty())
-            }.getOrDefault(JSONObject())
-            if (banJson.optBoolean("banned")) {
-                val reason = banJson.optString("reason").ifBlank { banJson.optJSONObject("banData")?.optString("description").orEmpty() }
-                throw IllegalStateException("Your account has been banned" + if (reason.isNotBlank()) ": $reason" else ".")
-            }
-            false
-        } finally {
-            banConnection.disconnect()
+        banConnection.outputStream.use {
+            it.write(JSONObject().put("accountId", accountId).put("deviceId", deviceId).toString().toByteArray(Charsets.UTF_8))
         }
+        val banCode = banConnection.responseCode
+        val banStream = if (banCode in 200..299) banConnection.inputStream else banConnection.errorStream
+        val banJson = runCatching {
+            JSONObject(banStream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        }.getOrDefault(JSONObject())
+        if (banJson.optBoolean("banned")) {
+            val reason = banJson.optString("reason").ifBlank { banJson.optJSONObject("banData")?.optString("description").orEmpty() }
+            throw IllegalStateException("Your account has been banned" + if (reason.isNotBlank()) ": $reason" else ".")
+        }
+        false
     }.onFailure {
         if (it.message?.startsWith("Your account has been banned") == true) throw it
         android.util.Log.w("ZyoraAuth", "Ban check unavailable; allowing Firebase login and continuing profile sync", it)
@@ -1352,8 +1470,6 @@ private fun syncHurryUser(user: JSONObject, context: android.content.Context) {
     } catch (networkError: Throwable) {
         saveCode = -1
         saveResponse = networkError.message ?: "Network unavailable"
-    } finally {
-        save.disconnect()
     }
 
     if (saveCode in 200..299) {
