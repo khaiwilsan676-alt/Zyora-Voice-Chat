@@ -5,6 +5,9 @@ import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -73,9 +76,11 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingExcept
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -85,6 +90,7 @@ import java.net.URL
 private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1796221810833.png"
+private const val BAN_PILL_MESSAGE = "You Account have been banned for Breaking App rules and Policy Any Issue contact With App official"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,10 +112,32 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
 
-    // Pre-warm server & TCP/TLS connection as soon as login screen opens to reduce login delay
+    var showBanPill by remember { mutableStateOf(false) }
+    var banPillNonce by remember { mutableIntStateOf(0) }
+    var cachedDeviceBanned by remember { mutableStateOf<Boolean?>(null) }
+    val initialBanCheckDeferred = remember { CompletableDeferred<Boolean>() }
+
+    fun triggerBanPill() {
+        error = ""
+        banPillNonce++
+    }
+
+    LaunchedEffect(banPillNonce) {
+        if (banPillNonce > 0) {
+            showBanPill = true
+            delay(5000L)
+            showBanPill = false
+        }
+    }
+
+    // Pre-check device/saved-account ban status & pre-warm server on screen open
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            warmUpAuthServer()
+        val banned = withContext(Dispatchers.IO) {
+            checkPreLoginBan(context)
+        }
+        cachedDeviceBanned = banned
+        if (!initialBanCheckDeferred.isCompleted) {
+            initialBanCheckDeferred.complete(banned)
         }
     }
 
@@ -158,8 +186,13 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         .apply()
                     onLoginSuccess()
                 } catch (t: Throwable) {
-                    if (t.message?.startsWith("Your account has been banned") == true) FirebaseAuth.getInstance().signOut()
-                    error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
+                    if (isBanError(t.message)) {
+                        FirebaseAuth.getInstance().signOut()
+                        cachedDeviceBanned = true
+                        triggerBanPill()
+                    } else {
+                        error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
+                    }
                 } finally {
                     googleLoading = false
                     loading = false
@@ -232,7 +265,11 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 }
                 onLoginSuccess()
             } catch (t: Throwable) {
-                if (t.message?.startsWith("Your account has been banned") == true) FirebaseAuth.getInstance().signOut()
+                if (isBanError(t.message)) {
+                    FirebaseAuth.getInstance().signOut()
+                    triggerBanPill()
+                    return@launch
+                }
                 val authMessage = (t.message ?: "").lowercase()
                 if (create && (authMessage.contains("already in use") ||
                         authMessage.contains("email-already-in-use") ||
@@ -293,8 +330,12 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                 onLoginSuccess()
             } catch (t: Throwable) {
-                if (t.message?.startsWith("Your account has been banned") == true) FirebaseAuth.getInstance().signOut()
-                error = authErrorText(t.message ?: "Authentication failed. Please try again.")
+                if (isBanError(t.message)) {
+                    FirebaseAuth.getInstance().signOut()
+                    triggerBanPill()
+                } else {
+                    error = authErrorText(t.message ?: "Authentication failed. Please try again.")
+                }
             } finally {
                 loading = false
             }
@@ -382,10 +423,32 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                             onClick = {
                                 if (loading || googleLoading) return@OutlinedButton
                                 error = ""
+                                // If already known banned, show bottom pill immediately and do NOT open picker
+                                if (cachedDeviceBanned == true) {
+                                    triggerBanPill()
+                                    scope.launch(Dispatchers.IO) {
+                                        cachedDeviceBanned = checkPreLoginBan(context)
+                                    }
+                                    return@OutlinedButton
+                                }
                                 scope.launch {
                                     loading = true
                                     var launchingLegacy = false
                                     try {
+                                        // Ensure pre-login ban check finishes before opening Google picker
+                                        val isPreBanned = if (cachedDeviceBanned != null) {
+                                            cachedDeviceBanned == true
+                                        } else {
+                                            googleLoading = true
+                                            val result = initialBanCheckDeferred.await()
+                                            googleLoading = false
+                                            result
+                                        }
+                                        if (isPreBanned) {
+                                            triggerBanPill()
+                                            return@launch
+                                        }
+
                                         val user = googleBackendSignIn(context) {
                                             googleLoading = true
                                         }
@@ -428,10 +491,11 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                                 .requestEmail()
                                                 .build()
                                             legacyGoogleLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
+                                        } else if (isBanError(t.message)) {
+                                            FirebaseAuth.getInstance().signOut()
+                                            cachedDeviceBanned = true
+                                            triggerBanPill()
                                         } else {
-                                            if (t.message?.startsWith("Your account has been banned") == true) {
-                                                FirebaseAuth.getInstance().signOut()
-                                            }
                                             error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
                                         }
                                     } finally {
@@ -657,44 +721,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             BlueDotsLoadingOverlay()
         }
 
-        if (error.isNotBlank() && error.startsWith("Your account has been banned", ignoreCase = true)) {
-            Dialog(onDismissRequest = { error = "" }) {
-                Column(
-                    Modifier
-                        .size(280.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF080808))
-                        .padding(horizontal = 22.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        "Account Banned",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        error,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Button(
-                        onClick = { error = "" },
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
-                    ) {
-                        Text("OK", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        } else if (error.isNotBlank()) {
+        if (error.isNotBlank()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = error,
@@ -709,6 +736,36 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         .background(Color.Black.copy(alpha = 0.72f))
                         .clickable { error = "" }
                         .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
+        }
+
+        // Bottom Black/70 Ban Pill Popup (auto-dismisses after 5 seconds)
+        AnimatedVisibility(
+            visible = showBanPill,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 22.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 360.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.70f))
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = BAN_PILL_MESSAGE,
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -1067,6 +1124,49 @@ private fun SheetAuthField(
     }
 }
 
+private fun isBanError(message: String?): Boolean {
+    val text = message.orEmpty()
+    return text.startsWith("Your account has been banned", ignoreCase = true) ||
+        text.contains("account has been banned", ignoreCase = true) ||
+        text.contains("device is blocked", ignoreCase = true) ||
+        text.contains("device has been banned", ignoreCase = true)
+}
+
+private fun checkPreLoginBan(context: android.content.Context): Boolean {
+    val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+    val prefs = context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE)
+    val savedAccountId = prefs.getString("accountId", "").orEmpty()
+        .ifBlank { prefs.getString("registeredGoogleAccountId", "").orEmpty() }
+    if (deviceId.isBlank() && savedAccountId.isBlank()) {
+        warmUpAuthServer()
+        return false
+    }
+    return runCatching {
+        val banConnection = (URL("$HURRY_API_BASE/api/check-ban").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 6000
+            readTimeout = 6000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+        }
+        banConnection.outputStream.use {
+            it.write(
+                JSONObject()
+                    .put("accountId", savedAccountId)
+                    .put("deviceId", deviceId)
+                    .toString()
+                    .toByteArray(Charsets.UTF_8)
+            )
+        }
+        val code = banConnection.responseCode
+        val stream = if (code in 200..299) banConnection.inputStream else banConnection.errorStream
+        val json = runCatching {
+            JSONObject(stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        }.getOrDefault(JSONObject())
+        json.optBoolean("banned", false)
+    }.getOrDefault(false)
+}
+
 private fun warmUpAuthServer() {
     runCatching {
         val connection = (URL("$AUTH_API_BASE/").openConnection() as HttpURLConnection).apply {
@@ -1412,7 +1512,7 @@ private fun syncHurryUser(
         }
         false
     }.onFailure {
-        if (it.message?.startsWith("Your account has been banned") == true) throw it
+        if (isBanError(it.message)) throw it
         android.util.Log.w("ZyoraAuth", "Ban check unavailable; allowing Firebase login and continuing profile sync", it)
     }.getOrDefault(false)
     if (isBanned) throw IllegalStateException("This account or device is blocked from signing in.")
