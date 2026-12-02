@@ -38,7 +38,8 @@ fun FallbackAsyncImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    val source = model?.toString()?.let(::normalizeZyoraAvatarSource).orEmpty()
+    val normalizedModel: Any? = if (model is String) normalizeZyoraAvatarSource(model) else model
+    val source = normalizedModel?.toString()?.trim().orEmpty()
     val validSource = source.isNotEmpty() &&
         !source.equals("null", ignoreCase = true) &&
         !source.equals("undefined", ignoreCase = true) &&
@@ -48,7 +49,7 @@ fun FallbackAsyncImage(
 
     // Never cover an assigned DP with the fallback while its image is loading.
     val painter = rememberAsyncImagePainter(
-        model = if (validSource) source else ZYORA_DEFAULT_AVATAR_URL
+        model = if (validSource) normalizedModel else ZYORA_DEFAULT_AVATAR_URL
     )
     val painterState by painter.state.collectAsState()
     val fallbackPainter = rememberAsyncImagePainter(model = ZYORA_DEFAULT_AVATAR_URL)
