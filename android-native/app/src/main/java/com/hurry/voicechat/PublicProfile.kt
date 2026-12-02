@@ -266,6 +266,9 @@ fun PublicProfileScreen(
                 )
             }
             path.startsWith("/api/", true) -> "$currentApi$path"
+            path.startsWith("api/", true) || path.startsWith("uploads/", true) ||
+                path.startsWith("storage/", true) || path.startsWith("user-dp/", true) ||
+                path.startsWith("room-dp/", true) -> "$currentApi/$path"
             path.startsWith("/") && !path.startsWith("/public/", true) &&
                 (path.contains("profile-image", true) || path.contains("rooms/image", true) ||
                     path.startsWith("/uploads/", true) || path.startsWith("/storage/", true) ||
