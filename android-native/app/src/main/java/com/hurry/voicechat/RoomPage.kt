@@ -2161,7 +2161,7 @@ fun RoomPage(
         Row(modifier = Modifier.align(Alignment.TopStart).padding(top = 90.dp, start = 4.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.height(22.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.20f)).clickable { showRoomCupOnline = false; showRoomCup = true }.padding(horizontal = 10.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = "Top Cup", tint = Color(0xFFFFD54F), modifier = Modifier.size(15.dp))
-                RoomDailyCupTotal(roomId)
+                RoomDailyCupTotal(roomId, roomSocketRef.value)
             }
             if (musicControllerVisible && miniMusicTrack != null) {
                 Row(modifier = Modifier.height(26.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.30f)).clickable { musicControllerMinimized = false }.padding(start = 2.dp, end = 10.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3313,7 +3313,7 @@ if (musicControllerVisible && miniMusicTrack != null && !musicControllerMinimize
                 showInfo=false
             }
         )
-        if (showRoomCup) RoomCupSheet(roomId, accountId, roomDisplayName, roomDisplayImage, { showRoomCup = false; showRoomCupOnline = false }, showRoomCupOnline, activeRoomUsers, roomOwner.accountId.ifBlank{roomOwner.id}, roomAdminIds, { user -> selectedChatProfile=NativeRoomMessage("active-profile-" + user.accountId,"",user.name,user.image,user.accountId); showRoomCup=false; showRoomCupOnline=false }, { id -> clipboard.setText(AnnotatedString(id)); copiedId=id })
+        if (showRoomCup) RoomCupSheet(roomId, accountId, roomDisplayName, roomDisplayImage, { showRoomCup = false; showRoomCupOnline = false }, showRoomCupOnline, activeRoomUsers, roomOwner.accountId.ifBlank{roomOwner.id}, roomAdminIds, { user -> selectedChatProfile=NativeRoomMessage("active-profile-" + user.accountId,"",user.name,user.image,user.accountId); showRoomCup=false; showRoomCupOnline=false }, { id -> clipboard.setText(AnnotatedString(id)); copiedId=id }, roomSocketRef.value)
         if(showSeatInviteUsers) ActiveUsers(
             isOpen=true,
             onClose={showSeatInviteUsers=false},
