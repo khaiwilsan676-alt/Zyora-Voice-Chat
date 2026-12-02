@@ -427,13 +427,13 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             connectTimeout = 60000
             readTimeout = 75000
             useCaches = false
             setRequestProperty("Cache-Control", "no-cache, no-store")
             setRequestProperty("Pragma", "no-cache")
-            setRequestProperty("Accept", "application/xml")
+            setRequestProperty("Accept", "application/json")
         }
         try {
             val responseCode = connection.responseCode
