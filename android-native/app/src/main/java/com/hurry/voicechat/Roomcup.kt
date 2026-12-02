@@ -132,7 +132,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(30000); refreshTick++ } }
+    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(2000); refreshTick++ } }
     
     LaunchedEffect(roomId,period,refreshTick) {
         val data=withContext(Dispatchers.IO) { runCatching {
