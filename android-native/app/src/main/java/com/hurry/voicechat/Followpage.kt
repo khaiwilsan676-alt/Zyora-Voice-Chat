@@ -49,10 +49,7 @@ private fun processVisitorRows(rows: JSONArray): List<VisitorData> {
                 v.optString("id").ifBlank { v.optString("accountId").ifBlank { v.optString("uid") } },
                 v.optString("name","User"),
                 v.optString("gender"),
-                sequenceOf("avatar", "image", "dp", "photo", "photoURL", "photoUrl", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
-                    .map { key -> v.optString(key).trim() }
-                    .firstOrNull { it.isNotBlank() && !it.equals("null", true) && !it.equals("undefined", true) }
-                    .orEmpty(),
+                v.optString("avatar"),
                 v.optLong("lastViewedAt"),
                 v.optInt("viewCount",1).coerceAtLeast(1),
                 v.optString("uid"), v.optString("accountId"),
@@ -188,7 +185,7 @@ fun OtherSocialPages(type: String, onBack: () -> Unit, onOpenProfile:(RoomUser)-
                 else -> LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp)) {
                     items(rows,key={it.id}) { person ->
                         Row(Modifier.fillMaxWidth().padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
-                            FallbackAsyncImage(model=person.image,contentDescription=person.name,modifier=Modifier.size(52.dp).clip(CircleShape).background(Color.LightGray).clickable { onOpenProfile(person.toRoomUser()) },contentScale=ContentScale.Crop)
+                            AsyncImage(model=person.image.takeIf{it.isNotBlank()},contentDescription=person.name,modifier=Modifier.size(52.dp).clip(CircleShape).background(Color.LightGray).clickable { onOpenProfile(person.toRoomUser()) },contentScale=ContentScale.Crop)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -477,8 +474,8 @@ private fun VisitorItemRow(v:VisitorData, isMyVisitorsTab:Boolean, baseUrl:Strin
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FallbackAsyncImage(
-            model = v.avatar,
+        AsyncImage(
+            model = v.avatar.takeIf { it.isNotBlank() },
             contentDescription = "Avatar",
             contentScale = ContentScale.Crop,
             modifier = Modifier
