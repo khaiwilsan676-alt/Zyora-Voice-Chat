@@ -1,7 +1,7 @@
 # Zyora Project Memory (AI.md)
 
 > Living project handoff for AI-assisted development. Update this file in the same change/commit whenever a feature, bug fix, architecture decision, or build workflow changes.
-> Last documented: 2026-11-06
+> Last documented: 2026-12-02
 > Repositories: `khaiwilsan676-alt/Zyora-Voice-Chat` (main app) and `khaiwilsan676-alt/Zyora-Server` (backend).
 
 ## 1. Project overview
