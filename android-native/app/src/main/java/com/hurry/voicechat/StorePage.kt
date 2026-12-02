@@ -1813,7 +1813,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 balance = result.first
                 // When Bag opens, land on the category containing the newest
                 // owned item instead of always showing an unrelated empty tab.
-                if (currentView == "bag" && result.third.first.isNotEmpty()) {
+                if (currentView == "bag" && serverInventory.length() > 0) {
                     val newest = (0 until serverInventory.length())
                         .mapNotNull { serverInventory.optJSONObject(it) }
                         .filter { it.optString("itemId").isNotBlank() && (it.optLong("expiresAt") <= 0L || it.optLong("expiresAt") > System.currentTimeMillis()) }
@@ -1867,7 +1867,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
         (0 until serverInventory.length()).mapNotNull { index ->
             serverInventory.optJSONObject(index)?.takeIf { item ->
                 item.optString("tab") == activeTab &&
-                    item.optLong("expiresAt") > clockNow &&
+                    (item.optLong("expiresAt") <= 0L || item.optLong("expiresAt") > clockNow) &&
                     item.optString("itemId").isNotBlank() &&
                     !catalogIds.contains(item.optString("itemId"))
             }?.let { item ->
