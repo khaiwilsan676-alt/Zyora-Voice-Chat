@@ -51,6 +51,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import io.socket.client.IO
+import io.socket.emitter.Emitter
 
 private object LeaderboardChromaCache {
     val images = object : LruCache<String, ImageBitmap>(16 * 1024) {
@@ -483,6 +485,18 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val context = LocalContext.current
     val avatarImageLoader = rememberLeaderboardAvatarImageLoader()
     val leaderboardPrefs = remember(context) { context.getSharedPreferences("zyora_leaderboard_cache", android.content.Context.MODE_PRIVATE) }
+    var liveRefreshSignal by remember { mutableIntStateOf(0) }
+    DisposableEffect(tab, period) {
+        val liveSocket = IO.socket(SocketIOConfig.BASE_URL)
+        val listener = Emitter.Listener { liveRefreshSignal++ }
+        liveSocket.on("leaderboard_updated", listener)
+        liveSocket.connect()
+        onDispose {
+            liveSocket.off("leaderboard_updated", listener)
+            liveSocket.disconnect()
+            liveSocket.close()
+        }
+    }
     var tab by remember { mutableStateOf(initialTab) }
     var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
@@ -514,7 +528,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
     val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
 
-    LaunchedEffect(tab, period) {
+    LaunchedEffect(tab, period, liveRefreshSignal) {
         val cacheKey = "rows_${tab}_${period}"
         // Render the last successful snapshot immediately, then reconcile with MongoDB.
         val cachedSnapshot = withContext(Dispatchers.IO) {
@@ -551,7 +565,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         .putLong("ends_${tab}_${period}", latest.endsAt).apply()
                 }
             }
-            delay(2000)
+            delay(30_000)
         }
     }
     LaunchedEffect(Unit) {
