@@ -1782,11 +1782,24 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 if (code !in 200..299) throw IllegalStateException(json.optString("error", "Wallet unavailable"))
                 val owned = mutableListOf<String>(); val equipped = mutableListOf<String>(); val expiries = mutableMapOf<String,Long>()
                 val arr = json.optJSONArray("items") ?: JSONArray()
+                var newestOwnedTab = ""
+                var newestPurchasedAt = Long.MIN_VALUE
                 for (i in 0 until arr.length()) {
-                    val item = arr.getJSONObject(i); val id = item.optString("itemId"); val expiry = item.optLong("expiresAt")
-                    if (id.isNotBlank() && expiry > System.currentTimeMillis()) {
-                        owned.add(id); expiries[id]=expiry
+                    val item = arr.getJSONObject(i)
+                    val id = item.optString("itemId")
+                    val expiry = item.optLong("expiresAt")
+                    // A zero expiry is the established permanent-item convention;
+                    // only positive expiries at/before now are expired.
+                    val isActive = expiry <= 0L || expiry > System.currentTimeMillis()
+                    if (id.isNotBlank() && isActive && item.optString("status", "active") != "pending") {
+                        owned.add(id)
+                        if (expiry > 0L) expiries[id] = expiry
                         if (item.optBoolean("equipped")) equipped.add(id)
+                        val purchasedAt = item.optLong("purchasedAt", 0L)
+                        if (purchasedAt >= newestPurchasedAt) {
+                            newestPurchasedAt = purchasedAt
+                            newestOwnedTab = item.optString("tab")
+                        }
                     }
                 }
                 val walletEncoded = URLEncoder.encode(storeUserId, "UTF-8")
@@ -1800,6 +1813,16 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
             }.onSuccess { result ->
                 serverInventory = JSONArray(result.second)
                 balance = result.first
+                // When Bag opens, land on the category containing the newest
+                // owned item instead of always showing an unrelated empty tab.
+                if (isBag && result.third.first.isNotEmpty()) {
+                    val newest = (0 until serverInventory.length())
+                        .mapNotNull { serverInventory.optJSONObject(it) }
+                        .filter { it.optString("itemId").isNotBlank() && (it.optLong("expiresAt") <= 0L || it.optLong("expiresAt") > System.currentTimeMillis()) }
+                        .maxByOrNull { it.optLong("purchasedAt", 0L) }
+                    val newestTab = newest?.optString("tab").orEmpty()
+                    if (nativeStoreTabs.any { it.id == newestTab }) activeTab = newestTab
+                }
                 ownedIds.clear()
                 equippedIds.clear()
                 expiryById.clear()
@@ -1807,9 +1830,9 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                     val item = serverInventory.optJSONObject(i) ?: continue
                     val id = item.optString("itemId")
                     val expiry = item.optLong("expiresAt")
-                    if (id.isNotBlank() && expiry > System.currentTimeMillis()) {
+                    if (id.isNotBlank() && (expiry <= 0L || expiry > System.currentTimeMillis()) && item.optString("status", "active") != "pending") {
                         ownedIds.add(id)
-                        expiryById[id] = expiry
+                        if (expiry > 0L) expiryById[id] = expiry
                         if (item.optBoolean("equipped")) equippedIds.add(id)
                     }
                 }
@@ -2210,7 +2233,16 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                                 if (json.has("balance")) withContext(Dispatchers.Main) {
                                                                     balance = json.optLong("balance", balance.toLong()).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                                                                 }
-                                                                if (code !in 200..299 || !json.optBoolean("success")) throw IllegalStateException(json.optString("error", "Purchase failed"))
+                                                                // A duplicate Buy response is not a failed purchase when the
+                                                                // server returns the already-owned inventory record. Reuse it
+                                                                // without charging the wallet a second time.
+                                                                val alreadyOwnedItem = json.optJSONObject("item")
+                                                                if (code == 409 && alreadyOwnedItem != null &&
+                                                                    json.optString("error").contains("already owned", ignoreCase = true)) {
+                                                                    json.put("_alreadyOwned", true)
+                                                                } else if (code !in 200..299 || !json.optBoolean("success")) {
+                                                                    throw IllegalStateException(json.optString("error", "Purchase failed"))
+                                                                }
                                                                 json
                                                             }
                                                         }
@@ -2219,10 +2251,18 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                             val bought = json.optJSONObject("item")
                                                             if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
                                                             if (bought != null) {
-                                                                expiryById[item.id] = bought.optLong("expiresAt")
-                                                                serverInventory.put(JSONObject(bought.toString()))
+                                                                val expiry = bought.optLong("expiresAt")
+                                                                if (expiry > 0L) expiryById[item.id] = expiry else expiryById.remove(item.id)
+                                                                val refreshedInventory = JSONArray()
+                                                                for (index in 0 until serverInventory.length()) {
+                                                                    val existing = serverInventory.optJSONObject(index) ?: continue
+                                                                    if (existing.optString("itemId") != item.id) refreshedInventory.put(existing)
+                                                                }
+                                                                refreshedInventory.put(JSONObject(bought.toString()))
+                                                                serverInventory = refreshedInventory
                                                             }
-                                                            purchaseMessage = "Purchase successful"
+                                                            if (isBag) activeTab = item.tab
+                                                            purchaseMessage = if (json.optBoolean("_alreadyOwned")) "Already owned — added to Bag" else "Purchase successful"
                                                             if (item.tab == "Avatar Frame") nativeAvatarFrameRefreshVersions[storeUserId] = (nativeAvatarFrameRefreshVersions[storeUserId] ?: 0L) + 1L
                                                         }.onFailure {
                                                             if (!wasAlreadyOwned) ownedIds.remove(item.id)
