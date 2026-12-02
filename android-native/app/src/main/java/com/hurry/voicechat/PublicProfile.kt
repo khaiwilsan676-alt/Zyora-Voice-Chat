@@ -1997,3 +1997,302 @@ fun PublicProfileScreen(
         }
     }
 }
+
+// Restored shared profile components used by existing native screens.
+@Composable
+fun EmptySectionCard(
+    iconPath: String,
+    text: String,
+    profileAsset: (String) -> String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(77.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFF3F4F6))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = profileAsset(iconPath),
+            contentDescription = text,
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+            modifier = Modifier.size(36.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = text,
+            color = Color.Black.copy(alpha = 0.6f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+fun InRoomAnimatedEqualizerIcon(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition()
+    
+    val bar1Height by infiniteTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar1"
+    )
+    
+    val bar2Height by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar2"
+    )
+    
+    val bar3Height by infiniteTransition.animateFloat(
+        initialValue = 0.5f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bar3"
+    )
+
+    Canvas(modifier = modifier) {
+        val barWidth = size.width * 0.22f
+        val spacing = size.width * 0.17f
+        val corner = CornerRadius(barWidth / 2, barWidth / 2)
+        
+        val h1 = size.height * bar1Height
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(0f, size.height - h1),
+            size = androidx.compose.ui.geometry.Size(barWidth, h1),
+            cornerRadius = corner
+        )
+        
+        val h2 = size.height * bar2Height
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(barWidth + spacing, size.height - h2),
+            size = androidx.compose.ui.geometry.Size(barWidth, h2),
+            cornerRadius = corner
+        )
+        
+        val h3 = size.height * bar3Height
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset((barWidth + spacing) * 2, size.height - h3),
+            size = androidx.compose.ui.geometry.Size(barWidth, h3),
+            cornerRadius = corner
+        )
+    }
+}
+
+@Composable
+fun CustomGenderIcon(isFemale: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = 1.5.dp.toPx()
+        if (isFemale) {
+            val radius = size.width * 0.3f
+            val cx = size.width / 2
+            val cy = size.height * 0.35f
+            drawCircle(color = Color.White, radius = radius, center = Offset(cx, cy), style = Stroke(width = strokeWidth))
+            drawLine(color = Color.White, start = Offset(cx, cy + radius), end = Offset(cx, size.height), strokeWidth = strokeWidth)
+            drawLine(color = Color.White, start = Offset(cx - radius * 0.8f, size.height * 0.75f), end = Offset(cx + radius * 0.8f, size.height * 0.75f), strokeWidth = strokeWidth)
+        } else {
+            val radius = size.width * 0.3f
+            val cx = size.width * 0.35f
+            val cy = size.height * 0.65f
+            drawCircle(color = Color.White, radius = radius, center = Offset(cx, cy), style = Stroke(width = strokeWidth))
+            
+            val arrowStartX = cx + radius * 0.707f
+            val arrowStartY = cy - radius * 0.707f
+            val arrowEndX = size.width - strokeWidth/2
+            val arrowEndY = strokeWidth/2
+            
+            drawLine(color = Color.White, start = Offset(arrowStartX, arrowStartY), end = Offset(arrowEndX, arrowEndY), strokeWidth = strokeWidth)
+            drawLine(color = Color.White, start = Offset(arrowEndX, arrowEndY), end = Offset(arrowEndX - size.width * 0.4f, arrowEndY), strokeWidth = strokeWidth)
+            drawLine(color = Color.White, start = Offset(arrowEndX, arrowEndY), end = Offset(arrowEndX, arrowEndY + size.height * 0.4f), strokeWidth = strokeWidth)
+        }
+    }
+}
+
+@Composable
+private fun RealProfileChatIcon() {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val bubble = Path().apply {
+            moveTo(w * 0.5f, h * 0.08f)
+            cubicTo(w * 0.26f, h * 0.08f, w * 0.07f, h * 0.27f, w * 0.07f, h * 0.51f)
+            cubicTo(w * 0.07f, h * 0.76f, w * 0.27f, h * 0.94f, w * 0.51f, h * 0.94f)
+            cubicTo(w * 0.61f, h * 0.94f, w * 0.70f, h * 0.91f, w * 0.78f, h * 0.85f)
+            lineTo(w * 0.96f, h * 0.94f)
+            lineTo(w * 0.91f, h * 0.75f)
+            cubicTo(w * 0.97f, h * 0.68f, w * 0.99f, h * 0.59f, w * 0.99f, h * 0.50f)
+            cubicTo(w * 0.99f, h * 0.26f, w * 0.76f, h * 0.08f, w * 0.5f, h * 0.08f)
+            close()
+        }
+        drawPath(path = bubble, color = Color.White)
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, subtitle: String = "") {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.Black) 
+        if (subtitle.isNotEmpty()) {
+            Text(subtitle, fontSize = 12.sp, color = Color.Gray)
+        }
+    }
+}
+
+@Composable
+fun EditRowItem(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp), 
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.DarkGray) 
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            content()
+        }
+    }
+}
+
+
+
+@Composable
+private fun WheelPicker(
+    items: List<String>,
+    modifier: Modifier = Modifier,
+    startIndex: Int = 0,
+    onItemSelected: (Int, String) -> Unit
+) {
+    var selectedIndex by remember(items) { mutableIntStateOf(startIndex.coerceIn(items.indices)) }
+    Column(modifier.height(200.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        (selectedIndex - 1..selectedIndex + 1).forEach { index ->
+            val safeIndex = index.coerceIn(items.indices)
+            Text(
+                text = items.getOrElse(safeIndex) { "" },
+                modifier = Modifier.fillMaxWidth().height(40.dp).clickable {
+                    selectedIndex = safeIndex
+                    onItemSelected(safeIndex, items[safeIndex])
+                },
+                color = if (index == selectedIndex) Color.Black else Color.Gray,
+                fontSize = if (index == selectedIndex) 18.sp else 14.sp,
+                fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Normal,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+    LaunchedEffect(items, startIndex) {
+        if (items.isNotEmpty()) {
+            selectedIndex = startIndex.coerceIn(items.indices)
+            onItemSelected(selectedIndex, items[selectedIndex])
+        }
+    }
+}
+
+
+@Composable
+fun PublicProfile(
+    user: RoomProfileUser,
+    onBack: () -> Unit,
+    onMessage: () -> Unit = {},
+    currentUserId: String = "",
+    onJoinRoom: (String) -> Unit = {},
+    onOpenFamily: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
+    val signedInIds = remember(currentUserId, authPrefs) {
+        setOf(
+            currentUserId,
+            authPrefs.getString("uid", "").orEmpty(),
+            authPrefs.getString("accountId", "").orEmpty(),
+            authPrefs.getString("id", "").orEmpty()
+        ).map { it.trim() }.filter { it.isNotBlank() && it != "—" }.toSet()
+    }
+    val target = remember(user) {
+        val accountNumber = user.accountId?.takeIf { it.isNotBlank() } ?: user.id
+        TargetUser(
+            id = user.id,
+            uid = user.uid,
+            name = user.name,
+            displayAccountNumber = accountNumber,
+            accountId = user.accountId,
+            photo = user.image,
+            coverPhoto = user.coverPhoto,
+            gender = user.gender,
+            age = user.age,
+            followers = user.followers,
+            bio = user.bio,
+            location = user.country,
+            country = user.country,
+            countryCode = user.countryCode,
+            flag = user.country?.takeIf { it.isNotBlank() }?.let { countryFlag(it) }.orEmpty(),
+            officialHeadTag = user.officialHeadTag,
+            officialTag = user.officialTag,
+            adminTag = user.adminTag,
+            serviceTag = user.serviceTag,
+            coinSellerTag = user.coinSellerTag,
+            vipTag = user.vipTag,
+            premiumTag = user.premiumTag
+        )
+    }
+    val isOwnProfile = listOf(user.uid, user.id, user.accountId)
+        .filterNotNull().map { it.trim() }.any { it.isNotBlank() && it in signedInIds }
+    val visitorIdentity = authPrefs.getString("accountId", "").orEmpty()
+        .ifBlank { authPrefs.getString("uid", "").orEmpty() }
+        .ifBlank { currentUserId }
+    val viewedProfileIdentity = user.accountId?.takeIf { it.isNotBlank() }
+        ?: user.uid?.takeIf { it.isNotBlank() } ?: user.id.orEmpty()
+    LaunchedEffect(visitorIdentity, viewedProfileIdentity, isOwnProfile) {
+        if (!isOwnProfile && visitorIdentity.isNotBlank() && viewedProfileIdentity.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val db = NativeIndexDatabase(context)
+                val key = "visitor_history:" + visitorIdentity + ":sent"
+                val root = db.loadProfile(key) ?: JSONObject().put("visitors", org.json.JSONArray())
+                val oldRows = root.optJSONArray("visitors") ?: org.json.JSONArray()
+                val row = JSONObject().put("id", viewedProfileIdentity)
+                    .put("name", user.name.orEmpty()).put("avatar", user.image.orEmpty())
+                    .put("gender", user.gender.orEmpty()).put("lastViewedAt", now).put("viewCount", 1)
+                val next = org.json.JSONArray().put(row)
+                for (i in 0 until minOf(oldRows.length(), 199)) next.put(oldRows.optJSONObject(i))
+                db.saveProfile(key, JSONObject().put("visitors", next))
+                runCatching {
+                    val payload = JSONObject().put("viewerId", visitorIdentity).put("profileId", viewedProfileIdentity)
+                    val connection = (URL("https://zyora-server-emo9.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"; connectTimeout = 10000; readTimeout = 10000; doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                    try {
+                        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                        connection.responseCode
+                    } finally { connection.disconnect() }
+                }
+            }
+        }
+    }
+    PublicProfileScreen(
+        onBack = onBack,
+        isOtherUser = !isOwnProfile,
+        targetUser = target,
+        onJoinRoom = onJoinRoom,
+        onOpenFamily = onOpenFamily
+    )
+}
