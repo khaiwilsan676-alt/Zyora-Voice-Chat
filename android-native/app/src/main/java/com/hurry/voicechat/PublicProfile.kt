@@ -573,6 +573,30 @@ fun PublicProfileScreen(
                 ownFamilyMemberCount = 0
             }
         }
+        // The authenticated /mine endpoint resolves membership by Firebase UID and
+        // account aliases, so a missing/stale profile familyCode cannot hide an
+        // already-created Family on the signed-in user's own profile.
+        if (!isOtherUser && !hasOwnFamily) {
+            runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
+                if (myFamily.id.isNotBlank()) {
+                    ownFamilyCode = myFamily.id
+                    ownFamilyName = myFamily.name
+                    ownFamilyImage = myFamily.image
+                    ownFamilyCreatorId = myFamily.ownerAccountId.ifBlank { ownFamilyCreatorId }
+                    ownFamilyMemberCount = myFamily.members.size
+                    hasOwnFamily = true
+                    familyPrefs.edit()
+                        .putBoolean("familyCreated", true)
+                        .putString("familyCode", myFamily.id)
+                        .putString("familyId", myFamily.id)
+                        .putString("familyName", myFamily.name)
+                        .putString("familyImage", myFamily.image)
+                        .putString("familyCreatorId", myFamily.ownerAccountId)
+                        .putString("familyAnnouncement", myFamily.announcement)
+                        .apply()
+                }
+            }
+        }
         merged.optString("name").takeIf { it.isNotBlank() && it != "null" }?.let { userName = it }
         
         val savedAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
