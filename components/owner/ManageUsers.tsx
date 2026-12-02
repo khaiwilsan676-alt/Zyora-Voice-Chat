@@ -30,7 +30,8 @@ export default function ManageUsers({
   paginatedUsers, filteredUsers, ownerUserImageUrl
 }: ManageUsersProps) {
   return (
-        {activeTab === 'manage_users' && !selectedManageUser && (
+    <>
+        {!selectedManageUser && (
           <div className="flex flex-col h-full bg-[#f5f6f8]">
             <div className="px-6 py-5 border-b border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between gap-4">
@@ -190,7 +191,7 @@ export default function ManageUsers({
           </div>
         )}
 
-        {activeTab === 'manage_users' && selectedManageUser && (
+        {selectedManageUser && (
           <div className="flex-1 min-h-0 overflow-y-auto bg-[#f5f6fa] p-4 md:p-6">
             <div className="mx-auto max-w-5xl space-y-4">
               <div className="flex items-center justify-between gap-3">
@@ -248,5 +249,6 @@ export default function ManageUsers({
             </div>
           </div>
         )}
+    </>
   );
 }
