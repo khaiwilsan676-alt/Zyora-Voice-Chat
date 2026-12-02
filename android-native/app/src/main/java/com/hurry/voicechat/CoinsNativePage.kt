@@ -402,6 +402,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
     var showPaymentSheet by remember { mutableStateOf(false) }
     var showPayUsingSheet by remember { mutableStateOf(false) }
     var selectedPrice by remember { mutableStateOf(100) }
+    var selectedPriceDisplay by remember { mutableStateOf<String?>(null) }
     var selectedCoins by remember { mutableStateOf(700_000L) }
     var selectedBonus by remember { mutableStateOf(0L) }
     var showDetails by remember { mutableStateOf<String?>(null) }
@@ -611,6 +612,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
                 when (tab) {
                     0 -> CoinsContent(onBuy = { price, packageCoins, bonus ->
                         selectedPrice = price
+                        selectedPriceDisplay = null
                         selectedCoins = packageCoins
                         selectedBonus = bonus
                         showPaymentSheet = true
@@ -712,7 +714,8 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             FirstRechargePackageDialog(
                 onDismiss = { showFirstRechargePopup = false },
                 onBuyClick = {
-                    selectedPrice =  0.99 $
+                    selectedPrice = 100
+                    selectedPriceDisplay = "$0.99"
                     selectedCoins = 700_000L
                     selectedBonus = 150_000L
                     showFirstRechargePopup = false
@@ -727,9 +730,13 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
         }
 
         if (showPaymentSheet) {
-            PaymentSheet(price = selectedPrice, coins = selectedCoins + selectedBonus,
+            PaymentSheet(
+                price = selectedPrice,
+                coins = selectedCoins + selectedBonus,
+                priceDisplay = selectedPriceDisplay,
                 onClose = { showPaymentSheet = false },
-                onRecharge = { showPaymentSheet = false; showPayUsingSheet = true })
+                onRecharge = { showPaymentSheet = false; showPayUsingSheet = true }
+            )
         }
 
         if (showPayUsingSheet) {
@@ -1333,7 +1340,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var onlineById by remember { mutableStateOf>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -1720,7 +1727,13 @@ private fun DiamondInputBox(
 // SHEETS
 // ═══════════════════════════════════════════════════════
 @Composable
-private fun PaymentSheet(price: Int, coins: Long, onClose: () -> Unit, onRecharge: () -> Unit) {
+private fun PaymentSheet(
+    price: Int,
+    coins: Long,
+    priceDisplay: String? = null,
+    onClose: () -> Unit,
+    onRecharge: () -> Unit
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
@@ -1755,8 +1768,13 @@ private fun PaymentSheet(price: Int, coins: Long, onClose: () -> Unit, onRecharg
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("Price", fontSize = 13.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.Medium)
-                    Text("₹${String.format(java.util.Locale.US, "%,d", price)}.00", Modifier.padding(top = 4.dp),
-                        fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                    Text(
+                        priceDisplay ?: "₹${String.format(java.util.Locale.US, "%,d", price)}.00",
+                        Modifier.padding(top = 4.dp),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF111827)
+                    )
                 }
             }
 
