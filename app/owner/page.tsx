@@ -18,6 +18,35 @@ const ROOM_API_BASE = "https://zyora-server-emo9.onrender.com";
 
 // User DPs returned by the API may be server-relative paths. Resolve them
 // against the active Render backend, not the GitHub Pages/Owner Panel origin.
+const ownerUserImageValue = (user: any): unknown => {
+  const readImage = (value: any, depth = 0): string => {
+    if (typeof value === "string") {
+      const image = value.trim();
+      return image && image !== "null" && image !== "undefined" ? image : "";
+    }
+    if (!value || typeof value !== "object" || depth >= 3) return "";
+    for (const key of ["url", "uri", "src", "href", "path", "downloadURL", "downloadUrl", "image", "photo", "avatar"]) {
+      const found = readImage(value[key], depth + 1);
+      if (found) return found;
+    }
+    return "";
+  };
+  const candidates = [
+    user?.image, user?.dp, user?.profilePicture, user?.profilePic, user?.profilePhoto,
+    user?.photo, user?.photoURL, user?.photoUrl, user?.avatar, user?.avatarUrl,
+    user?.profileImage, user?.profileImageUrl, user?.profile_image, user?.imageUrl,
+    user?.picture, user?.pictureUrl, user?.profile?.image, user?.profile?.avatar,
+    user?.profile?.photo, user?.profile?.photoURL, user?.profile?.picture,
+    user?.userData?.image, user?.userData?.avatar, user?.userData?.photo,
+    user?.userData?.photoURL, user?.userData?.profileImage, user?.userData?.picture
+  ];
+  for (const candidate of candidates) {
+    const image = readImage(candidate);
+    if (image) return image;
+  }
+  return "";
+};
+
 const ownerUserImageUrl = (value: unknown): string => {
   const image = typeof value === "string" ? value.trim() : "";
   if (!image || image === "null" || image === "undefined") return "";
@@ -1497,7 +1526,7 @@ export default function StaffPanel() {
         try {
           // MongoDB is the sole source of user membership. Always fetch a fresh
           // snapshot so a deleted record cannot survive in an in-memory cache.
-          const response = await fetch(apiUrl('/api/owner/users.xml'), {
+          const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
             headers: { Accept: 'application/xml', 'Cache-Control': 'no-cache' }
@@ -1511,7 +1540,7 @@ export default function StaffPanel() {
             hurryId: String(u.accountId || u.accountNumber || u.displayAccountNumber || u.displayUserNumber || u["Account ID"] || u["Account Number"] || u.hurryId || u.zyoraId || u.publicUserId || u.id || u.uid || u.appLongId || u._id || '—'),
             email: String(u.email || u.gmail || u.emailPhone || u.emailAddress || '—'),
             role: String(u.role || 'NORMAL'),
-            image: ownerUserImageUrl([u.image, u.dp, u.photo, u.photoURL, u.photoUrl, u.avatar, u.avatarUrl, u.profileImage, u.profileImageUrl, u.profile_image, u.imageUrl, u.picture, u.profile?.image, u.profile?.avatar, u.profile?.photo, u.userData?.image, u.userData?.avatar].find((value: any) => typeof value === 'string' && value.trim() && value.trim() !== 'null' && value.trim() !== 'undefined')),
+            image: ownerUserImageUrl(ownerUserImageValue(u)),
             longId: String(u.longId || u.longID || u.userLongId || u.accountId || u.accountNumber || u.displayAccountNumber || u.publicUserId || u.hurryId || '—'),
             appLongId: String(u.firebaseUid || u.firebaseUID || u.uid || '—'),
             vipId: String(u.vipId || u.vipID || u.vipUserId || u.vipAccountId || ''),
@@ -1563,7 +1592,7 @@ export default function StaffPanel() {
         // Always recover through the REST endpoint when Socket.IO timed out,
         // returned an error, or returned an empty snapshot.
         if (!rawUsers.length) {
-          const response = await fetch(apiUrl('/api/owner/users.xml'), {
+          const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
             headers: { Accept: 'application/xml' }
@@ -1579,7 +1608,7 @@ export default function StaffPanel() {
             hurryId: String(u.accountId || u.accountNumber || u.displayAccountNumber || u.displayUserNumber || u["Account ID"] || u["Account Number"] || u.hurryId || u.zyoraId || u.publicUserId || u.id || u.uid || u.appLongId || u._id || '—'),
             email: String(u.email || u.gmail || u.emailPhone || u.emailAddress || '—'),
             role: String(u.role || 'NORMAL'),
-            image: ownerUserImageUrl([u.image, u.dp, u.photo, u.photoURL, u.photoUrl, u.avatar, u.avatarUrl, u.profileImage, u.profileImageUrl, u.profile_image, u.imageUrl, u.picture, u.profile?.image, u.profile?.avatar, u.profile?.photo, u.userData?.image, u.userData?.avatar].find((value: any) => typeof value === 'string' && value.trim() && value.trim() !== 'null' && value.trim() !== 'undefined')),
+            image: ownerUserImageUrl(ownerUserImageValue(u)),
             longId: String(u.longId || u.longID || u.userLongId || u.accountId || u.accountNumber || u.displayAccountNumber || u.publicUserId || u.hurryId || '—'),
             appLongId: String(u.appLongId || u.appLongID || u.uid || u.userId || u._id || '—'),
             vipId: String(u.vipId || u.vipID || u.vipUserId || u.vipAccountId || ''),
@@ -2009,7 +2038,7 @@ export default function StaffPanel() {
                     {users.slice().sort((a, b) => new Date(b.registerTime || b.lastLoginAt || 0).getTime() - new Date(a.registerTime || a.lastLoginAt || 0).getTime()).slice(0, 6).map((user, index) => (
                       <div key={user.id || user.uid || index} className="flex items-center gap-3 px-5 py-3">
                         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-slate-100">
-                          {user.image ? <img src={user.image} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm font-black text-slate-500">{String(user.name || 'U').charAt(0).toUpperCase()}</div>}
+                          {user.image ? <img src={ownerUserImageUrl(user.image)} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = `${ROOM_API_BASE}/default-avatar.png`; }} /> : <img src={`${ROOM_API_BASE}/default-avatar.png`} alt="" className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-bold text-slate-800">{user.name || 'Unnamed user'}</p>
@@ -2134,7 +2163,7 @@ export default function StaffPanel() {
                                 {u.image ? (
                                   <div className="w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0 bg-slate-50">
                                     <img
-                                      src={u.image}
+                                      src={ownerUserImageUrl(u.image)}
                                       alt={u.name}
                                       className="w-full h-full object-cover"
                                       onError={(e) => {
@@ -2231,10 +2260,11 @@ export default function StaffPanel() {
                     ["Birthday", selectedManageUser.birthday || selectedManageUser.birthDate || ""],
                     ["Comment", selectedManageUser.comment || ""],
                     ["Avatar", selectedManageUser.image || ""],
-                    ["Gender Type", selectedManageUser.genderType ?? selectedManageUser.gender ?? ""],
+                    ["Gender", selectedManageUser.gender ?? selectedManageUser.genderType ?? selectedManageUser.sex ?? "—"],
+                    ["Coins", Number(selectedManageUser.coins ?? selectedManageUser.balance ?? 0).toLocaleString("en-IN")],
+                    ["Diamonds", Number(selectedManageUser.diamonds ?? 0).toLocaleString("en-IN")],
                     ["Position", selectedManageUser.position || selectedManageUser.role || "User"],
-                    ["State", selectedManageUser.accountStatus || selectedManageUser.state || "Active"],
-                    ...(selectedManageUser.coins !== undefined ? [["Seller Wallet Balance", Number(selectedManageUser.coins).toLocaleString("en-IN") + " Coins"]] : [])
+                    ["State", selectedManageUser.accountStatus || selectedManageUser.state || "Active"]
                   ].map(([label, value]) => (
                     <label key={label} className="block min-w-0 text-[11px] font-medium text-slate-600">
                       <span className="mb-1 block">{label}</span>
@@ -2288,7 +2318,7 @@ export default function StaffPanel() {
                     <tbody className="divide-y divide-slate-100">
                       {paginatedAppStaff.map((u: any, idx: number) => {
                         const tagLabels = [{key:'officialHeadTag',label:'Official Head'},{key:'officialTag',label:'Official'},{key:'adminTag',label:'Admin'},{key:'serviceTag',label:'Service'},{key:'csTag',label:'CS'},{key:'hostTag',label:'Host'},{key:'isHost',label:'Host'},{key:'coinSellerTag',label:'Seller'},{key:'coinSeller',label:'Seller'},{key:'sellerTag',label:'Seller'},{key:'vipTag',label:'VIP'},{key:'premiumTag',label:'Premium'},{key:'ownerImageTag',label:'Owner'},{key:'familyRewardTag',label:'Family'},{key:'familyRewardTagImage',label:'Family'}].filter(tag => Boolean(u[tag.key]));
-                        return <tr key={u.id} className="hover:bg-slate-50/70 transition-colors"><td className="py-3 pl-4 pr-2 text-xs text-slate-500 tabular-nums">{(usersPage - 1) * 20 + idx + 1}</td><td className="py-3 px-2"><div className="flex items-center gap-2.5 min-w-0">{u.image ? <img src={u.image} alt={u.name} className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0" /> : <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-semibold text-sm shrink-0">{String(u.name || '?').charAt(0).toUpperCase()}</div>}<span className="text-xs font-medium text-slate-800 truncate">{u.name}</span></div></td><td className="py-3 px-2 text-xs text-slate-600 tabular-nums">{u.hurryId || u.appShortId || u.id || '—'}</td><td className="py-3 px-2"><div className="flex flex-wrap gap-1">{tagLabels.map(tag => <span key={tag.key} className="inline-flex px-2 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">{tag.label}</span>)}</div></td></tr>;
+                        return <tr key={u.id} className="hover:bg-slate-50/70 transition-colors"><td className="py-3 pl-4 pr-2 text-xs text-slate-500 tabular-nums">{(usersPage - 1) * 20 + idx + 1}</td><td className="py-3 px-2"><div className="flex items-center gap-2.5 min-w-0">{u.image ? <img src={ownerUserImageUrl(u.image)} alt={u.name} className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0" /> : <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-semibold text-sm shrink-0">{String(u.name || '?').charAt(0).toUpperCase()}</div>}<span className="text-xs font-medium text-slate-800 truncate">{u.name}</span></div></td><td className="py-3 px-2 text-xs text-slate-600 tabular-nums">{u.hurryId || u.appShortId || u.id || '—'}</td><td className="py-3 px-2"><div className="flex flex-wrap gap-1">{tagLabels.map(tag => <span key={tag.key} className="inline-flex px-2 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">{tag.label}</span>)}</div></td></tr>;
                       })}
                       {filteredAppStaff.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-slate-400 font-medium text-sm">No tagged App Staff found</td></tr>}
                     </tbody>
@@ -2903,7 +2933,7 @@ export default function StaffPanel() {
                   <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
                     {masterWalletResults.slice(0, 7).map(user => (
                       <button key={user.uid + ':' + user.accountId} type="button" onClick={() => { setMasterWalletSelectedUser(user); setMasterWalletSearch(user.accountId); setMasterWalletResults([]); }} className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-3 text-left last:border-0 hover:bg-[#197477]/10">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">{user.image ? <img src={user.image} alt="" className="h-full w-full object-cover" /> : user.name.slice(0,1).toUpperCase()}</span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">{user.image ? <img src={ownerUserImageUrl(user.image)} alt="" className="h-full w-full object-cover" /> : user.name.slice(0,1).toUpperCase()}</span>
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-800">{user.name}</span><span className="text-xs text-slate-500">ID: {user.accountId}</span></span>
                         <span className="text-xs font-bold text-[#197477]">Select</span>
                       </button>
@@ -2912,7 +2942,7 @@ export default function StaffPanel() {
                 )}
                 {masterWalletSelectedUser && (
                   <div className="mt-3 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white text-base font-black text-emerald-700 shadow-sm">{masterWalletSelectedUser.image ? <img src={masterWalletSelectedUser.image} alt="" className="h-full w-full object-cover" /> : masterWalletSelectedUser.name.slice(0,1).toUpperCase()}</span>
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white text-base font-black text-emerald-700 shadow-sm">{masterWalletSelectedUser.image ? <img src={ownerUserImageUrl(masterWalletSelectedUser.image)} alt="" className="h-full w-full object-cover" /> : masterWalletSelectedUser.name.slice(0,1).toUpperCase()}</span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-slate-900">{masterWalletSelectedUser.name}</span><span className="text-xs font-semibold text-slate-600">ID: {masterWalletSelectedUser.accountId}</span></span>
                     <button type="button" onClick={() => { setMasterWalletSelectedUser(null); setMasterWalletSearch(''); }} className="rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">Change</button>
                   </div>
@@ -3242,7 +3272,7 @@ export default function StaffPanel() {
                         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 border-b border-slate-100 last:border-b-0"
                       >
                         <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 flex items-center justify-center shrink-0">
-                          {user.image ? <img src={user.image} alt={user.name} className="w-full h-full object-cover" /> : <span className="font-bold text-slate-500">{user.name.charAt(0).toUpperCase()}</span>}
+                          {user.image ? <img src={ownerUserImageUrl(user.image)} alt={user.name} className="w-full h-full object-cover" /> : <span className="font-bold text-slate-500">{user.name.charAt(0).toUpperCase()}</span>}
                         </div>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-bold text-slate-800">{user.name}</span>
@@ -3259,7 +3289,7 @@ export default function StaffPanel() {
                 {officialRecipient && (
                   <div className="mt-2 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                     <div className="w-10 h-10 rounded-full overflow-hidden bg-white flex items-center justify-center shrink-0">
-                      {officialRecipient.image ? <img src={officialRecipient.image} alt={officialRecipient.name} className="w-full h-full object-cover" /> : <span className="font-bold text-slate-500">{officialRecipient.name.charAt(0).toUpperCase()}</span>}
+                      {officialRecipient.image ? <img src={ownerUserImageUrl(officialRecipient.image)} alt={officialRecipient.name} className="w-full h-full object-cover" /> : <span className="font-bold text-slate-500">{officialRecipient.name.charAt(0).toUpperCase()}</span>}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-slate-800">{officialRecipient.name}</p>
@@ -3522,7 +3552,7 @@ export default function StaffPanel() {
           <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-5">
               <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100">
-                {selectedTagUserData.image ? <img src={selectedTagUserData.image} alt={selectedTagUserData.name} className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xl font-bold text-slate-500">{selectedTagUserData.name.charAt(0).toUpperCase()}</div>}
+                {selectedTagUserData.image ? <img src={ownerUserImageUrl(selectedTagUserData.image)} alt={selectedTagUserData.name} className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xl font-bold text-slate-500">{selectedTagUserData.name.charAt(0).toUpperCase()}</div>}
               </div>
               <span className="min-w-0 flex-1 truncate text-lg font-bold text-slate-900">{selectedTagUserData.name}</span>
               <button type="button" onClick={() => { setEditedUserName(selectedTagUserData.name || ''); setEditedUserImage(selectedTagUserData.image || ''); setIsUserProfileEditOpen(true); }} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-bold text-[#197477] hover:bg-[#197477]/10">Edit</button>
