@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { auth } from '@/src/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { socket } from '@/src/lib/socket';
@@ -30,40 +31,60 @@ import ManageUsers from '@/components/owner/ManageUsers';
 import SellerCenterUsers from '@/components/owner/SellerCenterUsers';
 import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
 import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
+import AppStaffTab from '@/components/owner/AppStaffTab';
 import GameManagementTab from '@/components/owner/GameManagementTab';
 import ThemesTab from '@/components/owner/ThemesTab';
+import PrivateChatTab from '@/components/owner/PrivateChatTab';
+import AiChatsTab from '@/components/owner/AiChatsTab';
 import MasterWalletTab from '@/components/owner/MasterWalletTab';
 import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
+import EventsTab from '@/components/owner/EventsTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
-// DIRECT FLAT SIDEBAR TABS (Bina dropdown, bina emoji)
-const SIDEBAR_TABS = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'manage_users', label: 'Manage Users' },
-  { id: 'host_apps', label: 'App Staff' },
-  { id: 'manage_rooms', label: 'Manage Rooms' },
-  { id: 'themes', label: 'Themes' },
-  { id: 'special_ids', label: 'Special ID / Tags' },
-  { id: 'gift_catalog', label: 'Gift Catalog' },
-  { id: 'wallet', label: 'Master Wallet' },
-  { id: 'seller_center', label: 'Seller Center' },
-  { id: 'revenue', label: 'Bean Revenue' },
-  { id: 'events', label: 'Events' },
-  { id: 'banners', label: 'Banners' },
-  { id: 'feedback', label: 'User Feedback' },
-  { id: 'ai_chats', label: 'AI Chats' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'bans', label: 'ID Ban' },
-  { id: 'tickets', label: 'Private Chat' },
-  { id: 'official_msg', label: 'Official Msg' },
-  { id: 'analytics', label: 'Analytics' },
-  { id: 'agency', label: 'Agency Mgmt' },
-  { id: 'game_wild_party', label: 'Wild Party' },
-  { id: 'game_dragon_battle', label: 'Dragon Battle' },
-  { id: 'system', label: 'System' },
-];
+// SIDEBAR ACCORDION COMPONENT
+// ==============================================================
+const SidebarCategory = ({ icon, title, items, activeItem, setActiveItem, setIsSidebarOpen }: any) => {
+  const hasActiveChild = items.some((item: any) => item.id === activeItem);
+  const [isExpanded, setIsExpanded] = useState(hasActiveChild);
+
+  return (
+    <div className="mb-2">
+      <div
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="flex items-center gap-3 px-6 py-2 text-[14px] font-bold text-white hover:bg-white/5 cursor-pointer transition-colors"
+      >
+        <span className="text-[16px] drop-shadow-md">{icon}</span>
+        <span>{title}</span>
+        <ChevronDown className={`w-4 h-4 ml-auto opacity-70 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+      </div>
+
+      {isExpanded && (
+        <div className="flex flex-col mt-1">
+          {items.map((item: any) => (
+            <button
+              key={item.id}
+              onClick={() => {
+                setActiveItem(item.id);
+              }}
+              className={`flex items-center gap-3 px-6 py-2.5 pl-[52px] text-[13px] font-bold transition-colors w-full text-left
+                ${
+                  activeItem === item.id
+                    ? 'text-white bg-[#197477]/25 border-l-[3px] border-[#42b8ae]'
+                    : 'text-gray-300 hover:text-white hover:bg-white/5 border-l-[3px] border-transparent'
+                }
+              `}
+            >
+              <span className="text-[14px] drop-shadow-sm">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Existing owner-management APIs still use their legacy owner-key contract.
 // This key does not authenticate the Owner Panel or authorize private-message monitoring.
@@ -335,8 +356,6 @@ export default function StaffPanel() {
           setIsLoggedIn(true);
         }
       } catch (error) {
-        // Keep the saved token on transient network/server failures. Only clear
-        // it when the server explicitly confirms that the token is invalid.
         if (error instanceof Error && error.message === 'Owner session expired') {
           localStorage.removeItem('zyora_owner_panel_session_v2');
         }
@@ -357,6 +376,7 @@ export default function StaffPanel() {
   };
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   const [inviteBindRows, setInviteBindRows] = useState<any[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -1200,7 +1220,7 @@ export default function StaffPanel() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#121926]">
+      <div className="min-h-screen flex items-center justify-center bg-[#1a1c29]">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-white"></div>
       </div>
     );
@@ -1212,30 +1232,123 @@ export default function StaffPanel() {
 
   return (
     <div className="flex h-screen bg-[#f5f6f8] font-sans overflow-hidden">
-      {/* Direct Flat Sidebar - Exact Screenshot Style, Bina Emoji */}
-      <aside className="zyora-owner-sidebar fixed inset-y-0 left-0 z-50 w-[260px] bg-[#121926] flex flex-col flex-shrink-0 h-full overflow-y-auto border-r border-[#1e293b] translate-x-0">
-        <div className="px-5 pt-5 pb-4">
-          <h1 className="text-white text-[15px] font-bold tracking-tight">Zyora Admin</h1>
+      <aside className="zyora-owner-sidebar fixed inset-y-0 left-0 z-50 w-[260px] bg-[#1a1c29] flex flex-col flex-shrink-0 h-full overflow-y-auto border-r border-[#2a2d3e] translate-x-0">
+        <div className="p-6 pb-4 flex items-center justify-between">
+          <div>
+            <h1 className="text-white text-[19px] font-extrabold tracking-wide drop-shadow-md">Zyora App</h1>
+            <p className="text-[10px] text-gray-300 font-bold tracking-widest mt-0.5">ADMINISTRATION</p>
+          </div>
         </div>
 
-        <nav className="flex-1 px-3 pb-6 space-y-0.5">
-          {SIDEBAR_TABS.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`block w-full text-left px-3 py-2 rounded-md text-[13px] font-medium transition-colors ${
-                  isActive
-                    ? 'bg-white/10 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        <nav className="flex-1 mt-2 space-y-1 pb-6">
+          <div
+            className="flex items-center gap-3 px-6 py-3 text-[14px] font-bold text-white hover:bg-white/5 cursor-pointer transition-colors"
+            onClick={() => setActiveTab('dashboard')}
+          >
+            <span className="text-[16px] drop-shadow-md">🏠</span>
+            <span>Dashboard</span>
+          </div>
+
+          <SidebarCategory
+            icon="👥"
+            title="User Center"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'manage_users', label: 'Manage Users', icon: '👤' },
+              { id: 'host_apps', label: 'App Staff', icon: '📝' },
+            ]}
+          />
+          <SidebarCategory
+            icon="🎙️"
+            title="Live Rooms"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[{ id: 'manage_rooms', label: 'Manage Rooms', icon: '📻' }]}
+          />
+          <SidebarCategory
+            icon="🛒"
+            title="Store"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'themes', label: 'Themes', icon: '🎨' },
+              { id: 'special_ids', label: 'Special ID / Tags', icon: '💎' },
+              { id: 'gift_catalog', label: 'Gift Catalog', icon: '🎁' },
+            ]}
+          />
+          <SidebarCategory
+            icon="💰"
+            title="Economy"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'wallet', label: 'Master Wallet', icon: '💳' },
+              { id: 'seller_center', label: 'Seller Center', icon: '🛒' },
+              { id: 'revenue', label: 'Bean Revenue', icon: '📈' },
+            ]}
+          />
+          <SidebarCategory
+            icon="📁"
+            title="Content"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'events', label: 'Events', icon: '🎪' },
+              { id: 'banners', label: 'Banners', icon: '🖼️' },
+            ]}
+          />
+          <SidebarCategory
+            icon="🛡️"
+            title="Moderation"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'feedback', label: 'User Feedback', icon: '💬' },
+              { id: 'ai_chats', label: 'AI Chats', icon: '🤖' },
+              { id: 'reports', label: 'Reports', icon: '🚫' },
+              { id: 'bans', label: 'ID Ban', icon: '⛔' },
+              { id: 'tickets', label: 'Private Chat', icon: '🎫' },
+              { id: 'official_msg', label: 'Official Msg', icon: '📢' },
+            ]}
+          />
+          <SidebarCategory
+            icon="⚙️"
+            title="Platform"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'analytics', label: 'Analytics', icon: '📊' },
+              { id: 'agency', label: 'Agency Mgmt', icon: '🏢' },
+            ]}
+          />
+
+          <SidebarCategory
+            icon="🎮"
+            title="Game Management"
+            activeItem={activeTab}
+            setActiveItem={setActiveTab}
+            setIsSidebarOpen={setIsSidebarOpen}
+            items={[
+              { id: 'game_wild_party', label: 'Wild Party', icon: '🦁' },
+              { id: 'game_dragon_battle', label: 'Dragon Battle', icon: '🐉' },
+            ]}
+          />
+
+          <div
+            className="flex items-center gap-3 px-6 py-3 text-[14px] font-bold text-white hover:bg-white/5 cursor-pointer transition-colors mt-2"
+            onClick={() => setActiveTab('system')}
+          >
+            <span className="text-[16px] drop-shadow-md">🛠️</span>
+            <span>System</span>
+          </div>
         </nav>
       </aside>
 
@@ -1272,6 +1385,17 @@ export default function StaffPanel() {
             paginatedUsers={paginatedUsers}
             filteredUsers={filteredUsers}
             ownerUserImageUrl={ownerUserImageUrl}
+          />
+        )}
+
+        {activeTab === 'host_apps' && (
+          <AppStaffTab
+            users={users}
+            loadingUsers={loadingUsers}
+            searchQuery={searchQuery}
+            handleSearchQueryChange={handleSearchQueryChange}
+            usersPage={usersPage}
+            setUsersPage={setUsersPage}
           />
         )}
 
@@ -1329,6 +1453,17 @@ export default function StaffPanel() {
           </div>
         )}
 
+        {activeTab === 'tickets' && (
+          <PrivateChatTab
+            privateMessages={privateMessages}
+            loadingPrivateMessages={loadingPrivateMessages}
+          />
+        )}
+
+        {activeTab === 'ai_chats' && (
+          <AiChatsTab supportChats={supportChats} daisyEnabled={daisyEnabled} />
+        )}
+
         {activeTab === 'wallet' && (
           <MasterWalletTab
             masterWalletHistory={masterWalletHistory}
@@ -1347,6 +1482,14 @@ export default function StaffPanel() {
         {activeTab === 'feedback' && <FeedbackTab feedbacks={feedbacks} />}
 
         {activeTab === 'official_msg' && <OfficialMsgTab officialHistory={officialHistory} />}
+
+        {activeTab === 'events' && (
+          <EventsTab
+            inviteBindRows={inviteBindRows}
+            setInviteBindRows={setInviteBindRows}
+            isLoggedIn={isLoggedIn}
+          />
+        )}
 
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
@@ -1387,3 +1530,4 @@ export default function StaffPanel() {
     </div>
   );
 }
+
