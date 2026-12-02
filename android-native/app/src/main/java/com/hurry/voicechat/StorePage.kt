@@ -1770,8 +1770,9 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
             delay((nextExpiry - now).coerceAtLeast(1L))
         }
     }
-    LaunchedEffect(storeUserId) {
-        if (storeUserId.isBlank()) return@LaunchedEffect
+    // Reload the authoritative inventory whenever the user changes Store/Bag category.
+    LaunchedEffect(storeUserId, storeInventoryUserId, currentView, activeTab) {
+        if (storeUserId.isBlank() || storeInventoryUserId.isBlank()) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching {
                 val encoded = URLEncoder.encode(storeInventoryUserId, "UTF-8")
@@ -1810,6 +1811,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 Triple(serverCoins.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), arr.toString(), Pair(equipped,expiries))
             }.onSuccess { result ->
                 serverInventory = JSONArray(result.second)
+                writeNativeStoreInventoryCache(appContext, storeInventoryUserId, serverInventory)
                 balance = result.first
                 // When Bag opens, land on the category containing the newest
                 // owned item instead of always showing an unrelated empty tab.
@@ -2262,6 +2264,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                             val bought = json.optJSONObject("item")
                                                             if (!ownedIds.contains(item.id)) ownedIds.add(item.id)
                                                             if (bought != null) {
+                                                                upsertNativeStoreCachedItem(appContext, storeInventoryUserId, bought)
                                                                 val expiry = bought.optLong("expiresAt")
                                                                 if (expiry > 0L) expiryById[item.id] = expiry else expiryById.remove(item.id)
                                                                 val refreshedInventory = JSONArray()
