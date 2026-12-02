@@ -161,7 +161,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 connection.useCaches = false
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
-                connection.setRequestProperty("Accept", "application/xml")
+                connection.setRequestProperty("Accept", "application/json")
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                 try {
                     if (connection.responseCode !in 200..299) null else {
