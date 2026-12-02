@@ -1340,7 +1340,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
             }.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }.distinctBy { it.accountId }
         }.getOrDefault(emptyList()))
     }
-    var onlineById by remember { mutableStateOf>(emptyMap()) }
+    var onlineById by remember { mutableStateOf(emptyMap<String, Boolean>()) }
     var loaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
