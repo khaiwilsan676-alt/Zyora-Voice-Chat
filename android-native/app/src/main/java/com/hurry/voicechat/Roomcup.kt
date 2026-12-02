@@ -55,7 +55,7 @@ private fun roomCupAvatarUrl(image: String): String {
     return when {
         value.isBlank() || value == "null" || value == "undefined" -> "https://zyora-server-emo9.onrender.com/default-avatar.png"
         value.startsWith("http://", true) || value.startsWith("https://", true) ->
-            value.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
+            value.replace(Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
         value.startsWith("data:image/", true) -> value
         value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
         else -> "https://zyora-server-emo9.onrender.com/$value"
