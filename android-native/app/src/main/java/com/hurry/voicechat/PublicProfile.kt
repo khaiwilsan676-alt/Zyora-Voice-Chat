@@ -224,9 +224,17 @@ fun PublicProfileScreen(
                 }
             }
         }
+        val giftsListener = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            val recipientIds = payload.optJSONArray("recipientAliases")
+            val matches = targetPresenceIds.contains(payload.optString("recipientId")) ||
+                (0 until (recipientIds?.length() ?: 0)).any { targetPresenceIds.contains(recipientIds?.optString(it).orEmpty()) }
+            if (matches) mainHandler.post { profileRefreshTick++ }
+        }
         presenceSocket.on("user_room_status", statusListener)
         presenceSocket.on("user_room_status_updated", statusListener)
         presenceSocket.on("avatar_frame_updated", frameListener)
+        presenceSocket.on("profile_gifts_updated", giftsListener)
         presenceSocket.on(Socket.EVENT_CONNECT) {
             presenceSocket.emit("user_room_status_request", JSONObject().put("userId", targetPresenceId).put("accountId", targetPresenceId))
             presenceSocket.emit("watch_avatar_frame", JSONObject().put("userId", targetPresenceId))
@@ -236,6 +244,7 @@ fun PublicProfileScreen(
             presenceSocket.off("user_room_status", statusListener)
             presenceSocket.off("user_room_status_updated", statusListener)
             presenceSocket.off("avatar_frame_updated", frameListener)
+            presenceSocket.off("profile_gifts_updated", giftsListener)
             presenceSocket.disconnect()
             presenceSocket.close()
         }
@@ -530,7 +539,8 @@ fun PublicProfileScreen(
             // receivedGifts is an array, not a scalar profile string.
             // Preserve the server's array (including an empty array) so stale
             // cached gifts cannot reappear after a user has no received gifts.
-            if (latest.has("receivedGifts") && !merged.has("receivedGifts")) {
+            if (latest.has("receivedGifts")) {
+                // MongoDB is authoritative, including an empty array. Never keep stale device gifts.
                 val serverGifts = latest.opt("receivedGifts")
                 val normalizedGifts = when (serverGifts) {
                     is org.json.JSONArray -> serverGifts
