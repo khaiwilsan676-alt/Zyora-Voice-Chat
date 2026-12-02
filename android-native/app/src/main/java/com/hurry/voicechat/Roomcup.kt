@@ -66,7 +66,7 @@ fun RoomDailyCupTotal(roomId: String, roomSocket: Socket? = null) {
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(30_000)
+            kotlinx.coroutines.delay(5_000)
             refresh++
         }
     }
@@ -142,7 +142,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(30_000); refreshTick++ } }
+    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(5_000); refreshTick++ } }
     DisposableEffect(roomSocket, roomId) {
         val listener = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject
