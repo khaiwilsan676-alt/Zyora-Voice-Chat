@@ -1782,7 +1782,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 if (code !in 200..299) throw IllegalStateException(json.optString("error", "Wallet unavailable"))
                 val owned = mutableListOf<String>(); val equipped = mutableListOf<String>(); val expiries = mutableMapOf<String,Long>()
                 val arr = json.optJSONArray("items") ?: JSONArray()
-                var newestOwnedTab = ""
                 var newestPurchasedAt = Long.MIN_VALUE
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
@@ -1798,7 +1797,6 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                         val purchasedAt = item.optLong("purchasedAt", 0L)
                         if (purchasedAt >= newestPurchasedAt) {
                             newestPurchasedAt = purchasedAt
-                            newestOwnedTab = item.optString("tab")
                         }
                     }
                 }
@@ -1815,7 +1813,7 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 balance = result.first
                 // When Bag opens, land on the category containing the newest
                 // owned item instead of always showing an unrelated empty tab.
-                if (isBag && result.third.first.isNotEmpty()) {
+                if (currentView == "bag" && result.third.first.isNotEmpty()) {
                     val newest = (0 until serverInventory.length())
                         .mapNotNull { serverInventory.optJSONObject(it) }
                         .filter { it.optString("itemId").isNotBlank() && (it.optLong("expiresAt") <= 0L || it.optLong("expiresAt") > System.currentTimeMillis()) }
