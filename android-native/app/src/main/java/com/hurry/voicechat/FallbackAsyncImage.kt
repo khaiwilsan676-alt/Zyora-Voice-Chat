@@ -21,10 +21,19 @@ internal fun resolveZyoraImageUrl(model: Any?): String {
     if (source.isBlank() || source.equals("null", true) || source.equals("undefined", true)) return ""
     if (source.startsWith("data:image/", true) || source.startsWith("data:video/", true)) return source
     if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
-        return source.replace(
-            Regex("^https?://zyora-server(?:-fo65|-emo9)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
-            ZYORA_IMAGE_API_BASE
-        )
+        return source
+            .replace(
+                Regex("^https?://zyora-server(?:-[a-z0-9-]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+                ZYORA_IMAGE_API_BASE
+            )
+            .replace(
+                Regex("^(https?://raw\\.githubusercontent\\.com/khaiwilsan676-alt/)Hurry-Voice-Chat(/main/public/)", RegexOption.IGNORE_CASE),
+                "$1Zyora-Voice-Chat$2"
+            )
+            .replace(
+                Regex("^https?://zyora-voice-chat\\.vercel\\.app/", RegexOption.IGNORE_CASE),
+                "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+            )
     }
     if (source.startsWith("/")) return "$ZYORA_IMAGE_API_BASE$source"
     if (source.startsWith("api/", true) || source.startsWith("uploads/", true)) return "$ZYORA_IMAGE_API_BASE/$source"
