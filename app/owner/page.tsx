@@ -2009,7 +2009,7 @@ export default function StaffPanel() {
           setSelectedManageUser={setSelectedManageUser}
           loadingUsers={loadingUsers}
           searchQuery={searchQuery}
-          handleSearchQueryChange={(value) => handleSearchQueryChange({ target: { value } })}
+          handleSearchQueryChange={handleSearchQueryChange}
           selectedUserStatusFilter={selectedUserStatusFilter}
           setSelectedUserStatusFilter={setSelectedUserStatusFilter}
           selectedRoleFilter={selectedRoleFilter}
