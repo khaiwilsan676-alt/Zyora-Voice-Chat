@@ -357,7 +357,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                                 addToHistory(u.accountId)
                                 onOpenProfile(RoomProfileUser(id=u.id,uid=u.id,accountId=u.accountId,name=u.name,image=u.image,gender=u.gender,country=u.country,flag="",bio=u.bio,coverPhoto=u.coverPhoto.ifBlank { null }))
                             }.padding(vertical = 8.dp),verticalAlignment=Alignment.CenterVertically) {
-                                AsyncImage(model=u.image.ifBlank{"https://zyora-voice-chat.vercel.app/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0xFFE5E7EB)),contentScale=ContentScale.Crop)
+                                FallbackAsyncImage(model=u.image,contentDescription=u.name,modifier=Modifier.size(48.dp).clip(CircleShape).background(Color(0xFFE5E7EB)),contentScale=ContentScale.Crop)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.Center) {
                                     Text(text=u.name,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF111827),maxLines=1,overflow=TextOverflow.Ellipsis)
