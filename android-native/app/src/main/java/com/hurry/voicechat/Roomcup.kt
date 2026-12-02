@@ -64,7 +64,7 @@ fun RoomDailyCupTotal(roomId: String) {
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(30_000)
+            kotlinx.coroutines.delay(2_000)
             refresh++
         }
     }
