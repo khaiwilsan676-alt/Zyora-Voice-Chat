@@ -228,12 +228,7 @@ fun PublicProfileScreen(
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val changedTarget = payload.optString("targetUid").trim()
             if (changedTarget.isNotBlank() && changedTarget in targetPresenceIds) {
-                coroutineScope.launch {
-                    SocialFollowApi.snapshot(context, myFollowIdentity, targetFollowIdentity)?.let { snapshot ->
-                        isFollowing = if (myFollowIdentity == targetFollowIdentity) false else snapshot.isFollowing
-                        followersCount = snapshot.followers
-                    }
-                }
+                mainHandler.post { profileRefreshTick++ }
             }
         }
         val giftsListener = Emitter.Listener { args ->
@@ -421,7 +416,7 @@ fun PublicProfileScreen(
     val followPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
     val myFollowIdentity = followPrefs.getString("accountId", "").orEmpty().ifBlank { followPrefs.getString("uid", "").orEmpty() }
     val targetFollowIdentity = targetUser?.accountId?.takeIf { it.isNotBlank() } ?: targetUser?.uid?.takeIf { it.isNotBlank() } ?: targetUser?.id.orEmpty()
-    LaunchedEffect(myFollowIdentity, targetFollowIdentity) {
+    LaunchedEffect(myFollowIdentity, targetFollowIdentity, profileRefreshTick) {
         if (myFollowIdentity.isNotBlank() && targetFollowIdentity.isNotBlank()) {
             val isOwnProfile = myFollowIdentity == targetFollowIdentity
             SocialFollowApi.snapshot(context, myFollowIdentity, targetFollowIdentity)?.let {
