@@ -188,9 +188,15 @@ private fun resolveChatAvatar(value: String): String {
     if (image.isBlank() || image == "null" || image == "/default-avatar.png") {
         return RAW_MSG + "default-avatar.png"
     }
-    if (image.startsWith("http://") || image.startsWith("https://") ||
-        image.startsWith("data:") || image.startsWith("content:") || image.startsWith("file:")) return image
-    return "https://zyora-server-emo9.onrender.com/" + image.trimStart('/')
+    if (image.startsWith("data:") || image.startsWith("content:") || image.startsWith("file:")) return image
+    val activeApi = "https://zyora-server-emo9.onrender.com"
+    if (image.startsWith("http://") || image.startsWith("https://")) {
+        return image.replace(
+            Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+            activeApi
+        )
+    }
+    return "$activeApi/" + image.trimStart('/')
 }
 
 /** Fetch the canonical, latest profile independently of the cached conversation preview. */
@@ -763,8 +769,8 @@ private fun MessageRow(chat: MessagePreview, onClick: () -> Unit, onJoinRoom: (S
             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
             indication = null
         ) { onOpenProfile(RoomProfileUser(id = chat.uid, uid = chat.uid, accountId = chat.uid, name = chat.name, image = chat.image)) }) {
-            AsyncImage(
-                model = resolveChatAvatar(chat.image.ifBlank { RAW_MSG + "default-avatar.png" }), contentDescription = chat.name,
+            FallbackAsyncImage(
+                model = resolveChatAvatar(chat.image), contentDescription = chat.name,
                 modifier = Modifier
                     .size(56.dp)
                     // Conditional border (Agar official nahi hai, tabhi border apply hoga)
