@@ -597,41 +597,6 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
         Modifier
             .fillMaxSize()
             .background(Color(0xFF1A0204))
-            .pointerInput(tab, period) {
-                var horizontalDistance = 0f
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        if (horizontalDistance <= -72f) {
-                            val periodIndex = periods.indexOfFirst { it.first == period }
-                            if (periodIndex < periods.lastIndex) {
-                                period = periods[periodIndex + 1].first
-                            } else {
-                                val tabIndex = tabs.indexOfFirst { it.first == tab }
-                                if (tabIndex < tabs.lastIndex) {
-                                    tab = tabs[tabIndex + 1].first
-                                    period = "daily"
-                                }
-                            }
-                        } else if (horizontalDistance >= 72f) {
-                            val periodIndex = periods.indexOfFirst { it.first == period }
-                            if (periodIndex > 0) {
-                                period = periods[periodIndex - 1].first
-                            } else {
-                                val tabIndex = tabs.indexOfFirst { it.first == tab }
-                                if (tabIndex > 0) {
-                                    tab = tabs[tabIndex - 1].first
-                                    period = "daily"
-                                }
-                            }
-                        }
-                        horizontalDistance = 0f
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        horizontalDistance += dragAmount
-                        change.consume()
-                    }
-                )
-            }
     ) {
         Box(Modifier.fillMaxWidth().height(screenHeight * 0.60f).align(Alignment.TopCenter)) {
             AsyncImage(
@@ -742,7 +707,56 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 }
             }
 
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=0.dp),verticalArrangement=Arrangement.spacedBy(0.dp)) {
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    // Keep horizontal paging on the ranking content only. The parent
+                    // container used to consume drags before header/tab controls could
+                    // receive them, making the swipe feel unreliable.
+                    .pointerInput(tab, period) {
+                        var horizontalDistance = 0f
+                        val swipeThreshold = 72.dp.toPx()
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                when {
+                                    horizontalDistance <= -swipeThreshold -> {
+                                        val periodIndex = periods.indexOfFirst { it.first == period }
+                                        if (periodIndex in 0 until periods.lastIndex) {
+                                            period = periods[periodIndex + 1].first
+                                        } else {
+                                            val tabIndex = tabs.indexOfFirst { it.first == tab }
+                                            if (tabIndex in 0 until tabs.lastIndex) {
+                                                tab = tabs[tabIndex + 1].first
+                                                period = "daily"
+                                            }
+                                        }
+                                    }
+                                    horizontalDistance >= swipeThreshold -> {
+                                        val periodIndex = periods.indexOfFirst { it.first == period }
+                                        if (periodIndex > 0) {
+                                            period = periods[periodIndex - 1].first
+                                        } else {
+                                            val tabIndex = tabs.indexOfFirst { it.first == tab }
+                                            if (tabIndex > 0) {
+                                                tab = tabs[tabIndex - 1].first
+                                                period = "daily"
+                                            }
+                                        }
+                                    }
+                                }
+                                horizontalDistance = 0f
+                            },
+                            onDragCancel = { horizontalDistance = 0f },
+                            onHorizontalDrag = { change, dragAmount ->
+                                horizontalDistance += dragAmount
+                                change.consume()
+                            }
+                        )
+                    },
+                contentPadding = PaddingValues(bottom = 0.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
                 // Podium Section
                 item {
                     Column(Modifier.fillMaxWidth().padding(top=18.dp, bottom=0.dp),horizontalAlignment=Alignment.CenterHorizontally) {
