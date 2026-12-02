@@ -422,9 +422,12 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000
             readTimeout = 12000
+            useCaches = false
+            setRequestProperty("Cache-Control", "no-cache, no-store")
+            setRequestProperty("Pragma", "no-cache")
         }
         try {
             if (connection.responseCode !in 200..299) return@withContext ZyoraLeaderboardData(emptyList(), 0L)
@@ -548,7 +551,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         .putLong("ends_${tab}_${period}", latest.endsAt).apply()
                 }
             }
-            delay(10000)
+            delay(2000)
         }
     }
     LaunchedEffect(Unit) {
