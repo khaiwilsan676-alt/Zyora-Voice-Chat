@@ -1140,13 +1140,24 @@ fun RoomListCard(
     // Resolve the image URL once per room identity instead of rebuilding it on
     // every scroll-driven recomposition.
     val roomImageModel = remember(room.image) {
-        if (room.image.startsWith("http")) room.image
-        else if (room.image.isBlank() ||
-            room.image.equals("undefined", ignoreCase = true) ||
-            room.image.equals("null", ignoreCase = true) ||
-            room.image.endsWith("/default-avatar.png") ||
-            room.image.equals("default-avatar.png", ignoreCase = true)) ""
-        else RAW + room.image.trimStart('/')
+        val rawImage = room.image.trim()
+        val activeRoomApi = "https://zyora-server-emo9.onrender.com"
+        when {
+            rawImage.isBlank() ||
+                rawImage.equals("undefined", ignoreCase = true) ||
+                rawImage.equals("null", ignoreCase = true) ||
+                rawImage.equals("/default-avatar.png", ignoreCase = true) ||
+                rawImage.equals("default-avatar.png", ignoreCase = true) ||
+                rawImage.endsWith("/default-avatar.png", ignoreCase = true) -> ""
+            rawImage.startsWith("http://", ignoreCase = true) ||
+                rawImage.startsWith("https://", ignoreCase = true) -> rawImage
+            rawImage.startsWith("data:image/", ignoreCase = true) -> rawImage
+            rawImage.startsWith("/") ||
+                listOf("api/", "uploads/", "storage/", "room-images/", "profile-images/", "images/")
+                    .any { rawImage.startsWith(it, ignoreCase = true) } ->
+                "$activeRoomApi/${rawImage.trimStart('/')}"
+            else -> RAW + rawImage.trimStart('/')
+        }
     }
 
     Column(modifier.fillMaxWidth().clickable(
