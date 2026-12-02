@@ -409,6 +409,18 @@ fun PublicProfileScreen(
     LaunchedEffect(targetUser?.uid, targetUser?.id, targetUser?.accountId, profileCacheKey, profileRefreshTick) {
         // Always fetch the latest public profile from the main server on open and every 15 seconds.
         val remote = ProfilePersistence.load(targetUser)
+        // Restore membership from MongoDB even if the public profile family fields were deleted.
+        if (!isOtherUser) runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
+            if (myFamily.id.isNotBlank()) {
+                ownFamilyCode = myFamily.id; ownFamilyName = myFamily.name; ownFamilyImage = myFamily.image
+                ownFamilyCreatorId = myFamily.ownerAccountId.ifBlank { currentUserId }
+                ownFamilyMemberCount = myFamily.members.size; hasOwnFamily = true
+                familyPrefs.edit().putBoolean("familyCreated", true).putString("familyCode", myFamily.id)
+                    .putString("familyId", myFamily.id).putString("familyName", myFamily.name)
+                    .putString("familyImage", myFamily.image).putString("familyCreatorId", myFamily.ownerAccountId)
+                    .putString("familyAnnouncement", myFamily.announcement).apply()
+            }
+        }
         // Republish families created by older app builds only during a real
         // server refresh, never on every cache-first profile open.
         if (remote != null && !isOtherUser && familyPrefs.getBoolean("familyCreated", false) && remote.optBoolean("familyCreated", false) != true) {
