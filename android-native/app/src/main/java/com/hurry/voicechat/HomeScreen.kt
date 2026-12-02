@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 // ═══════════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════════
-private const val RAW = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val RAW = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 private const val HONOUR_BG  = RAW + "IMG_20260912_144404.png"
 private const val CHARM_BG   = RAW + "IMG_20260912_144324.png"
 private const val ROOM_BG    = RAW + "IMG_20260912_144347.png"
@@ -612,7 +612,7 @@ fun HomeScreen(
                                     val row = rows.optJSONObject(index)
                                     val image = row?.optString("image", "").orEmpty().trim()
                                     if (image.isBlank() || image == "null" || image == "undefined") ""
-                                    else resolveZyoraImageUrl(if (image.startsWith("http", true)) image else RAW + image.removePrefix("/"))
+                                    else if (image.startsWith("http", true)) image else RAW + image.removePrefix("/")
                                 }
                                 // Rank 1 stays centred; rank 2 left; rank 3 right.
                                 listOf(rankedAvatars[1], rankedAvatars[0], rankedAvatars[2])
@@ -1140,7 +1140,7 @@ fun RoomListCard(
     // Resolve the image URL once per room identity instead of rebuilding it on
     // every scroll-driven recomposition.
     val roomImageModel = remember(room.image) {
-        if (room.image.startsWith("http")) resolveZyoraImageUrl(room.image)
+        if (room.image.startsWith("http")) room.image
         else if (room.image.isBlank() ||
             room.image.equals("undefined", ignoreCase = true) ||
             room.image.equals("null", ignoreCase = true) ||
