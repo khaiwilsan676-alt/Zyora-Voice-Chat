@@ -34,9 +34,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private fun roomCupAvatarUrl(image: String): String =
-    resolveZyoraImageUrl(image).ifBlank { ZYORA_DEFAULT_AVATAR_URL }
-
 private data class CupEntry(val id:String,val name:String,val image:String,val gender:String,val level:Int,val coins:Long,val rank:Int)
 
 private fun formatCupCoins(value: Long): String {
@@ -51,41 +48,69 @@ private fun formatCupCoins(value: Long): String {
 
 /** Room Cup API returns actual coin units; use the same K/M/B scale as gift totals. */
 private fun formatRoomCupTotal(value: Long): String = formatCupCoins(value)
-private data class RoomCupData(val totalRoomCoins: Long, val entries: List<CupEntry>, val currentUser: CupEntry?)
+private data class RoomCupXmlData(val totalRoomCoins: Long, val entries: List<CupEntry>, val currentUser: CupEntry?)
 
-private fun parseRoomCupJson(json: String): RoomCupData {
-    val root = JSONObject(json)
-    val total = root.optLong("totalRoomCoins", root.optLong("total", 0L))
-    val rows = root.optJSONArray("leaderboard") ?: root.optJSONArray("entries") ?: root.optJSONArray("users") ?: org.json.JSONArray()
+private fun roomCupAvatarUrl(image: String): String {
+    val value = image.trim()
+    return when {
+        value.isBlank() || value == "null" || value == "undefined" -> "https://zyora-server-emo9.onrender.com/default-avatar.png"
+        value.startsWith("http://", true) || value.startsWith("https://", true) ->
+            value.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
+        value.startsWith("data:image/", true) -> value
+        value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
+        else -> "https://zyora-server-emo9.onrender.com/$value"
+    }
+}
+
+private fun parseRoomCupXml(xml: String): RoomCupXmlData {
+    val parser = android.util.Xml.newPullParser()
+    parser.setInput(java.io.StringReader(xml))
+    var total = 0L
     val entries = mutableListOf<CupEntry>()
     var currentUser: CupEntry? = null
-    for (index in 0 until rows.length()) {
-        val item = rows.optJSONObject(index) ?: continue
-        val entry = CupEntry(
-            id = item.optString("id", item.optString("userId", item.optString("accountId", ""))),
-            name = item.optString("name", "User").ifBlank { "User" },
-            image = item.optString("image", item.optString("avatar", item.optString("dp", ""))),
-            gender = item.optString("gender", ""),
-            level = item.optInt("level", 1).coerceAtLeast(1),
-            coins = item.optLong("coins", item.optLong("amount", 0L)),
-            rank = item.optInt("rank", index + 1)
-        )
-        if (item.optBoolean("currentUser", false)) currentUser = entry else entries.add(entry)
+    var inCurrentUser = false
+    var id = ""
+    var name = "User"
+    var image = ""
+    var gender = ""
+    var level = 1
+    var coins = 0L
+    var rank = 0
+    val value = StringBuilder()
+    var event = parser.eventType
+    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+        when (event) {
+            org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                when (parser.name) {
+                    "roomCup" -> total = parser.getAttributeValue(null, "totalRoomCoins")?.toLongOrNull() ?: 0L
+                    "currentUser" -> inCurrentUser = true
+                    "entry" -> { id = ""; name = "User"; image = ""; gender = ""; level = 1; coins = 0L; rank = 0 }
+                }
+                value.setLength(0)
+            }
+            org.xmlpull.v1.XmlPullParser.TEXT -> value.append(parser.text)
+            org.xmlpull.v1.XmlPullParser.END_TAG -> {
+                when (parser.name) {
+                    "id" -> id = value.toString()
+                    "name" -> name = value.toString().ifBlank { "User" }
+                    "image" -> image = value.toString()
+                    "gender" -> gender = value.toString()
+                    "level" -> level = value.toString().toIntOrNull()?.coerceAtLeast(1) ?: 1
+                    "coins" -> coins = value.toString().toLongOrNull() ?: 0L
+                    "rank" -> rank = value.toString().toIntOrNull() ?: 0
+                    "entry" -> {
+                        val entry = CupEntry(id, name, image, gender, level, coins, rank)
+                        if (inCurrentUser) currentUser = entry else entries.add(entry)
+                    }
+                    "currentUser" -> inCurrentUser = false
+                }
+            }
+        }
+        event = parser.next()
     }
-    val current = root.optJSONObject("currentUser")
-    if (current != null) {
-        currentUser = CupEntry(
-            id = current.optString("id", current.optString("userId", current.optString("accountId", ""))),
-            name = current.optString("name", "User").ifBlank { "User" },
-            image = current.optString("image", current.optString("avatar", current.optString("dp", ""))),
-            gender = current.optString("gender", ""),
-            level = current.optInt("level", 1).coerceAtLeast(1),
-            coins = current.optLong("coins", current.optLong("amount", 0L)),
-            rank = current.optInt("rank", 0)
-        )
-    }
-    return RoomCupData(total.coerceAtLeast(0L), entries, currentUser)
+    return RoomCupXmlData(total.coerceAtLeast(0L), entries, currentUser)
 }
+
 
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
@@ -96,20 +121,20 @@ fun RoomDailyCupTotal(roomId: String) {
             val latest = withContext(Dispatchers.IO) {
                 runCatching {
                     val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                    val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                    val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                     connection.connectTimeout = 15_000
                     connection.readTimeout = 15_000
                     connection.useCaches = false
                     connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                     connection.setRequestProperty("Pragma", "no-cache")
-                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("Accept", "application/xml")
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                     try {
                         val status = connection.responseCode
                         if (status !in 200..299) null
                         else {
-                            val json = connection.inputStream.bufferedReader().use { it.readText() }
-                            parseRoomCupJson(json).totalRoomCoins
+                            val xml = connection.inputStream.bufferedReader().use { it.readText() }
+                            parseRoomCupXml(xml).totalRoomCoins
                         }
                     } finally {
                         connection.disconnect()
@@ -153,18 +178,18 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             val data = withContext(Dispatchers.IO) { runCatching {
                 val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
                 val encodedUser = java.net.URLEncoder.encode(userId, "UTF-8")
-                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&format=xml&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 20_000
                 connection.useCaches = false
                 connection.setRequestProperty("Cache-Control", "no-cache, no-store")
                 connection.setRequestProperty("Pragma", "no-cache")
-                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty("Accept", "application/xml")
                     connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
                 try {
                     if (connection.responseCode !in 200..299) null else {
-                        val json = connection.inputStream.bufferedReader().use { it.readText() }
-                        val parsed = parseRoomCupJson(json)
+                        val xml = connection.inputStream.bufferedReader().use { it.readText() }
+                        val parsed = parseRoomCupXml(xml)
                         parsed.entries to parsed.currentUser
                     }
                 } finally {
@@ -245,7 +270,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(visibleUsers,key={_,u->u.accountId}) { _,u ->
                         Row(Modifier.fillMaxWidth().clickable { onOpenProfile(u) }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                            FallbackAsyncImage(model=roomCupAvatarUrl(u.image),contentDescription=u.name,modifier=Modifier.size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                            AsyncImage(model=u.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp)) {
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                                     Text(u.name.ifBlank{"User"},color=Color.White,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -298,7 +323,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                 2->AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261117_190658.jpg",contentDescription="Rank 3",modifier=Modifier.size(25.dp),contentScale=ContentScale.Fit)
                                 else->Text("${index+1}",Modifier.width(25.dp),color=Color.White,fontSize=14.sp,textAlign=TextAlign.Center)
                             }
-                            FallbackAsyncImage(model=roomCupAvatarUrl(e.image),contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                            AsyncImage(model=roomCupAvatarUrl(e.image),contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -335,7 +360,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                         Text(if(myRank>0) "$myRank" else "-",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(28.dp).padding(end=12.dp))
                     }
                     
-                    FallbackAsyncImage(model=roomCupAvatarUrl(mine?.image?.takeIf { it.isNotBlank() } ?: userImage),contentDescription=mine?.name ?: userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                    AsyncImage(model=roomCupAvatarUrl(mine?.image?.takeIf { it.isNotBlank() } ?: userImage),contentDescription=mine?.name ?: userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                     
                     Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         Text(mine?.name?.takeIf { it.isNotBlank() } ?: userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
