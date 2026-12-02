@@ -27,8 +27,8 @@ private fun normalizeZyoraAvatarSource(raw: String): String {
             activeApi
         )
     }
-    if (source.startsWith("/api/", true)) return "$activeApi$source"
-    return source
+    if (source.startsWith("/")) return "$activeApi$source"
+    return "$activeApi/${source.trimStart('/')}"
 }
 
 @Composable
