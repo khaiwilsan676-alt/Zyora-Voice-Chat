@@ -628,7 +628,7 @@ fun HomeScreen(
                                         image.isBlank() -> ""
                                         image.startsWith("data:image/", true) -> image
                                         image.startsWith("http://", true) || image.startsWith("https://", true) ->
-                                            image.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
+                                            image.replace(Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
                                         image.startsWith("/") || listOf("api/", "uploads/", "storage/", "profile-images/", "images/").any { image.startsWith(it, true) } ->
                                             "https://zyora-server-emo9.onrender.com/" + image.trimStart('/')
                                         else -> RAW + image.trimStart('/')
