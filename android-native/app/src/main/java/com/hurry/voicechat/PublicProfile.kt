@@ -252,12 +252,25 @@ fun PublicProfileScreen(
         }
     }
 
-    val profileAsset: (String) -> String = { path ->
-        if (path.isBlank()) ""
-        else if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:") || path.startsWith("content:") || path.startsWith("file:")) path
-        else {
-            val cleanPath = path.trimStart('/').removePrefix("public/")
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$cleanPath"
+    val profileAsset: (String) -> String = { rawPath ->
+        val path = rawPath.trim()
+        val currentApi = "https://zyora-server-emo9.onrender.com"
+        when {
+            path.isBlank() || path == "null" || path == "undefined" -> ""
+            path.startsWith("data:", true) || path.startsWith("content:", true) || path.startsWith("file:", true) -> path
+            path.startsWith("http://", true) || path.startsWith("https://", true) -> {
+                // Old profile records can still contain a retired Render hostname.
+                path.replace(
+                    Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+                    currentApi
+                )
+            }
+            path.startsWith("/api/", true) -> "$currentApi$path"
+            path.startsWith("/") && (path.contains("profile-image", true) || path.contains("rooms/image", true)) -> "$currentApi$path"
+            else -> {
+                val cleanPath = path.trimStart('/').removePrefix("public/")
+                "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$cleanPath"
+            }
         }
     }
 
@@ -2199,7 +2212,7 @@ fun PublicProfile(
                 db.saveProfile(key, JSONObject().put("visitors", next))
                 runCatching {
                     val payload = JSONObject().put("viewerId", visitorIdentity).put("profileId", viewedProfileIdentity)
-                    val connection = (URL("https://zyora-server-xhfp.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
+                    val connection = (URL("https://zyora-server-emo9.onrender.com/api/profile-visitors").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"; connectTimeout = 10000; readTimeout = 10000; doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     }
