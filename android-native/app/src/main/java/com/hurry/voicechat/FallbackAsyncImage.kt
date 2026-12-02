@@ -15,6 +15,22 @@ import coil3.compose.AsyncImagePainter
  */
 const val ZYORA_DEFAULT_AVATAR_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png"
 
+/** Redirect persisted avatar URLs from retired Render deployments to the active Zyora API. */
+private fun normalizeZyoraAvatarSource(raw: String): String {
+    val source = raw.trim()
+    if (source.isBlank() || source.equals("null", true) || source.equals("undefined", true)) return ""
+    if (source.startsWith("data:", true) || source.startsWith("content:", true) || source.startsWith("file:", true)) return source
+    val activeApi = "https://zyora-server-emo9.onrender.com"
+    if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
+        return source.replace(
+            Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE),
+            activeApi
+        )
+    }
+    if (source.startsWith("/api/", true)) return "$activeApi$source"
+    return source
+}
+
 @Composable
 fun FallbackAsyncImage(
     model: Any?,
@@ -22,7 +38,7 @@ fun FallbackAsyncImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    val source = model?.toString()?.trim().orEmpty()
+    val source = model?.toString()?.let(::normalizeZyoraAvatarSource).orEmpty()
     val validSource = source.isNotEmpty() &&
         !source.equals("null", ignoreCase = true) &&
         !source.equals("undefined", ignoreCase = true) &&
@@ -32,7 +48,7 @@ fun FallbackAsyncImage(
 
     // Never cover an assigned DP with the fallback while its image is loading.
     val painter = rememberAsyncImagePainter(
-        model = if (validSource) model else ZYORA_DEFAULT_AVATAR_URL
+        model = if (validSource) source else ZYORA_DEFAULT_AVATAR_URL
     )
     val painterState by painter.state.collectAsState()
     val fallbackPainter = rememberAsyncImagePainter(model = ZYORA_DEFAULT_AVATAR_URL)
