@@ -4,47 +4,39 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.PlatformContext
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
-import java.io.File
+import okio.Path.Companion.toPath
 
 /**
- * Zyora does not retain local snapshots or disk caches between launches.
- * Only cache-only preferences are cleared; authentication and user data stores
- * are deliberately left untouched.
+ * Shared image loader for the native app.
+ * Reuses room avatars, banners and room backgrounds between screens and room re-entry,
+ * reducing repeated network downloads, decode work and scrolling stutter.
+ *
+ * Total disk cache capacity: 40 GiB (four 10 GiB cache tiers).
+ * Coil manages this as one LRU cache, evicting older entries when the limit is reached.
  */
 class ZyoraApplication : Application(), SingletonImageLoader.Factory {
-    override fun onCreate() {
-        super.onCreate()
-        clearLocalCaches()
-    }
-
-    private fun clearLocalCaches() {
-        // Remove downloaded images, stickers, temporary audio/video and other cache files.
-        runCatching {
-            cacheDir.listFiles()?.forEach { file ->
-                if (file.isDirectory) file.deleteRecursively() else file.delete()
-            }
-            externalCacheDir?.listFiles()?.forEach { file ->
-                if (file.isDirectory) file.deleteRecursively() else file.delete()
-            }
-        }
-
-        // These preference files contain disposable cached snapshots only.
-        listOf(
-            "active_users_country_cache",
-            "zyora_family_cache",
-            "zyora_wallet_cache",
-            "zyora_wallet_agent_cache"
-        ).forEach { name ->
-            runCatching { getSharedPreferences(name, MODE_PRIVATE).edit().clear().commit() }
-        }
-    }
-
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader.Builder(context)
-            .memoryCachePolicy(CachePolicy.DISABLED)
-            .diskCachePolicy(CachePolicy.DISABLED)
-            .networkCachePolicy(CachePolicy.DISABLED)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            // Keep HTTP response caching enabled too. Disabling this bypasses the
+            // network cache and can cause remote profile images to be fetched again
+            // whenever a screen is recreated or the user returns to the profile.
+            .networkCachePolicy(CachePolicy.ENABLED)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.20)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("zyora_image_cache").absolutePath.toPath())
+                    .maxSizeBytes(40L * 1024L * 1024L * 1024L)
+                    .build()
+            }
             .build()
     }
 }
