@@ -156,7 +156,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
         entries = emptyList()
         mine = null
         loading = true
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        while (true) {
             val data = withContext(Dispatchers.IO) {
                 runCatching {
                     val encodedRoom = java.net.URLEncoder.encode(roomId.trim(), "UTF-8")
