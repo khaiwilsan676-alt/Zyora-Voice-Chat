@@ -485,6 +485,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val context = LocalContext.current
     val avatarImageLoader = rememberLeaderboardAvatarImageLoader()
     val leaderboardPrefs = remember(context) { context.getSharedPreferences("zyora_leaderboard_cache", android.content.Context.MODE_PRIVATE) }
+    var tab by remember { mutableStateOf(initialTab) }
+    var period by remember { mutableStateOf("daily") }
     var liveRefreshSignal by remember { mutableIntStateOf(0) }
     DisposableEffect(tab, period) {
         val liveSocket = IO.socket(SocketIOConfig.BASE_URL)
@@ -497,8 +499,6 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             liveSocket.close()
         }
     }
-    var tab by remember { mutableStateOf(initialTab) }
-    var period by remember { mutableStateOf("daily") }
     var showRules by remember { mutableStateOf(false) }
     var leaderboardRows by remember { mutableStateOf<List<ZyoraRank>>(emptyList()) }
     var leaderboardEndsAt by remember { mutableLongStateOf(0L) }
