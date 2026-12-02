@@ -8,7 +8,7 @@ type ManageUsersProps = {
   setSelectedManageUser: (user: any | null) => void;
   loadingUsers: boolean;
   searchQuery: string;
-  handleSearchQueryChange: (value: any) => void;
+  handleSearchQueryChange: (event: any) => void;
   selectedUserStatusFilter: 'All' | 'Online' | 'Offline' | 'Banned';
   setSelectedUserStatusFilter: (value: 'All' | 'Online' | 'Offline' | 'Banned') => void;
   selectedRoleFilter: string;
