@@ -39,7 +39,7 @@ export default function Dashboard({
   userImageUrl,
   apiBase,
   onLogout,
-  adminName = 'Zyora Admin',
+  adminName = 'Zyora',
   adminEmail = 'admin@zyoraapp.com',
   onSaveProfile,
 }: DashboardProps) {
