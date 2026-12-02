@@ -590,7 +590,12 @@ fun HomeScreen(
         // Existing in-memory avatars remain visible while fresh data is fetched in parallel.
         withFrameNanos { }
         val cache = NativeLeaderboardAvatarCache
-        val cacheIsFresh = cache.avatars.size == 3 &&
+        val expectedCategories = listOf("honour", "charm", "room")
+        val cacheHasAllDailyAvatars = expectedCategories.all { category ->
+            cache.avatars[category]?.size == 3 &&
+                cache.avatars[category].orEmpty().all { it.isNotBlank() }
+        }
+        val cacheIsFresh = cacheHasAllDailyAvatars &&
             System.currentTimeMillis() - cache.lastRefreshAt < 300_000L
         if (cacheIsFresh || cache.refreshInFlight) return@LaunchedEffect
         cache.refreshInFlight = true
@@ -610,9 +615,24 @@ fun HomeScreen(
                                 val rows = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("leaderboard") ?: org.json.JSONArray()
                                 val rankedAvatars = (0 until 3).map { index ->
                                     val row = rows.optJSONObject(index)
-                                    val image = row?.optString("image", "").orEmpty().trim()
-                                    if (image.isBlank() || image == "null" || image == "undefined") ""
-                                    else if (image.startsWith("http", true)) image else RAW + image.removePrefix("/")
+                                    val image = row?.let { item ->
+                                        sequenceOf("image", "dp", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "picture")
+                                            .map { key -> item.optString(key, "").trim() }
+                                            .firstOrNull { value ->
+                                                value.isNotBlank() && value != "null" && value != "undefined" &&
+                                                    !value.equals("/default-avatar.png", true) &&
+                                                    !value.equals("default-avatar.png", true)
+                                            }.orEmpty()
+                                    }.orEmpty()
+                                    when {
+                                        image.isBlank() -> ""
+                                        image.startsWith("data:image/", true) -> image
+                                        image.startsWith("http://", true) || image.startsWith("https://", true) ->
+                                            image.replace(Regex("^https?://zyora-server\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
+                                        image.startsWith("/") || listOf("api/", "uploads/", "storage/", "profile-images/", "images/").any { image.startsWith(it, true) } ->
+                                            "https://zyora-server-emo9.onrender.com/" + image.trimStart('/')
+                                        else -> RAW + image.trimStart('/')
+                                    }
                                 }
                                 // Rank 1 stays centred; rank 2 left; rank 3 right.
                                 listOf(rankedAvatars[1], rankedAvatars[0], rankedAvatars[2])
@@ -627,7 +647,15 @@ fun HomeScreen(
                     }
                 }
             }
-            if (successfulCategories > 0) cache.lastRefreshAt = System.currentTimeMillis()
+            // A partial response must not mark the whole three-card cache fresh.
+            // Failed/empty categories are retried on the next Home entry.
+            val completeDailyAvatarSet = listOf("honour", "charm", "room").all { category ->
+                cache.avatars[category]?.size == 3 &&
+                    cache.avatars[category].orEmpty().all { it.isNotBlank() }
+            }
+            if (successfulCategories > 0 && completeDailyAvatarSet) {
+                cache.lastRefreshAt = System.currentTimeMillis()
+            }
         } finally {
             cache.refreshInFlight = false
         }
