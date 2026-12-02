@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiUrl } from '@/src/lib/api';
+import SpecialIdsPanel from '@/components/owner/SpecialIdsPanel';
 
 type AssetType = 'Chat bubble' | 'Theme' | 'Frame' | 'Vehicle' | 'Level Entry' | 'Level Frame' | 'Level Medal' | 'Family Reward' | 'Daily Check-in';
 type Asset = { id: string; name: string; tab: string; image: string; video?: string; type: AssetType; source?: 'zyora' };
@@ -91,7 +92,7 @@ const ASSETS: Asset[] = [
 
 const tableHead = 'px-4 py-3 text-left text-[10px] font-extrabold uppercase tracking-wider text-slate-500';
 
-export default function OwnerAssetsPanel({ ownerKey }: { ownerKey: string }) {
+export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: string; users?: any[] }) {
   const [userQuery, setUserQuery] = useState('');
   const [user, setUser] = useState<any>(null);
   const [userMatches, setUserMatches] = useState<any[]>([]);
@@ -219,6 +220,11 @@ export default function OwnerAssetsPanel({ ownerKey }: { ownerKey: string }) {
             {history.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400">No sent assets</td></tr>}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-8 border-t border-slate-100 pt-6">
+        <h3 className="mb-4 text-base font-extrabold text-slate-800">Special ID / Tags</h3>
+        <SpecialIdsPanel users={users} ownerKey={ownerKey} />
       </div>
     </section>
   );
