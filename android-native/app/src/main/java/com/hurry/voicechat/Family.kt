@@ -194,44 +194,41 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
         }
     }
 
+    var familyLookupComplete by remember { mutableStateOf(false) }
+    var familyLookupFailed by remember { mutableStateOf(false) }
     LaunchedEffect(familyAuthUid, familyAuthId, familyCreatorId) {
-        val profileTarget = TargetUser(
-            id = familyAuthId,
-            uid = familyAuthUid,
-            accountId = familyCreatorId,
-            displayAccountNumber = familyCreatorId
-        )
-        val remoteProfile = runCatching { ProfilePersistence.load(profileTarget) }.getOrNull()
-        val remoteFamilyCode = remoteProfile?.optString("familyCode").orEmpty()
-            .takeIf { it.isNotBlank() && it != "null" }
-            ?: remoteProfile?.optString("familyId").orEmpty()
-                .takeIf { it.isNotBlank() && it != "null" }
-        val localFamilyCode = prefs.getString("familyCode", "").orEmpty()
-            .ifBlank { prefs.getString("familyId", "").orEmpty() }
-        val resolvedFamilyCode = remoteFamilyCode ?: localFamilyCode
-
-        if (resolvedFamilyCode.isNotBlank()) {
-            prefs.edit().putBoolean("familyCreated", true)
-                .putString("familyCode", resolvedFamilyCode).apply()
-            remoteProfile?.optString("familyName")?.takeIf { it.isNotBlank() && it != "null" }?.let { familyName = it }
-            remoteProfile?.optString("familyImage")?.takeIf { it.isNotBlank() && it != "null" }?.let { familyImage = it }
-            remoteProfile?.optString("familyAnnouncement")?.takeIf { it.isNotBlank() && it != "null" }?.let { announcement = it }
-
-            runCatching { FamilyProfileApi.load(resolvedFamilyCode) }.onSuccess { family ->
-                myFamilyRecord = family
-                familyName = family.name
-                familyImage = family.image
-                announcement = family.announcement
-                prefs.edit()
-                    .putBoolean("familyCreated", true)
-                    .putString("familyCode", resolvedFamilyCode)
-                    .putString("familyName", family.name)
-                    .putString("familyImage", family.image)
-                    .putString("familyAnnouncement", family.announcement)
-                    .putString("familyCreatorId", family.ownerAccountId)
-                    .apply()
+        familyLookupComplete = false
+        familyLookupFailed = false
+        val profileTarget = TargetUser(id = familyAuthId, uid = familyAuthUid, accountId = familyCreatorId, displayAccountNumber = familyCreatorId)
+        try {
+            // Server membership, not local flags/profile fields, decides whether creation is allowed.
+            val serverFamily = withContext(Dispatchers.IO) { FamilyProfileApi.mine() }
+            if (serverFamily != null && serverFamily.id.isNotBlank()) {
+                myFamilyRecord = serverFamily; familyName = serverFamily.name
+                familyImage = serverFamily.image; announcement = serverFamily.announcement
+                prefs.edit().putBoolean("familyCreated", true).putString("familyCode", serverFamily.id)
+                    .putString("familyId", serverFamily.id).putString("familyName", serverFamily.name)
+                    .putString("familyImage", serverFamily.image).putString("familyAnnouncement", serverFamily.announcement)
+                    .putString("familyCreatorId", serverFamily.ownerAccountId).apply()
+            } else {
+                val remoteProfile = withContext(Dispatchers.IO) { ProfilePersistence.load(profileTarget) }
+                val legacyCode = remoteProfile?.optString("familyCode").orEmpty().takeIf { it.isNotBlank() && it != "null" }
+                    ?: remoteProfile?.optString("familyId").orEmpty().takeIf { it.isNotBlank() && it != "null" }
+                    ?: prefs.getString("familyCode", "").orEmpty().ifBlank { prefs.getString("familyId", "").orEmpty() }
+                if (!legacyCode.isNullOrBlank()) {
+                    val legacyFamily = withContext(Dispatchers.IO) { FamilyProfileApi.load(legacyCode) }
+                    myFamilyRecord = legacyFamily; familyName = legacyFamily.name
+                    familyImage = legacyFamily.image; announcement = legacyFamily.announcement
+                    prefs.edit().putBoolean("familyCreated", true).putString("familyCode", legacyFamily.id)
+                        .putString("familyId", legacyFamily.id).putString("familyName", legacyFamily.name)
+                        .putString("familyImage", legacyFamily.image).putString("familyAnnouncement", legacyFamily.announcement)
+                        .putString("familyCreatorId", legacyFamily.ownerAccountId).apply()
+                }
             }
-        }
+        } catch (_: Throwable) {
+            // Fail closed while membership cannot be verified; never expose duplicate creation.
+            familyLookupFailed = true
+        } finally { familyLookupComplete = true }
     }
 
     LaunchedEffect(Unit) {
@@ -257,6 +254,8 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
             when (currentView) {
                 "create" -> FamilyCreate(onBack = { view = "main" }, name = familyName, onName = { familyName = it }, announcement = announcement, onAnnouncement = { announcement = it }, image = familyImage, onImage = { imagePicker.launch(arrayOf("image/*")) }, busy = createBusy, error = createError, onCreate = {
                     if (createBusy) return@FamilyCreate
+                    if (!familyLookupComplete || familyLookupFailed) { createError = "Please wait while your family membership is checked."; return@FamilyCreate }
+                    if (myFamilyRecord != null) { view = "main"; return@FamilyCreate }
                     if (familyName.isBlank()) {
                         createError = "Please enter a Family Name."
                     } else {
@@ -267,6 +266,10 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                             var createdFamilyCode = ""
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
+                                    val existingFamily = FamilyProfileApi.mine()
+                                    if (existingFamily != null && existingFamily.id.isNotBlank()) {
+                                        "EXISTING_FAMILY:${existingFamily.id}"
+                                    } else {
                                     val current = walletDao.getUserData() ?: UserDataEntity()
                                     if (current.balance < 30_000_000L) {
                                         "You need 30,000,000 coins to create a family."
@@ -322,10 +325,22 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                                         }
                                         null
                                     }
+                                    }
                                 }.getOrElse { it.message?.takeIf { message -> message.isNotBlank() } ?: "Could not create family. Please try again." }
                             }
                             createBusy = false
-                            if (result == null) {
+                            if (result?.startsWith("EXISTING_FAMILY:") == true) {
+                                val existing = withContext(Dispatchers.IO) { FamilyProfileApi.mine() }
+                                if (existing != null) {
+                                    myFamilyRecord = existing; familyName = existing.name; familyImage = existing.image; announcement = existing.announcement
+                                    prefs.edit().putBoolean("familyCreated", true).putString("familyCode", existing.id)
+                                        .putString("familyId", existing.id).putString("familyName", existing.name)
+                                        .putString("familyImage", existing.image).putString("familyAnnouncement", existing.announcement)
+                                        .putString("familyCreatorId", existing.ownerAccountId).apply()
+                                    view = "main"
+                                }
+                                createError = null
+                            } else if (result == null) {
                                 prefs.edit().putString("familyName", familyName.trim())
                                     .putString("familyAnnouncement", announcement)
                                      .putString("familyImage", createdFamilyImage)
@@ -369,7 +384,7 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                         }
                     }, 
                     onCreate = { view = "create" },
-                    familyCreated = myFamilyRecord != null || prefs.getBoolean("familyCreated", false),
+                    familyCreated = !familyLookupComplete || familyLookupFailed || myFamilyRecord != null,
                     familyName = myFamilyRecord?.name?.takeIf { it.isNotBlank() } ?: familyName,
                     familyImage = myFamilyRecord?.image?.takeIf { it.isNotBlank() } ?: familyImage,
                     familyCreatorId = myFamilyRecord?.ownerAccountId?.takeIf { it.isNotBlank() } ?: familyCreatorId,
