@@ -224,6 +224,18 @@ fun PublicProfileScreen(
                 }
             }
         }
+        val followListener = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            val changedTarget = payload.optString("targetUid").trim()
+            if (changedTarget.isNotBlank() && changedTarget in targetPresenceIds) {
+                coroutineScope.launch {
+                    SocialFollowApi.snapshot(context, myFollowIdentity, targetFollowIdentity)?.let { snapshot ->
+                        isFollowing = if (myFollowIdentity == targetFollowIdentity) false else snapshot.isFollowing
+                        followersCount = snapshot.followers
+                    }
+                }
+            }
+        }
         val giftsListener = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val recipientIds = payload.optJSONArray("recipientAliases")
@@ -235,6 +247,8 @@ fun PublicProfileScreen(
         presenceSocket.on("user_room_status_updated", statusListener)
         presenceSocket.on("avatar_frame_updated", frameListener)
         presenceSocket.on("profile_gifts_updated", giftsListener)
+        presenceSocket.on("follow_updated", followListener)
+        presenceSocket.on("profile_follow_updated", followListener)
         presenceSocket.on(Socket.EVENT_CONNECT) {
             presenceSocket.emit("user_room_status_request", JSONObject().put("userId", targetPresenceId).put("accountId", targetPresenceId))
             presenceSocket.emit("watch_avatar_frame", JSONObject().put("userId", targetPresenceId))
@@ -245,6 +259,8 @@ fun PublicProfileScreen(
             presenceSocket.off("user_room_status_updated", statusListener)
             presenceSocket.off("avatar_frame_updated", frameListener)
             presenceSocket.off("profile_gifts_updated", giftsListener)
+            presenceSocket.off("follow_updated", followListener)
+            presenceSocket.off("profile_follow_updated", followListener)
             presenceSocket.disconnect()
             presenceSocket.close()
         }
