@@ -1448,13 +1448,10 @@ export default function StaffPanel() {
           activeTab !== 'game_dragon_battle' &&
           activeTab !== 'themes' &&
           activeTab !== 'gift_catalog' &&
-          activeTab !== 'special_ids' &&
-          activeTab !== 'ai_chats' &&
           activeTab !== 'feedback' &&
           activeTab !== 'official_msg' &&
           activeTab !== 'reports' &&
           activeTab !== 'bans' &&
-          activeTab !== 'tickets' &&
           activeTab !== 'dashboard' && (
             <div className="p-8 max-w-5xl mx-auto w-full">
               <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
