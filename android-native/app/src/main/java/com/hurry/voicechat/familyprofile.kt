@@ -93,6 +93,10 @@ internal object FamilyProfileApi {
 
     suspend fun create(id:String,name:String,image:String,announcement:String)=request("/api/families","POST",JSONObject().put("familyId",id).put("name",name).put("image",image).put("announcement",announcement))
     suspend fun load(id:String)=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}"))
+    suspend fun mine():FamilyRecord? {
+        val root = request("/api/families/mine")
+        return root.optJSONObject("family")?.let { parse(JSONObject().put("family", it)) }
+    }
     suspend fun memberCount(id:String):Int=parse(request("/api/families/${URLEncoder.encode(id,"UTF-8")}")).members.size
     fun cachedLeaderboard(context: Context, period: String = "this_week"):List<FamilyRecord> = runCatching {
         val cacheKey = if (period == "last_week") "leaderboard_last_week" else "leaderboard"
