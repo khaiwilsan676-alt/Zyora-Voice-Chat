@@ -66,6 +66,19 @@ val TIER_TAB_IMAGES = listOf(
     "/IMG_20261123_235319.png"  // Tier 10
 )
 
+// Reward receive hone par is helper se medal unlock save kar sakte ho (Wear Badge sheet me show hoga)
+fun grantRewardMedal(
+    context: android.content.Context,
+    userId: String,
+    medalIdOrImage: String
+) {
+    val prefs = context.getSharedPreferences("hurry_reward_medals", android.content.Context.MODE_PRIVATE)
+    val key = "owned_medals_$userId"
+    val updated = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
+    updated.add(medalIdOrImage.trim())
+    prefs.edit().putStringSet(key, updated).apply()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MedalScreen(onBack: () -> Unit) {
@@ -94,11 +107,13 @@ fun MedalScreen(onBack: () -> Unit) {
     }
 
     val medals = remember { getMedalsData() }
-    val richTierMedals = remember(medals) {
-        medals.filter { it.tierGroup == "rich" }
-    }
-    val richCardMedal = remember(richTierMedals) {
-        richTierMedals.first()
+    val honorCards = remember(medals) {
+        listOfNotNull(
+            medals.firstOrNull { it.tierGroup == "rich" },
+            medals.firstOrNull { it.tierGroup == "charm" },
+            medals.firstOrNull { it.id == "game_1" },
+            medals.firstOrNull { it.id == "lucky_1" }
+        )
     }
     val familyTierMedals = remember(medals) {
         medals.filter { it.tierGroup == "family" }
@@ -107,10 +122,49 @@ fun MedalScreen(onBack: () -> Unit) {
         familyTierMedals.first()
     }
 
-    // Jo badges Wear Badge sheet me available hain unhi ke hisab se Honor & Event count dikhega
-    val wearableMedals = remember(medals) {
-        medals
+    // Sirf wahi medals jo rewards me receive hue hain (Wear Badge sheet me saare show nahi honge)
+    val receivedRewardKeys = remember(medalUserId, showUnequipped) {
+        val prefs = context.getSharedPreferences("hurry_reward_medals", android.content.Context.MODE_PRIVATE)
+        val userOwned = prefs.getStringSet("owned_medals_$medalUserId", emptySet()).orEmpty()
+        val globalOwned = prefs.getStringSet("owned_medals", emptySet()).orEmpty()
+        (userOwned + globalOwned)
+            .map { it.trim().removePrefix("/") }
+            .filter { it.isNotEmpty() }
+            .toSet()
     }
+
+    // Jo badges rewards me receive hue hain sirf wahi Wear Badge sheet me available rahenge
+    val wearableMedals = remember(medals, receivedRewardKeys) {
+        val matchedFromCatalog = medals.filter { medal ->
+            val normalizedVideo = medal.video.removePrefix("/")
+            receivedRewardKeys.contains(medal.id) || receivedRewardKeys.contains(normalizedVideo)
+        }
+        val matchedKeys = matchedFromCatalog
+            .flatMap { listOf(it.id, it.video.removePrefix("/")) }
+            .toSet()
+        val extraRewardMedals = receivedRewardKeys
+            .filter { it !in matchedKeys && (it.contains(".") || it.startsWith("http")) }
+            .mapIndexed { idx, img ->
+                val imagePath = if (img.startsWith("http")) img else "/$img"
+                MedalItem(
+                    id = "reward_owned_$idx",
+                    name = "Reward Badge",
+                    video = imagePath,
+                    previewVideo = imagePath,
+                    stars = 1,
+                    category = "activity",
+                    variant = "black",
+                    cardVideoSize = 120,
+                    cardVideoTop = 0.5f,
+                    sheetVideoSize = 200,
+                    sheetVideoTop = 0.5f,
+                    tierGroup = null,
+                    giftText = "Event reward"
+                )
+            }
+        matchedFromCatalog + extraRewardMedals
+    }
+
     val honorWearCount = remember(wearableMedals) {
         wearableMedals.count { it.category == "achievement" }
     }
@@ -340,7 +394,7 @@ fun MedalScreen(onBack: () -> Unit) {
                             .clipToBounds()
                     ) {
                         if (activeTab == "event") {
-                            // Family badge (Colorless, bina transparent hue)
+                            // 1st Row, 1st Column: Family badge (Colorless, bina transparent hue)
                             item(key = familyCardMedal.id) {
                                 Column(
                                     modifier = Modifier
@@ -370,24 +424,25 @@ fun MedalScreen(onBack: () -> Unit) {
                                     )
                                 }
                             }
-                            item(span = { GridItemSpan(maxLineSpan) }) {
+                            // 1st Row, 2nd Column: Received reward medal (2nd row me nahi jayega)
+                            item(key = "native_owned_medals") {
                                 NativeOwnedMedalShowcase(userId = medalUserId)
                             }
                         } else {
-                            // Sirf ek Rich medal image (Colorless, bina transparent hue)
-                            item(key = richCardMedal.id) {
+                            // Honor Badges: Rich, Charm, Game, Lucky (Colorless, bina transparent hue)
+                            items(honorCards, key = { it.id }) { cardMedal ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
                                             activeTier = 0
-                                            selectedMedal = richCardMedal
+                                            selectedMedal = cardMedal
                                         },
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     AsyncImage(
-                                        model = richCardMedal.video.fullUrl,
-                                        contentDescription = "Rich",
+                                        model = cardMedal.video.fullUrl,
+                                        contentDescription = cardMedal.name,
                                         contentScale = ContentScale.Fit,
                                         colorFilter = colorlessFilter,
                                         modifier = Modifier
@@ -395,7 +450,7 @@ fun MedalScreen(onBack: () -> Unit) {
                                             .height(108.dp)
                                     )
                                     Text(
-                                        text = "Rich",
+                                        text = cardMedal.name,
                                         color = Color(0xFFE5EEFA),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
@@ -499,60 +554,76 @@ fun WearBadgeBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Top se 1st row, 2nd row, 3rd row...
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                items(selectableMedals, key = { it.id }) { medal ->
-                    val isSelected = selectedImage == medal.video
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF081F42).copy(alpha = 0.65f))
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) Color(0xFF1A8CFF) else Color(0xFF1B3B6B).copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable {
-                                selectedImage = if (isSelected) null else medal.video
-                            }
-                            .padding(8.dp)
-                    ) {
-                        AsyncImage(
-                            model = medal.video.fullUrl,
-                            contentDescription = medal.name,
-                            contentScale = ContentScale.Fit,
+            if (selectableMedals.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No badges obtained yet",
+                        color = Color(0xFFAEC5E3),
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                // Top se 1st row, 2nd row, 3rd row... (sirf received reward medals)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    items(selectableMedals, key = { it.id }) { medal ->
+                        val isSelected = selectedImage == medal.video
+                        Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .align(Alignment.Center)
-                        )
-
-                        // Top-right corner Circle Blue Tick
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .align(Alignment.TopEnd)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF1A8CFF))
-                                    .border(1.5.dp, Color.White, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF081F42).copy(alpha = 0.65f))
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) Color(0xFF1A8CFF) else Color(0xFF1B3B6B).copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(12.dp)
                                 )
+                                .clickable {
+                                    selectedImage = if (isSelected) null else medal.video
+                                }
+                                .padding(8.dp)
+                        ) {
+                            AsyncImage(
+                                model = medal.video.fullUrl,
+                                contentDescription = medal.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .align(Alignment.Center)
+                            )
+
+                            // Top-right corner Circle Blue Tick
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .align(Alignment.TopEnd)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF1A8CFF))
+                                        .border(1.5.dp, Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -675,7 +746,7 @@ fun MedalDetailDialog(
                     textAlign = TextAlign.Center
                 )
 
-                // Tier Images Row (Original Color, Centered for 4 tiers & Horizontal Scroll for 10 tiers)
+                // Tier Images Row (Original Color, Centered for 3/4 tiers & Horizontal Scroll for 10 tiers)
                 if (tierMedals.size > 1) {
                     Spacer(modifier = Modifier.height(22.dp))
                     Box(
@@ -1050,6 +1121,17 @@ fun getMedalsData(): List<MedalItem> = listOf(
     MedalItem("rich_8", "Rich", "/IMG_20261123_235806.png", "/IMG_20261123_235806.png", 8, "achievement", "black", 120, 0.5f, 200, 0.5f, "rich", "Send gifts to earn"),
     MedalItem("rich_9", "Rich", "/IMG_20261123_235821.png", "/IMG_20261123_235821.png", 9, "achievement", "black", 120, 0.5f, 200, 0.5f, "rich", "Send gifts to earn"),
     MedalItem("rich_10", "Rich", "/IMG_20261123_235841.png", "/IMG_20261123_235841.png", 10, "achievement", "black", 120, 0.5f, 200, 0.5f, "rich", "Send gifts to earn"),
+
+    // Honor: Charm (3 Tier Medal Images)
+    MedalItem("charm_1", "Charm", "/IMG_20261202_200251.png", "/IMG_20261202_200251.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/30000000000"),
+    MedalItem("charm_2", "Charm", "/IMG_20261202_200342.png", "/IMG_20261202_200342.png", 2, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/20000000000"),
+    MedalItem("charm_3", "Charm", "/IMG_20261202_200322.png", "/IMG_20261202_200322.png", 3, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/10000000000"),
+
+    // Honor: Game
+    MedalItem("game_1", "Game", "/IMG_20261202_200400.png", "/IMG_20261202_200400.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/50000000000"),
+
+    // Honor: Lucky
+    MedalItem("lucky_1", "Lucky", "/IMG_20261202_200417.png", "/IMG_20261202_200417.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/300000000000"),
 
     // Event: Family (4 Tier Medal Images)
     MedalItem("family_1", "Family", "/IMG_20261117_210225.png", "/IMG_20261117_210225.png", 1, "activity", "black", 120, 0.5f, 200, 0.5f, "family", "Family event reward"),
