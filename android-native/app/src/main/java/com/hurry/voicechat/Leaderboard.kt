@@ -47,9 +47,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import org.json.JSONObject
-import android.util.Xml
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -392,10 +389,8 @@ private fun LeaderboardChromaImage(url: String, contentDescription: String?, mod
 private fun leaderboardAvatarUrl(image: String, raw: String): String =
     image.trim().let { value ->
         when {
-            value.isBlank() || value == "null" || value == "undefined" -> ""
-            value.startsWith("http://", true) || value.startsWith("https://", true) ->
-                value.replace(Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
-            value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
+            value.isBlank() -> ""
+            value.startsWith("http://", true) || value.startsWith("https://", true) -> value
             else -> raw + value.removePrefix("/")
         }
     }
@@ -418,7 +413,7 @@ private fun rememberLeaderboardAvatarImageLoader(): ImageLoader {
 
 private data class ZyoraRank(
     val id: String, val name: String, val image: String, val coins: Long,
-    val country: String = "", val gender: String = "", val level: Int = 0
+    val country: String = "", val gender: String = "", val level: Int = 1
 )
 
 private data class ZyoraLeaderboardData(val rows: List<ZyoraRank>, val endsAt: Long)
@@ -427,42 +422,27 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
     withContext(Dispatchers.IO) {
         val encodedTab = URLEncoder.encode(tab, "UTF-8")
         val encodedPeriod = URLEncoder.encode(period, "UTF-8")
-        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 60000
-            readTimeout = 75000
-            useCaches = false
-            setRequestProperty("Cache-Control", "no-cache, no-store")
-            setRequestProperty("Pragma", "no-cache")
-            setRequestProperty("Accept", "application/json")
+        val connection = (URL("https://zyora-server-emo9.onrender.com/api/leaderboard?tab=$encodedTab&period=$encodedPeriod").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000
+            readTimeout = 12000
         }
         try {
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw IllegalStateException("Leaderboard API failed (" + responseCode + "): " + errorBody.take(180))
-            }
-            // The canonical /api/leaderboard response is JSON, not XML.
-            // Parse its real shape instead of silently returning an empty ranking.
-            val payload = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            val endsAt = payload.optLong("endsAt", 0L)
-            val entries = payload.optJSONArray("leaderboard") ?: org.json.JSONArray()
-            val rows = (0 until entries.length()).mapNotNull { index ->
-                val item = entries.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("userId").ifBlank {
-                    item.optString("roomId").ifBlank { item.optString("id") }
-                }
-                if (id.isBlank()) return@mapNotNull null
+            if (connection.responseCode !in 200..299) return@withContext ZyoraLeaderboardData(emptyList(), 0L)
+            val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            val array = root.optJSONArray("leaderboard")
+            val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
+                val item = array?.optJSONObject(index) ?: return@mapNotNull null
                 ZyoraRank(
-                    id = id,
-                    name = item.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: id,
-                    image = item.optString("image").takeIf { it != "null" } ?: "",
-                    coins = item.optLong("coins", 0L).coerceAtLeast(0L),
-                    country = item.optString("country").takeIf { it != "null" } ?: "",
-                    gender = item.optString("gender").takeIf { it != "null" } ?: "",
-                    level = item.optInt("level", 0).coerceAtLeast(0)
+                    id = item.optString(if (tab == "room") "roomId" else "userId"),
+                    name = item.optString("name", "User"),
+                    image = item.optString("image"),
+                    coins = item.optLong("coins"),
+                    country = item.optString("country"),
+                    gender = item.optString("gender").ifBlank { "Male" },
+                    level = item.optInt("level", 1)
                 )
             }
-            ZyoraLeaderboardData(rows, endsAt)
+            ZyoraLeaderboardData(rows, root.optLong("endsAt"))
         } finally {
             connection.disconnect()
         }
@@ -472,9 +452,9 @@ private fun leaderboardShortName(name: String): String =
     if (name.length > 9) name.take(9) + "..." else name
 
 private fun leaderboardCoinText(value: Long): String = when {
-    value >= 1_000_000_000 -> String.format(Locale.US, "%.1fB", value / 1_000_000_000.0).replace(".0B", "B")
-    value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0).replace(".0M", "M")
-    value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0).replace(".0K", "K")
+    value >= 1_000_000_000 -> String.format(Locale.US, "%.1fB", value / 1_000_000_000.0)
+    value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0)
+    value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0)
     else -> value.toString()
 }
 
@@ -509,7 +489,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 
     val topTitleGradient = Brush.horizontalGradient(
         colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
@@ -524,17 +504,16 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     val authPrefs = remember { context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE) }
     val ownUserId = authPrefs.getString("userId", authPrefs.getString("id", "")).orEmpty()
     val ownName = authPrefs.getString("name", authPrefs.getString("displayName", "You")).orEmpty().ifBlank { "You" }
-    val ownGender = authPrefs.getString("gender", "").orEmpty()
+    val ownGender = authPrefs.getString("gender", "Male").orEmpty().ifBlank { "Male" }
     val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
 
     val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
     val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
     val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
-    val ownLevel = if (ownIndex >= 0) leaderboardRows[ownIndex].level else 0
 
     LaunchedEffect(tab, period) {
         val cacheKey = "rows_${tab}_${period}"
-        // Show the last successful snapshot immediately; refresh from the live server every 10s.
+        // Render the last successful snapshot immediately, then reconcile with MongoDB.
         val cachedSnapshot = withContext(Dispatchers.IO) {
             runCatching {
                 val array = org.json.JSONArray(leaderboardPrefs.getString(cacheKey, "[]") ?: "[]")
@@ -544,7 +523,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         id = item.optString("id"), name = item.optString("name", "User"),
                         image = item.optString("image"), coins = item.optLong("coins"),
                         country = item.optString("country"), gender = item.optString("gender"),
-                        level = item.optInt("level", 0)
+                        level = item.optInt("level", 1)
                     )
                 }
                 rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
@@ -555,9 +534,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
             leaderboardEndsAt = cachedSnapshot.second
         }
         while (true) {
-            val latest = runCatching {
-                loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period)
-            }.getOrNull()
+            val latest = runCatching { loadZyoraLeaderboard(if (tab == "honour") "rich" else tab, period) }.getOrNull()
             if (latest != null) {
                 leaderboardRows = latest.rows
                 leaderboardEndsAt = latest.endsAt
@@ -742,13 +719,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 }
             }
 
-            LazyColumn(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 0.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=0.dp),verticalArrangement=Arrangement.spacedBy(0.dp)) {
                 // Podium Section
                 item {
                     Column(Modifier.fillMaxWidth().padding(top=18.dp, bottom=0.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -804,7 +775,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                         }
                                         Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
                                             AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                            Text(if (rank1.level > 0) "Lv.${rank1.level}" else "", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                                            Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                         }
                                     }
                                 }
@@ -876,7 +847,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                 }
                                                 Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
                                                     AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                                    Text(if (rank2.level > 0) "Lv.${rank2.level}" else "", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                                                    Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                                 }
                                             }
                                         }
@@ -942,7 +913,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                 }
                                                 Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
                                                     AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                                    Text(if (rank3.level > 0) "Lv.${rank3.level}" else "", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                                                    Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                                 }
                                             }
                                         }
@@ -1038,7 +1009,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                 remainingUsers.forEachIndexed { index, user ->
                                     val i = index
                                     val resolvedAvatarUrl = leaderboardAvatarUrl(user.image, raw)
-                                        .ifBlank { "https://zyora-server-emo9.onrender.com/default-avatar.png" }
+                                        .ifBlank { raw + "default_avatar.png" }
 
                                     Row(
                                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp).clickable(enabled = tab != "room") { onOpenProfile(RoomUser(id = user.id, uid = user.id, accountId = user.id, name = user.name, image = user.image, gender = user.gender, country = user.country)) },
@@ -1088,7 +1059,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
                                                         AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                                        Text(if (user.level > 0) "Lv.${user.level}" else "", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                                                        Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                                                     }
                                                 }
                                             }
@@ -1184,7 +1155,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         Spacer(Modifier.height(4.dp))
                         Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
                             AsyncImage(model = raw + "IMG_20261028_004355.png", contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            Text(if (ownLevel > 0) "Lv.${ownLevel}" else "", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
+                            Text("Lv.1", color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
                         }
                     }
                 }
