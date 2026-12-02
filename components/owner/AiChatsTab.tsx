@@ -1,0 +1,21 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+
+type Props = { supportChats: any[]; daisyEnabled: boolean };
+
+export default function AiChatsTab({ supportChats, daisyEnabled }: Props) {
+  const [query,setQuery] = useState('');
+  const [status,setStatus] = useState('All');
+  const [selectedId,setSelectedId] = useState('');
+  const chats = useMemo(() => supportChats.filter((chat) => {
+    const q=query.trim().toLowerCase();
+    const matchesQuery=!q || [chat.userName,chat.userId,chat.userAccountId,chat.userEmail].some((v)=>String(v||'').toLowerCase().includes(q));
+    const current=String(chat.status||'Open').toLowerCase();
+    return matchesQuery && (status==='All' || current===status.toLowerCase());
+  }).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)),[supportChats,query,status]);
+  const selected=chats.find((chat)=>String(chat.userId)===selectedId);
+  return <section className="h-full overflow-y-auto bg-slate-50 p-5 md:p-8">
+    {selected ? <div className="mx-auto max-w-5xl space-y-4"><button onClick={()=>setSelectedId('')} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">Back to AI Chats</button><div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="text-xl font-bold text-slate-800">{selected.userName||'User'} — AI Chat</h2><p className="text-xs text-slate-500">ID: {selected.userAccountId||selected.userId}</p></div><div className="space-y-3">{(Array.isArray(selected.messages)?selected.messages:[]).map((m:any,i:number)=><article key={String(m.id||m.timestamp||i)} className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-1 flex justify-between gap-3 text-xs font-semibold text-slate-500"><span>{m.senderName||m.sender||m.role||'Message'}</span><span>{m.timestamp?new Date(Number(m.timestamp)).toLocaleString():''}</span></div><p className="whitespace-pre-wrap break-words text-sm text-slate-700">{m.text||m.message||m.content||''}</p></article>)}</div></div> : <div className="mx-auto w-full max-w-7xl space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-bold text-slate-800">AI Chat</h2><span className={daisyEnabled?'text-xs font-semibold text-emerald-700':'text-xs font-semibold text-slate-500'}>AI Support {daisyEnabled?'Enabled':'Disabled'}</span></div><div className="flex flex-col gap-3 sm:flex-row"><input type="search" placeholder="Search AI chats by user name, ID, email..." value={query} onChange={(e)=>setQuery(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none focus:border-[#197477]"/><select value={status} onChange={(e)=>setStatus(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700"><option>All</option><option>Open</option><option>Ignored</option><option>Handled</option></select></div><section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 px-5 py-4"><h3 className="text-lg font-bold text-slate-800">AI Chats ({chats.length})</h3></div><div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left"><thead className="bg-slate-50 text-[11px] font-extrabold uppercase tracking-wide text-slate-500"><tr>{['S.No','Name','ID','Date Time','Status','Action'].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{chats.map((chat,i)=><tr key={String(chat.userId||i)} className="text-sm text-slate-700 hover:bg-slate-50"><td className="px-4 py-4">{i+1}</td><td className="px-4 py-4 font-semibold">{chat.userName||'User'}</td><td className="px-4 py-4 font-semibold text-black">{chat.userAccountId||chat.userId||'—'}</td><td className="whitespace-nowrap px-4 py-4 text-xs text-slate-500">{chat.timestamp?new Date(Number(chat.timestamp)).toLocaleString():''}</td><td className="px-4 py-4">{chat.status||'Open'}</td><td className="px-4 py-4"><button onClick={()=>setSelectedId(String(chat.userId))} className="font-bold text-[#197477]">Open</button></td></tr>)}</tbody></table>{!chats.length&&<p className="py-10 text-center text-sm text-slate-400">No AI chats found.</p>}</div></section></div>}
+  </section>;
+}
