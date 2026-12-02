@@ -181,7 +181,31 @@ internal object FamilyProfileApi {
         val a=r.optJSONArray("applications")?:JSONArray()
         return (0 until a.length()).mapNotNull{x->a.optJSONObject(x)?.let{m->FamilyMemberRow(m.optString("uid"),m.optString("accountId"),m.optString("name","User"),m.optString("image"),m.optString("gender"),0,m.optString("tag"))}}
     }
-    suspend fun approve(id:String,uid:String)=request("/api/families/${URLEncoder.encode(id,"UTF-8")}/applications/${URLEncoder.encode(uid,"UTF-8")}/approve","POST",JSONObject())
+    suspend fun approve(id:String,uid:String):JSONObject {
+        val result = request("/api/families/${URLEncoder.encode(id,"UTF-8")}/applications/${URLEncoder.encode(uid,"UTF-8")}/approve","POST",JSONObject())
+        // Approval is performed by the owner/admin device, so publish the new
+        // member's family fields here as well as in the invite-accept flow.
+        runCatching {
+            val updatedFamily = load(id)
+            val member = updatedFamily.members.firstOrNull { it.uid == uid }
+            if (member != null) {
+                val accountId = member.accountId.ifBlank { uid }
+                ProfilePersistence.save(
+                    TargetUser(id = accountId, uid = uid, accountId = accountId, displayAccountNumber = accountId),
+                    mapOf(
+                        "familyCreated" to "true",
+                        "familyCode" to id,
+                        "familyId" to id,
+                        "familyName" to updatedFamily.name,
+                        "familyImage" to updatedFamily.image,
+                        "familyAnnouncement" to updatedFamily.announcement,
+                        "familyCreatorId" to updatedFamily.ownerAccountId
+                    )
+                )
+            }
+        }
+        return result
+    }
     suspend fun setAdmin(id:String,uid:String)=request("/api/families/${URLEncoder.encode(id,"UTF-8")}/members/${URLEncoder.encode(uid,"UTF-8")}/admin","POST",JSONObject())
     suspend fun removeAdmin(id:String,uid:String)=request("/api/families/${URLEncoder.encode(id,"UTF-8")}/members/${URLEncoder.encode(uid,"UTF-8")}/remove-admin","POST",JSONObject())
     suspend fun removeMember(id:String,uid:String)=request("/api/families/${URLEncoder.encode(id,"UTF-8")}/members/${URLEncoder.encode(uid,"UTF-8")}/leave","POST",JSONObject())
