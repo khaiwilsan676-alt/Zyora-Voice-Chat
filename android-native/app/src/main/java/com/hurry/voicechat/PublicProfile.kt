@@ -266,7 +266,10 @@ fun PublicProfileScreen(
                 )
             }
             path.startsWith("/api/", true) -> "$currentApi$path"
-            path.startsWith("/") && (path.contains("profile-image", true) || path.contains("rooms/image", true)) -> "$currentApi$path"
+            path.startsWith("/") && !path.startsWith("/public/", true) &&
+                (path.contains("profile-image", true) || path.contains("rooms/image", true) ||
+                    path.startsWith("/uploads/", true) || path.startsWith("/storage/", true) ||
+                    path.startsWith("/user-dp/", true) || path.startsWith("/room-dp/", true)) -> "$currentApi$path"
             else -> {
                 val cleanPath = path.trimStart('/').removePrefix("public/")
                 "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$cleanPath"
@@ -289,8 +292,21 @@ fun PublicProfileScreen(
         mutableStateOf(ProfilePersistence.stringList(cachedProfile?.optString("coverPhotos", "")).ifEmpty { cachedProfile?.optString("coverPhoto")?.takeIf { it.isNotBlank() && it != "null" }?.let { listOf(it) } ?: targetUser?.coverPhoto?.takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList() }.map { profileAsset(it) })
     }
     var albumImages by remember(profileCacheKey, cachedProfile) { mutableStateOf(ProfilePersistence.stringList(cachedProfile?.optString("albumImages", ""))) }
+    val usableProfileImage: (String?) -> String? = { raw ->
+        raw?.trim()?.takeIf { value ->
+            value.isNotBlank() && value != "null" && value != "undefined" &&
+                !value.equals("/default-avatar.png", true) &&
+                !value.equals("default-avatar.png", true) &&
+                !value.endsWith("/default-avatar.png", true)
+        }
+    }
     var selectedAvatarUri by remember(profileCacheKey, cachedProfile) {
-        mutableStateOf<String?>(sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { key -> cachedProfile?.optString(key, "").orEmpty().trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" } ?: sequenceOf(targetUser?.image, targetUser?.photo).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" })
+        mutableStateOf<String?>(
+            sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
+                .mapNotNull { key -> usableProfileImage(cachedProfile?.optString(key, "")) }
+                .firstOrNull()
+                ?: sequenceOf(targetUser?.image, targetUser?.photo).mapNotNull(usableProfileImage).firstOrNull()
+        )
     }
     var receivedGifts by remember { mutableStateOf(listOf<Pair<String, Int>>()) } 
 
@@ -462,7 +478,7 @@ fun PublicProfileScreen(
                 merged.put("image", remoteAvatar)
                 merged.put("photo", remoteAvatar)
             }
-            val keysToSync = listOf("coverPhotos", "coverPhoto", "albumImages", "bio", "age", "gender", "country", "countryName", "countryCode", "country_code", "nationality", "location", "officialHeadTag", "officialTag", "adminTag", "serviceTag", "csTag", "hostTag", "isHost", "coinSellerTag", "coinSeller", "sellerTag", "vipId", "vipIdDays", "vipIdAssignedAt", "vipIdExpiresAt", "vipIdBadge", "vipIdBadgeType", "ownerImageTag", "ownerImageTagExpiresAt", "familyRewardTagImage", "familyRewardTagExpiresAt", "familyRewardTagRank", "familyRewardTagWeekStart", "familyCreated", "familyName", "familyImage", "familyCreatorId", "familyCode", "familyAnnouncement")
+            val keysToSync = listOf("coverPhotos", "coverPhoto", "albumImages", "bio", "age", "gender", "country", "countryName", "countryCode", "country_code", "nationality", "location", "officialHeadTag", "officialTag", "adminTag", "serviceTag", "csTag", "hostTag", "isHost", "coinSellerTag", "coinSeller", "sellerTag", "vipId", "vipIdDays", "vipIdAssignedAt", "vipIdExpiresAt", "vipIdBadge", "vipIdBadgeType", "ownerImageTag", "ownerImageTagExpiresAt", "familyRewardTagImage", "familyRewardTagExpiresAt", "familyRewardTagRank", "familyRewardTagWeekStart", "familyCreated", "familyName", "familyImage", "familyCreatorId", "familyCode", "familyId", "familyAnnouncement")
             keysToSync.forEach { key ->
                 // Add only fields not already present locally. Existing cached
                 // profile data is immutable here: a bulk server snapshot must not
@@ -559,7 +575,9 @@ fun PublicProfileScreen(
         }
         merged.optString("name").takeIf { it.isNotBlank() && it != "null" }?.let { userName = it }
         
-        val savedAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { merged.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
+        val savedAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
+            .mapNotNull { key -> usableProfileImage(merged.optString(key, "")) }
+            .firstOrNull()
         if (!savedAvatar.isNullOrBlank() && savedAvatar != selectedAvatarUri) selectedAvatarUri = savedAvatar
 
         merged.optString("bio").let { userBio = if (it != "null") it else "" }
@@ -577,7 +595,10 @@ fun PublicProfileScreen(
             for (index in 0 until giftArray.length()) {
                 val gift = giftArray.optJSONObject(index) ?: continue
                 val image = gift.optString("image", "").trim()
-                val count = gift.optInt("count", 0)
+                val count = gift.optInt("count", gift.optInt("multiplier", gift.optInt("giftCount", 0)))
+                    .takeIf { it > 0 }
+                    ?: gift.optJSONArray("transferIds")?.length()?.takeIf { it > 0 }
+                    ?: 0
                 if (image.isBlank() || count <= 0) continue
                 // Merge the same gift asset even if records use different hosts or public/ paths.
                 val key = runCatching {
@@ -916,7 +937,7 @@ fun PublicProfileScreen(
                                     ) {
                                         if (ownFamilyImage.isNotBlank()) {
                                             AsyncImage(
-                                                model = ownFamilyImage,
+                                                model = profileAsset(ownFamilyImage),
                                                 contentDescription = "Family DP",
                                                 modifier = Modifier.size(44.dp).clip(CircleShape),
                                                 contentScale = ContentScale.Crop
