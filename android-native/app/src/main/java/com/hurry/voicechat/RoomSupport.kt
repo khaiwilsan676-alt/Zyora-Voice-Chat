@@ -119,7 +119,7 @@ fun RoomSupport(onBack: () -> Unit) {
 }
 
 
-NaN
+private data class RoomSupportSnapshot(val roomId:String="",val roomName:String="My Room",val visitors:Int=0,val roomCoins:Long=0,val lastVisitors:Int=0,val lastRoomCoins:Long=0,val level:Int=0,val reward:Long=0,val lastLevel:Int=0,val lastReward:Long=0,val requiredPartners:Int=1,val partners:List<PartnerData> = emptyList())
 private suspend fun roomSupportToken():String=suspendCancellableCoroutine{c->
  val user=FirebaseAuth.getInstance().currentUser
  if(user==null){c.resumeWithException(IllegalStateException("Please sign in again"));return@suspendCancellableCoroutine}
