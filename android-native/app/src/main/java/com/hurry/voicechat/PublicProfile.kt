@@ -195,6 +195,7 @@ fun PublicProfileScreen(
     val targetPresenceId = targetUser?.accountId?.takeIf { it.isNotBlank() } ?: targetUser?.id.orEmpty()
     val targetPresenceIds = remember(targetUser) { setOf(targetUser?.accountId.orEmpty(), targetUser?.id.orEmpty(), targetUser?.uid.orEmpty()).filter { it.isNotBlank() }.toSet() }
     var liveRoomId by remember(targetPresenceId) { mutableStateOf("") }
+    var profileRefreshTick by remember(targetPresenceIds) { mutableIntStateOf(0) }
     DisposableEffect(targetPresenceId) {
         if (targetPresenceId.isBlank()) return@DisposableEffect onDispose { }
         val presenceSocket = IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
@@ -264,7 +265,7 @@ fun PublicProfileScreen(
     val profileCacheKey = profileCacheKeys.firstOrNull().orEmpty()
     // Public profile data is server-authoritative; never hydrate it from a device cache.
     var cachedProfile by remember(profileCacheKeys) { mutableStateOf<JSONObject?>(null) }
-    var profileRefreshTick by remember(profileCacheKeys) { mutableIntStateOf(0) }
+
     LaunchedEffect(profileCacheKeys) {
         while (true) {
             kotlinx.coroutines.delay(15_000)
