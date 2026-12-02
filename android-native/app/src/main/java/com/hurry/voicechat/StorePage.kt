@@ -1909,7 +1909,20 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                 Text(
                     if (isBag) "Store" else "Bag", color = Color(0xFF60A5FA), fontSize = 15.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable { if (isBag) { currentView = "store"; activeTab = "Vehicle" } else { currentView = "bag"; activeTab = "Avatar Frame" } }.padding(5.dp)
+                        .clickable {
+                            if (isBag) {
+                                currentView = "store"
+                                activeTab = "Vehicle"
+                            } else {
+                                currentView = "bag"
+                                val newestOwnedTab = (0 until serverInventory.length())
+                                    .mapNotNull { serverInventory.optJSONObject(it) }
+                                    .filter { it.optString("itemId").isNotBlank() && (it.optLong("expiresAt") <= 0L || it.optLong("expiresAt") > System.currentTimeMillis()) }
+                                    .maxByOrNull { it.optLong("purchasedAt", 0L) }
+                                    ?.optString("tab").orEmpty()
+                                activeTab = newestOwnedTab.takeIf { tab -> nativeStoreTabs.any { it.id == tab } } ?: "Avatar Frame"
+                            }
+                        }.padding(5.dp)
                 )
             }
             Row(
