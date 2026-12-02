@@ -34,100 +34,80 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private data class CupEntry(val id:String,val name:String,val image:String,val gender:String,val level:Int,val coins:Long,val rank:Int)
+private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int)
 
 private fun formatCupCoins(value: Long): String {
     val amount = value.coerceAtLeast(0L).toDouble()
     return when {
-        amount >= 1_000_000_000.0 -> String.format(Locale.US, "%.1fB", amount / 1_000_000_000.0).replace(".0B", "B")
-        amount >= 1_000_000.0 -> String.format(Locale.US, "%.1fM", amount / 1_000_000.0).replace(".0M", "M")
-        amount >= 1_000.0 -> String.format(Locale.US, "%.1fK", amount / 1_000.0).replace(".0K", "K")
+        amount >= 1_000_000_000.0 -> String.format(Locale.US, "%.1fB", amount / 1_000_000_000.0).removeSuffix(".0B")
+        amount >= 1_000_000.0 -> String.format(Locale.US, "%.1fM", amount / 1_000_000.0).removeSuffix(".0M")
+        amount >= 1_000.0 -> String.format(Locale.US, "%.1fK", amount / 1_000.0).removeSuffix(".0K")
         else -> value.coerceAtLeast(0L).toString()
     }
 }
 
-/** Room Cup API returns actual coin units; use the same K/M/B scale as gift totals. */
-private fun formatRoomCupTotal(value: Long): String = formatCupCoins(value)
-private data class RoomCupXmlData(val totalRoomCoins: Long, val entries: List<CupEntry>, val currentUser: CupEntry?)
-
-private fun roomCupAvatarUrl(image: String): String {
-    val value = image.trim()
-    return when {
-        value.isBlank() || value == "null" || value == "undefined" -> "https://zyora-server-emo9.onrender.com/default-avatar.png"
-        value.startsWith("http://", true) || value.startsWith("https://", true) ->
-            value.replace(Regex("^https?://zyora-server(?:-[a-z0-9]+)?\\.onrender\\.com", RegexOption.IGNORE_CASE), "https://zyora-server-emo9.onrender.com")
-        value.startsWith("data:image/", true) -> value
-        value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
-        else -> "https://zyora-server-emo9.onrender.com/$value"
-    }
-}
-
-private fun parseRoomCupJson(json: String): RoomCupXmlData {
-    val response = JSONObject(json)
-    val root = response.optJSONObject("data") ?: response.optJSONObject("result") ?: response
-    val rows = root.optJSONArray("leaderboard") ?: root.optJSONArray("entries")
-        ?: root.optJSONArray("users") ?: org.json.JSONArray()
-    fun entry(row: JSONObject, fallbackRank: Int): CupEntry {
-        val image = sequenceOf("image", "dp", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "senderImage")
-            .map { row.optString(it, "").trim() }
-            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" &&
-                !it.equals("/default-avatar.png", true) && !it.endsWith("/default-avatar.png", true) }.orEmpty()
-        return CupEntry(
-            id = sequenceOf("userId", "senderId", "senderAccountId", "accountId", "accountNumber", "id", "uid")
-                .map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "rank-$fallbackRank",
-            name = sequenceOf("name", "displayName", "userName", "username", "senderName")
-                .map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "User",
-            image = image,
-            gender = sequenceOf("gender", "sex").map { row.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty(),
-            level = sequenceOf("level", "userLevel", "lv").mapNotNull { row.optInt(it, -1).takeIf { value -> value >= 1 } }.firstOrNull() ?: 1,
-            coins = sequenceOf("coins", "amount", "totalCoins").mapNotNull { key ->
-                row.opt(key)?.toString()?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }?.toLong()
-            }.firstOrNull() ?: 0L,
-            rank = row.optInt("rank", fallbackRank)
-        )
-    }
-    val entries = (0 until rows.length()).mapNotNull { index ->
-        rows.optJSONObject(index)?.let { entry(it, index + 1) }
-    }
-    val current = (root.optJSONObject("currentUser") ?: response.optJSONObject("currentUser"))
-        ?.let { entry(it, it.optInt("rank", 0)) }
-    return RoomCupXmlData(root.optLong("totalRoomCoins", response.optLong("totalRoomCoins", 0L)).coerceAtLeast(0L), entries, current)
+/** Room header API values below 1,000 are already expressed in millions (e.g. 305 = 305M). */
+private fun formatRoomCupTotal(value: Long): String {
+    val formatted = formatCupCoins(value)
+    return if (formatted.any { it.isLetter() }) formatted else "${formatted}M"
 }
 
 /** Daily room cup total shown in the room's top cup pill. */
 @Composable
 fun RoomDailyCupTotal(roomId: String) {
-    var total by remember(roomId) { mutableLongStateOf(0L) }
+    var total by remember(roomId) { mutableStateOf(0L) }
+    var totalDayKey by remember(roomId) {
+        mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }.format(Date()))
+    }
+    var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            val latest = withContext(Dispatchers.IO) {
-                runCatching {
-                    val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
-                    val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
-                    connection.connectTimeout = 15_000
-                    connection.readTimeout = 15_000
-                    connection.useCaches = false
-                    connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-                    connection.setRequestProperty("Pragma", "no-cache")
-                    connection.setRequestProperty("Accept", "application/json")
-                    connection.setRequestProperty("Origin", "https://zyora-voice-chat.vercel.app")
-                    try {
-                        val status = connection.responseCode
-                        if (status !in 200..299) null
-                        else {
-                            val xml = connection.inputStream.bufferedReader().use { it.readText() }
-                            parseRoomCupJson(xml).totalRoomCoins
-                        }
-                    } finally {
-                        connection.disconnect()
-                    }
-                }.getOrNull()
-            }
-            if (latest != null) total = latest
-            kotlinx.coroutines.delay(2_000)
+            kotlinx.coroutines.delay(30_000)
+            refresh++
         }
     }
+    LaunchedEffect(roomId, refresh) {
+        val latest = withContext(Dispatchers.IO) {
+            runCatching {
+                val encodedRoom = java.net.URLEncoder.encode(roomId, "UTF-8")
+                val connection = URL("https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=daily&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 10_000
+                // This endpoint is live contribution data. Never let an HTTP cache
+                // turn a stale/304 response into a zero-value replacement.
+                connection.useCaches = false
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+                connection.setRequestProperty("Pragma", "no-cache")
+                try {
+                    val status = connection.responseCode
+                    if (status == HttpURLConnection.HTTP_NOT_MODIFIED || status !in 200..299) null
+                    else {
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        // Server total includes every sender, not just the Top 20 leaderboard.
+                        json.optLong("totalRoomCoins", 0L).coerceAtLeast(0L)
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+        }
+        // A failed/304 request is not a real zero. Also protect the displayed
+        // running daily total from a temporarily stale/partial response (for
+        // example, a response containing only the latest 305-coin gift).
+        // Permit a lower value only after the IST daily reset.
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }.format(Date())
+        if (todayKey != totalDayKey) {
+            totalDayKey = todayKey
+            total = 0L
+        }
+        if (latest != null) total = maxOf(total, latest)
+    }
     Text(
+        // Room header uses compact K/M/B formatting for the complete daily sent-gift coin total.
         text = formatRoomCupTotal(total),
         maxLines = 1,
         softWrap = false,
@@ -144,51 +124,36 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     var selectedOnline by remember(initialOnline) { mutableStateOf(initialOnline) }
     
     var period by remember { mutableStateOf("daily") }
-    var entries by remember(roomId, userId) { mutableStateOf<List<CupEntry>>(emptyList()) }
-    var mine by remember(roomId, userId) { mutableStateOf<CupEntry?>(null) }
-    var loading by remember(roomId, userId) { mutableStateOf(true) }
+    var entries by remember { mutableStateOf(emptyList<CupEntry>()) }
+    var mine by remember { mutableStateOf<CupEntry?>(null) }
+    var loading by remember { mutableStateOf(true) }
     var refreshTick by remember { mutableIntStateOf(0) }
     
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId, userId, period) {
-        entries = emptyList()
-        mine = null
-        loading = true
-        while (true) {
-            val data = withContext(Dispatchers.IO) {
-                runCatching {
-                    val encodedRoom = java.net.URLEncoder.encode(roomId.trim(), "UTF-8")
-                    val encodedUser = java.net.URLEncoder.encode(userId.trim(), "UTF-8")
-                    val url = "https://zyora-server-emo9.onrender.com/api/rooms/$encodedRoom/contributions?period=$period&userId=$encodedUser&_=${System.currentTimeMillis()}"
-                    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 8_000
-                        readTimeout = 8_000
-                        useCaches = false
-                        setRequestProperty("Cache-Control", "no-cache, no-store")
-                        setRequestProperty("Pragma", "no-cache")
-                        setRequestProperty("Accept", "application/json")
-                    }
-                    try {
-                        val status = connection.responseCode
-                        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        if (status !in 200..299 || body.isBlank()) null
-                        else parseRoomCupJson(body).let { it.entries to it.currentUser }
-                    } finally {
-                        connection.disconnect()
-                    }
-                }.getOrNull()
-            }
-            if (data != null) {
-                entries = data.first
-                mine = data.second
-            }
-            loading = false
-            kotlinx.coroutines.delay(5_000)
-        }
+    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(30000); refreshTick++ } }
+    
+    LaunchedEffect(roomId,period,refreshTick) {
+        val data=withContext(Dispatchers.IO) { runCatching {
+            val r=java.net.URLEncoder.encode(roomId,"UTF-8")
+            val u=java.net.URLEncoder.encode(userId,"UTF-8")
+            val c=URL("https://zyora-server-emo9.onrender.com/api/rooms/$r/contributions?period=$period&userId=$u&_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection
+            c.connectTimeout=8000; c.readTimeout=10000
+            c.useCaches = false
+            c.setRequestProperty("Cache-Control", "no-cache, no-store")
+            c.setRequestProperty("Pragma", "no-cache")
+            try {
+                if(c.responseCode !in 200..299) null else {
+                    val j=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
+                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"))
+                    val a=j.optJSONArray("leaderboard")
+                    (0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)?.let(::parse)} to j.optJSONObject("currentUser")?.let(::parse)
+                }
+            } finally { c.disconnect() }
+        }.getOrNull() }
+        if (data != null) { entries=data.first; mine=data.second }
+        loading=false
     }
     
     val clock=remember{SimpleDateFormat("HH:mm",Locale.getDefault()).apply{timeZone=TimeZone.getTimeZone("GMT+05:30")}}
@@ -309,20 +274,13 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                 2->AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261117_190658.jpg",contentDescription="Rank 3",modifier=Modifier.size(25.dp),contentScale=ContentScale.Fit)
                                 else->Text("${index+1}",Modifier.width(25.dp),color=Color.White,fontSize=14.sp,textAlign=TextAlign.Center)
                             }
-                            AsyncImage(model=roomCupAvatarUrl(e.image),contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                            AsyncImage(model=e.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                    val isFemale = e.gender.equals("female", true) || e.gender.equals("f", true) || e.gender == "♀"
-                                    if (e.gender.isNotBlank()) {
-                                        Box(Modifier.size(16.dp).clip(CircleShape).background(if(isFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
-                                            CustomGenderIcon(isFemale=isFemale,modifier=Modifier.size(8.dp))
-                                        }
-                                    }
-                                    Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd) {
-                                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-                                        Text("Lv.${e.level}",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-1).dp,y=(-3).dp).padding(end=5.dp))
-                                    }
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
+                                    // 1dp Right (x=-23.dp se x=-22.dp)
+                                    Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
                                 }
                             }
                             Text(formatRoomCupTotal(e.coins),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,textAlign=TextAlign.End,modifier=Modifier.width(42.dp))
@@ -346,22 +304,14 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                         Text(if(myRank>0) "$myRank" else "-",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Bold,modifier=Modifier.width(28.dp).padding(end=12.dp))
                     }
                     
-                    AsyncImage(model=roomCupAvatarUrl(mine?.image?.takeIf { it.isNotBlank() } ?: userImage),contentDescription=mine?.name ?: userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
+                    AsyncImage(model=userImage.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=userName,modifier=Modifier.size(42.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                     
                     Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(mine?.name?.takeIf { it.isNotBlank() } ?: userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                            val mineGender = mine?.gender.orEmpty()
-                            val mineFemale = mineGender.equals("female", true) || mineGender.equals("f", true) || mineGender == "♀"
-                            if (mineGender.isNotBlank()) {
-                                Box(Modifier.size(16.dp).clip(CircleShape).background(if(mineFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
-                                    CustomGenderIcon(isFemale=mineFemale,modifier=Modifier.size(8.dp))
-                                }
-                            }
-                            Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd) {
-                                AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-                                Text("Lv.${mine?.level ?: 1}",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-1).dp,y=(-3).dp).padding(end=5.dp))
-                            }
+                        Text(userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
+                            // 1dp Right (x=-23.dp se x=-22.dp)
+                            Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
                         }
                     }
                     
