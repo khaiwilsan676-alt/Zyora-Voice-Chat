@@ -21,16 +21,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -396,68 +399,78 @@ fun MedalScreen(onBack: () -> Unit) {
                         if (activeTab == "event") {
                             // 1st Row, 1st Column: Family badge (Colorless, bina transparent hue)
                             item(key = familyCardMedal.id) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            activeTier = 0
-                                            selectedMedal = familyCardMedal
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    AsyncImage(
-                                        model = familyCardMedal.video.fullUrl,
-                                        contentDescription = "Family",
-                                        contentScale = ContentScale.Fit,
-                                        colorFilter = colorlessFilter,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(108.dp)
-                                    )
-                                    Text(
-                                        text = "Family",
-                                        color = Color(0xFFE5EEFA),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    )
-                                }
+                                MedalGridCardItem(
+                                    imageUrl = familyCardMedal.video.fullUrl,
+                                    name = "Family",
+                                    colorFilter = colorlessFilter,
+                                    onClick = {
+                                        activeTier = 0
+                                        selectedMedal = familyCardMedal
+                                    }
+                                )
                             }
-                            // 1st Row, 2nd Column: Received reward medal (2nd row me nahi jayega)
-                            item(key = "native_owned_medals") {
-                                NativeOwnedMedalShowcase(userId = medalUserId)
+                            // 1st Row, 2nd Column (full original size me, bilkul chota nahi hoga)
+                            item(
+                                key = "native_owned_medals",
+                                span = { GridItemSpan(2) }
+                            ) {
+                                Layout(
+                                    content = {
+                                        Box {
+                                            NativeOwnedMedalShowcase(userId = medalUserId)
+                                        }
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            MedalShiningOverlay(
+                                                modifier = Modifier.fillMaxSize(),
+                                                shineAlpha = 0.28f
+                                            )
+                                            MedalSparkleOverlay(
+                                                modifier = Modifier.fillMaxSize(),
+                                                sparkleCount = 5
+                                            )
+                                        }
+                                    }
+                                ) { measurables, constraints ->
+                                    val gapPx = 12.dp.roundToPx()
+                                    val span2Width = constraints.maxWidth
+                                    val singleColWidth = ((span2Width - gapPx) / 2).coerceAtLeast(1)
+                                    val fullGridWidth = (singleColWidth * 3) + (gapPx * 2)
+                                    val showcasePlaceable = measurables[0].measure(
+                                        constraints.copy(
+                                            minWidth = fullGridWidth,
+                                            maxWidth = fullGridWidth
+                                        )
+                                    )
+                                    val totalHeight = showcasePlaceable.height
+                                    val fxPlaceable = if (totalHeight > 0 && measurables.size > 1) {
+                                        measurables[1].measure(
+                                            Constraints.fixed(
+                                                width = singleColWidth,
+                                                height = totalHeight
+                                            )
+                                        )
+                                    } else {
+                                        null
+                                    }
+
+                                    layout(width = span2Width, height = totalHeight) {
+                                        showcasePlaceable.placeRelative(0, 0)
+                                        fxPlaceable?.placeRelative(0, 0)
+                                    }
+                                }
                             }
                         } else {
                             // Honor Badges: Rich, Charm, Game, Lucky (Colorless, bina transparent hue)
                             items(honorCards, key = { it.id }) { cardMedal ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            activeTier = 0
-                                            selectedMedal = cardMedal
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    AsyncImage(
-                                        model = cardMedal.video.fullUrl,
-                                        contentDescription = cardMedal.name,
-                                        contentScale = ContentScale.Fit,
-                                        colorFilter = colorlessFilter,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(108.dp)
-                                    )
-                                    Text(
-                                        text = cardMedal.name,
-                                        color = Color(0xFFE5EEFA),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(bottom = 8.dp)
-                                    )
-                                }
+                                MedalGridCardItem(
+                                    imageUrl = cardMedal.video.fullUrl,
+                                    name = cardMedal.name,
+                                    colorFilter = colorlessFilter,
+                                    onClick = {
+                                        activeTier = 0
+                                        selectedMedal = cardMedal
+                                    }
+                                )
                             }
                         }
                     }
@@ -465,7 +478,7 @@ fun MedalScreen(onBack: () -> Unit) {
             }
         }
 
-        // FULL SCREEN MEDAL DETAIL DIALOG (GOLDEN SHINE BG + PLAIN IMAGE)
+        // FULL SCREEN MEDAL DETAIL DIALOG (POPUP + GOLDEN SHINE + SPARKLE ANIMATION)
         if (selectedMedal != null && displayMedal != null) {
             MedalDetailDialog(
                 displayMedal = displayMedal,
@@ -511,6 +524,68 @@ fun MedalScreen(onBack: () -> Unit) {
 
     if (showRules) {
         RulesBottomSheet(onDismiss = { showRules = false })
+    }
+}
+
+@Composable
+private fun MedalGridCardItem(
+    imageUrl: String,
+    name: String,
+    colorFilter: ColorFilter?,
+    onClick: () -> Unit
+) {
+    val popScale = remember { Animatable(0.85f) }
+    LaunchedEffect(imageUrl) {
+        popScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+            }
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(108.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                colorFilter = colorFilter,
+                modifier = Modifier.fillMaxSize()
+            )
+            MedalShiningOverlay(
+                modifier = Modifier.fillMaxSize(),
+                durationMillis = 3000,
+                shineAlpha = 0.22f
+            )
+            MedalSparkleOverlay(
+                modifier = Modifier.fillMaxSize(),
+                sparkleCount = 4
+            )
+        }
+        Text(
+            text = name,
+            color = Color(0xFFE5EEFA),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
     }
 }
 
@@ -581,10 +656,22 @@ fun WearBadgeBottomSheet(
                 ) {
                     items(selectableMedals, key = { it.id }) { medal ->
                         val isSelected = selectedImage == medal.video
+                        val itemScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.04f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "wearItemScale"
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
+                                .graphicsLayer {
+                                    scaleX = itemScale
+                                    scaleY = itemScale
+                                }
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFF081F42).copy(alpha = 0.65f))
                                 .border(
@@ -604,6 +691,16 @@ fun WearBadgeBottomSheet(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .align(Alignment.Center)
+                            )
+
+                            MedalShiningOverlay(
+                                modifier = Modifier.fillMaxSize(),
+                                durationMillis = 2400,
+                                shineAlpha = 0.28f
+                            )
+                            MedalSparkleOverlay(
+                                modifier = Modifier.fillMaxSize(),
+                                sparkleCount = 4
                             )
 
                             // Top-right corner Circle Blue Tick
@@ -667,6 +764,50 @@ fun MedalDetailDialog(
     onSelectTier: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Popup spring scale + fade animation
+    val dialogAlpha = remember { Animatable(0f) }
+    val popupScale = remember { Animatable(0.58f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            dialogAlpha.animateTo(1f, animationSpec = tween(durationMillis = 220))
+        }
+        launch {
+            popupScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
+
+    // Tier change par bhi smooth medal pop animation
+    val medalSwitchScale = remember { Animatable(1f) }
+    LaunchedEffect(displayMedal.id) {
+        medalSwitchScale.snapTo(0.76f)
+        medalSwitchScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+    }
+
+    // Subtle breathing float pulse
+    val pulseTransition = rememberInfiniteTransition(label = "medalPulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "medalPulseScale"
+    )
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -677,6 +818,7 @@ fun MedalDetailDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = dialogAlpha.value }
                 .background(Color.Black.copy(alpha = 0.94f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -688,20 +830,35 @@ fun MedalDetailDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.systemBars)
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp)
+                    .graphicsLayer {
+                        scaleX = popupScale.value
+                        scaleY = popupScale.value
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(64.dp))
 
-                // Medal Image with Golden Shine behind (Image pe koi animation nahi)
+                // Medal Image with Golden Sunburst + Shining + Sparkle + Popup Animation
                 Box(
                     modifier = Modifier.size(310.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     GoldenSunburstEffect(modifier = Modifier.fillMaxSize())
 
+                    MedalSparkleOverlay(
+                        modifier = Modifier.fillMaxSize(),
+                        sparkleCount = 8
+                    )
+
                     Box(
-                        modifier = Modifier.size(215.dp),
+                        modifier = Modifier
+                            .size(215.dp)
+                            .graphicsLayer {
+                                val combined = medalSwitchScale.value * pulseScale
+                                scaleX = combined
+                                scaleY = combined
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (displayMedal.previewVideo.endsWith(".mp4", ignoreCase = true)) {
@@ -721,6 +878,12 @@ fun MedalDetailDialog(
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
+
+                        MedalShiningOverlay(
+                            modifier = Modifier.fillMaxSize(),
+                            durationMillis = 2200,
+                            shineAlpha = 0.42f
+                        )
                     }
                 }
 
@@ -839,6 +1002,118 @@ fun MedalDetailDialog(
 }
 
 @Composable
+fun MedalShiningOverlay(
+    modifier: Modifier = Modifier,
+    durationMillis: Int = 2600,
+    shineAlpha: Float = 0.35f
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "medalShine")
+    val progress by infiniteTransition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shineProgress"
+    )
+
+    Canvas(modifier = modifier.clipToBounds()) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val bandWidth = w * 0.34f
+        val startX = progress * (w + bandWidth) - bandWidth
+        val brush = Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFFFFF3C4).copy(alpha = shineAlpha * 0.55f),
+                Color.White.copy(alpha = shineAlpha),
+                Color(0xFFFFE082).copy(alpha = shineAlpha * 0.55f),
+                Color.Transparent
+            ),
+            start = Offset(startX, 0f),
+            end = Offset(startX + bandWidth, h * 0.78f)
+        )
+        drawRect(brush = brush)
+    }
+}
+
+@Composable
+fun MedalSparkleOverlay(
+    modifier: Modifier = Modifier,
+    sparkleCount: Int = 8
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "medalSparkle")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sparklePhase"
+    )
+
+    val points = remember(sparkleCount) {
+        listOf(
+            Triple(0.18f, 0.22f, 0.0f),
+            Triple(0.84f, 0.18f, 1.1f),
+            Triple(0.12f, 0.62f, 2.2f),
+            Triple(0.88f, 0.58f, 3.3f),
+            Triple(0.28f, 0.84f, 4.4f),
+            Triple(0.76f, 0.82f, 5.2f),
+            Triple(0.50f, 0.10f, 1.7f),
+            Triple(0.52f, 0.90f, 3.9f)
+        ).take(sparkleCount)
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val baseRadius = (minOf(w, h) * 0.055f).coerceIn(3.5.dp.toPx(), 13.dp.toPx())
+
+        points.forEachIndexed { idx, (fx, fy, offset) ->
+            val twinkle = ((sin((phase + offset).toDouble()) + 1.0) / 2.0).toFloat()
+            val alpha = (0.12f + twinkle * 0.88f).coerceIn(0f, 1f)
+            val r = baseRadius * (0.45f + twinkle * 0.75f)
+            val inner = r * 0.25f
+            val cx = w * fx
+            val cy = h * fy
+            val starColor = if (idx % 2 == 0) Color(0xFFFFF4C2) else Color.White
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFE082).copy(alpha = alpha * 0.62f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = r * 1.5f
+                ),
+                radius = r * 1.5f,
+                center = Offset(cx, cy)
+            )
+
+            val starPath = Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + inner, cy - inner)
+                lineTo(cx + r, cy)
+                lineTo(cx + inner, cy + inner)
+                lineTo(cx, cy + r)
+                lineTo(cx - inner, cy + inner)
+                lineTo(cx - r, cy)
+                lineTo(cx - inner, cy - inner)
+                close()
+            }
+            drawPath(path = starPath, color = starColor.copy(alpha = alpha))
+        }
+    }
+}
+
+@Composable
 fun GoldenSunburstEffect(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "sunburst")
     val rotation by infiniteTransition.animateFloat(
@@ -850,6 +1125,15 @@ fun GoldenSunburstEffect(modifier: Modifier = Modifier) {
         ),
         label = "sunburstRotation"
     )
+    val glowPulse by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "sunburstGlowPulse"
+    )
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -860,14 +1144,14 @@ fun GoldenSunburstEffect(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFDF7A).copy(alpha = 0.45f),
-                    Color(0xFFD9A12B).copy(alpha = 0.20f),
+                    Color(0xFFFFDF7A).copy(alpha = (0.48f * glowPulse).coerceAtMost(0.70f)),
+                    Color(0xFFD9A12B).copy(alpha = (0.22f * glowPulse).coerceAtMost(0.35f)),
                     Color.Transparent
                 ),
                 center = center,
-                radius = radius * 0.85f
+                radius = radius * 0.85f * glowPulse
             ),
-            radius = radius * 0.85f,
+            radius = radius * 0.85f * glowPulse,
             center = center
         )
 
@@ -927,6 +1211,17 @@ fun MedalSlot(
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
+        if (equippedImage != null) {
+            MedalShiningOverlay(
+                modifier = Modifier.fillMaxSize(),
+                durationMillis = 2500,
+                shineAlpha = 0.32f
+            )
+            MedalSparkleOverlay(
+                modifier = Modifier.fillMaxSize(),
+                sparkleCount = 3
+            )
+        }
     }
 }
 
@@ -990,6 +1285,22 @@ fun MedalGridBottomSheet(title: String, items: List<Pair<String, String>>, onDis
 
 @Composable
 fun RulesBottomSheet(onDismiss: () -> Unit) {
+    val popupScale = remember { Animatable(0.75f) }
+    val popupAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch { popupAlpha.animateTo(1f, animationSpec = tween(200)) }
+        launch {
+            popupScale.animateTo(
+                1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -1003,6 +1314,7 @@ fun RulesBottomSheet(onDismiss: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = popupAlpha.value }
                 .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
@@ -1010,6 +1322,10 @@ fun RulesBottomSheet(onDismiss: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.86f)
+                    .graphicsLayer {
+                        scaleX = popupScale.value
+                        scaleY = popupScale.value
+                    }
                     .clip(cardShape)
                     .background(
                         Brush.verticalGradient(
