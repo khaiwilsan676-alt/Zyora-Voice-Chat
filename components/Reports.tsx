@@ -55,13 +55,17 @@ const saveLocalReport = async (report: any, publish = true) => {
 };
 
 const identityKeys = [
-  'uid', 'firebaseUid', 'firebaseUID', 'userId', 'id', '_id', 'appLongId',
+  'uid', 'firebaseUid', 'firebaseUID', 'firebaseId', 'firebaseUserId',
+  'authUid', 'userId', 'id', '_id', 'appLongId', 'appLongID',
   'accountId', 'accountNumber', 'displayAccountNumber', 'displayUserNumber',
   'publicUserId', 'hurryId', 'zyoraId', 'Account ID', 'Account Number'
 ];
+// Only permanent Zyora/App ID fields belong in the Reporter and Target columns.
+// Firebase UID / internal Mongo IDs must never be used as a display fallback.
 const appIdKeys = [
-  'accountNumber', 'displayAccountNumber', 'displayUserNumber',
-  'publicUserId', 'hurryId', 'zyoraId', 'appId', 'userNumber', 'accountId'
+  'accountId', 'accountNumber', 'displayAccountNumber', 'displayUserNumber',
+  'zyoraId', 'hurryId', 'publicUserId', 'appId', 'userNumber',
+  'Account ID', 'Account Number'
 ];
 const textValue = (...values: unknown[]) => {
   const value = values.find(item => item !== undefined && item !== null && String(item).trim() && String(item).trim() !== 'null');
@@ -71,7 +75,10 @@ const resolveAppId = (value: unknown, users: any[]) => {
   const rawId = textValue(value);
   if (!rawId) return 'N/A';
   const matched = users.find(user => identityKeys.some(key => textValue(user?.[key]) === rawId));
-  return matched ? textValue(...appIdKeys.map(key => matched?.[key])) || rawId : rawId;
+  if (matched) return textValue(...appIdKeys.map(key => matched?.[key])) || (/^\\d+$/.test(rawId) ? rawId : 'N/A');
+  // A numeric report ID can already be a public Zyora ID. Never expose an
+  // unmatched Firebase UID or internal document ID in the Owner Panel.
+  return /^\\d+$/.test(rawId) ? rawId : 'N/A';
 };
 const getReporterId = (report: any, users: any[]) => resolveAppId(report.senderId || report.reporterId || report.reporter, users);
 const getTargetId = (report: any, users: any[]) => resolveAppId(report.reportedId || report.targetId || report.target, users);
@@ -99,7 +106,10 @@ export default function Reports() {
     });
     void fetch(apiUrl('/api/users'), { cache: 'no-store', headers: { Accept: 'application/json' } })
       .then(response => response.ok ? response.json() : Promise.reject(new Error('Users API unavailable')))
-      .then(data => { if (mounted) setUserProfiles(Array.isArray(data?.users) ? data.users : []); })
+      .then(data => {
+        const users = Array.isArray(data) ? data : Array.isArray(data?.users) ? data.users : Array.isArray(data?.data) ? data.data : Array.isArray(data?.results) ? data.results : [];
+        if (mounted) setUserProfiles(users);
+      })
       .catch(error => console.error('Owner Reports app ID lookup failed:', error));
 
     if (!socket.connected) socket.connect();
