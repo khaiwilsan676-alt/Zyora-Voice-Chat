@@ -132,10 +132,11 @@ fun BagPage(onBack: () -> Unit = {}) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(item.name, color = Color(0xFF1F2937), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            val daysLeft = if (item.expiresAt > 0L) {
+                            val isPermanent = item.duration.equals("PERMANENT", true) || item.expiresAt >= 4_000_000_000_000L
+                            val daysLeft = if (!isPermanent && item.expiresAt > 0L) {
                                 kotlin.math.ceil((item.expiresAt - System.currentTimeMillis()).coerceAtLeast(0L) / 86400000.0).toInt()
                             } else 0
-                            val durationLabel = item.duration.takeIf { it.isNotBlank() && !it.equals("PERMANENT", true) }
+                            val durationLabel = if (isPermanent) "Permanent" else item.duration.takeIf { it.isNotBlank() }
                                 ?: if (item.expiresAt > 0L) {
                                     val totalDays = kotlin.math.ceil((item.expiresAt - System.currentTimeMillis()).coerceAtLeast(0L) / 86400000.0).toInt()
                                     "$totalDays Days"
