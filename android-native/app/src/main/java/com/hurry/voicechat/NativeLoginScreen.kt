@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +91,7 @@ import java.net.URL
 
 private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
+private const val PRIVACY_POLICY_URL = "https://khaiwilsan676-alt.github.io/Khai-dev/privacy-policy.html"
 private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1796221810833.png"
 private const val BAN_PILL_MESSAGE = "You Account have been banned for Breaking App rules and Policy Any Issue contact With App official"
 private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
@@ -98,6 +100,7 @@ private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
 @Composable
 fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("welcome") }
     var accountTab by remember { mutableStateOf("uid") }
@@ -112,7 +115,6 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     var registeredDeviceEmail by remember { mutableStateOf("") }
     var registeredDeviceMethod by remember { mutableStateOf("Google") }
     var error by remember { mutableStateOf("") }
-    var showPrivacyPolicy by remember { mutableStateOf(false) }
 
     var pendingLoginAction by remember { mutableStateOf<String?>(null) }
 
@@ -460,52 +462,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         )
 
-        if (showPrivacyPolicy) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-                    .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color(0xFF374151),
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { showPrivacyPolicy = false }
-                    )
-                    Text(
-                        "Privacy Policy",
-                        color = Color(0xFF111827),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 12.dp)
-                    )
-                }
-                Text("Privacy Policy", color = Color(0xFF111827), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Last updated: October 14, 2026", color = Color(0xFF6B7280), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 22.dp))
-                PrivacySection("1. About Zyora", "Zyora is a social voice-chat application where people can create profiles, join voice rooms, meet others, chat, and enjoy social features together.")
-                PrivacySection("2. Information We Collect", "When you use Zyora, we may handle the details you choose to share, such as your profile name, photo, account details, messages, and activity in the app. Microphone access is used when you participate in live voice rooms. We only describe information that is needed to provide and support the app’s features.")
-                PrivacySection("3. How We Use Information", "Your information helps you access your account, maintain your profile, connect with other users, participate in rooms and chats, improve your experience, and help keep Zyora safe. Zyora does not sell your personal information.")
-                PrivacySection("4. Your Account and Data", "Your account information and content associated with your account are retained to help keep your Zyora experience consistent over time, including when you return to the app. Deleting the app from your phone does not automatically delete information associated with your account. If you want to request access, correction, or deletion of your account information, contact Zyora Support. Some information may need to be retained where required for safety, security, or legal reasons.")
-                PrivacySection("5. App Permissions", "Zyora may request internet access to provide online features and microphone access when you use live voice chat. You can manage app permissions through your device settings.")
-                PrivacySection("6. Keeping Your Information Safe", "We take reasonable steps to protect accounts and information and to support a safer community. Keep your sign-in details private and be careful about sharing sensitive information in public rooms. No online service can promise absolute security.")
-                PrivacySection("7. Sharing Information", "We do not sell your personal information. Information may be used when necessary to provide Zyora’s features, protect users and the service, respond to support requests, or meet applicable legal obligations.")
-                PrivacySection("8. Policy Updates and Contact", "We may update this policy as Zyora evolves. If you have questions or a privacy-related request, reach out to the Zyora team through the support option in the app.")
-                Spacer(Modifier.height(30.dp))
-            }
-        } else {
+        // Privacy Policy is hosted as a separate public webpage.
             // Pure White Bottom Sheet overlapping on top of background image
             Column(
                 modifier = Modifier
@@ -597,7 +554,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Spacer(Modifier.height(26.dp))
 
-                        PolicyFooterText(onClick = { showPrivacyPolicy = true })
+                        PolicyFooterText(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
                     } else {
                         // Account Bottom Sheet (UID Login / Mail Login)
                         Box(
@@ -770,7 +727,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 },
                 onOpenPolicy = {
                     pendingLoginAction = null
-                    showPrivacyPolicy = true
+                    uriHandler.openUri(PRIVACY_POLICY_URL)
                 }
             )
         }
@@ -1796,15 +1753,6 @@ private fun authErrorText(raw: String): String = when {
     raw.contains("TOO_MANY_ATTEMPTS_TRY_LATER") -> "Too many attempts. Please try again later."
     raw.contains("OPERATION_NOT_ALLOWED") -> "Email/password sign-in is not enabled for this Firebase project."
     else -> raw
-}
-
-@Composable
-private fun PrivacySection(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
-        Text(title, color = Color(0xFF111827), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(body, color = Color(0xFF374151), fontSize = 14.sp, lineHeight = 21.sp)
-    }
 }
 
 @Composable
