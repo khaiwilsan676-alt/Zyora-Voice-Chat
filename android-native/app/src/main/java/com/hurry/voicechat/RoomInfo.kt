@@ -249,7 +249,7 @@ fun RoomInfo(
                         val resolved = base.copy(
                             country = roomProfileCountry.ifBlank { base.country },
                             gender = roomProfileGender,
-                            level = remoteProfile?.let { zyoraLevelProgress(it.optLong("levelExp", 0L)).level } ?: base.level
+                            level = remoteProfile?.let { zyoraLevelProgress(zyoraLevelExp(it)).level } ?: base.level
                         )
                         runCatching {
                             val db = NativeIndexDatabase(context)
@@ -298,7 +298,7 @@ fun RoomInfo(
         val cachedCountry = cachedValue(listOf("country", "countryName", "nationality"))
         val cachedGender = cachedValue(listOf("gender", "sex"))
         val cachedOwnerLevel = cachedValue(listOf("level")).toIntOrNull()
-            ?: cachedValue(listOf("levelExp")).toLongOrNull()?.let { zyoraLevelProgress(it).level } ?: 1
+            ?: cachedValue(listOf("levelExp", "exp")).toLongOrNull()?.let { zyoraLevelProgress(it).level } ?: 1
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
@@ -343,7 +343,7 @@ fun RoomInfo(
             .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }
             .orEmpty()
         val resolvedCountry = country.ifBlank { cachedCountry }
-        val resolvedOwnerLevel = profile?.let { zyoraLevelProgress(it.optLong("levelExp", 0L)).level } ?: ownerLevel
+        val resolvedOwnerLevel = profile?.let { zyoraLevelProgress(zyoraLevelExp(it)).level } ?: ownerLevel
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
