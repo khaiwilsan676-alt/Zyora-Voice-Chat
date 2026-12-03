@@ -177,8 +177,22 @@ private fun parseRoomSupport(j:JSONObject):RoomSupportSnapshot{
  val targetRows=(0 until (targets?.length()?:0)).mapNotNull{targets?.optJSONObject(it)}
  val currentTargets=targetRows.filter{v>=it.optInt("visitors")&&coins>=it.optLong("roomCoins")}
  val previousTargets=targetRows.filter{lastVisitors>=it.optInt("visitors")&&lastCoins>=it.optLong("roomCoins")}
- val currentLevel=currentTargets.maxOfOrNull{it.optInt("level")}?:0
- val previousLevel=previousTargets.maxOfOrNull{it.optInt("level")}?:0
+ // Room Level is determined by the exact visible Target & Reward table below.
+ // Both visitor and room-coin requirements must be met for a level.
+ fun targetNumber(raw:String):Long {
+  val value=raw.replace("≥","").replace(",","").trim().uppercase()
+  val multiplier=when {
+   value.endsWith("B")->1_000_000_000.0
+   value.endsWith("M")->1_000_000.0
+   value.endsWith("K")->1_000.0
+   else->1.0
+  }
+  val numeric=value.trimEnd('B','M','K').toDoubleOrNull()?:0.0
+  return (numeric*multiplier).toLong()
+ }
+ val tableTargets=getTargetRewardData()
+ val currentLevel=tableTargets.filter{v>=targetNumber(it.visitors)&&coins>=targetNumber(it.roomCoins)}.maxOfOrNull{it.lv.toIntOrNull()?:0}?:0
+ val previousLevel=tableTargets.filter{lastVisitors>=targetNumber(it.visitors)&&lastCoins>=targetNumber(it.roomCoins)}.maxOfOrNull{it.lv.toIntOrNull()?:0}?:0
  val currentSlots=currentTargets.maxOfOrNull{it.optInt("partners")}?:1
  val previousSlots=previousTargets.maxOfOrNull{it.optInt("partners")}?:1
  val slots=maxOf(1,currentSlots,previousSlots)
