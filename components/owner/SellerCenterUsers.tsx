@@ -41,9 +41,9 @@ const COIN_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry
 
 function formatCoins(value: number): string {
   const amount = Math.max(0, Number(value) || 0);
-  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace(/\\.0$/, "")}B`;
-  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\\.0$/, "")}M`;
-  if (amount >= 1_000) return `${(amount / 1_000).toFixed(1).replace(/\\.0$/, "")}K`;
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (amount >= 1_000) return `${(amount / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
   return Math.floor(amount).toLocaleString("en-IN");
 }
 
