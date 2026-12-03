@@ -469,12 +469,50 @@ fun PrivateMessageInboxSync() {
                 indexDb.saveConversation("conversation_" + accountId + "_" + peerId, peerId, saved)
             }
         }
+        val levelRewardMessage = Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
+            val messageId = payload.optString("id").ifBlank { "level-reward-" + payload.optInt("level") }
+            val body = payload.optString("text").ifBlank { "You Receive Level Rewards\nYou reached:Level " + payload.optInt("level", 1) }
+            mainHandler.post {
+                runCatching {
+                    val peerId = "hurry_system_official"
+                    val chatKey = "chat_" + accountId + "_" + peerId
+                    val history = org.json.JSONArray(indexDb.loadChat(chatKey) ?: "[]")
+                    val alreadySaved = (0 until history.length()).any { i ->
+                        history.optJSONObject(i)?.optString("id") == messageId
+                    }
+                    if (!alreadySaved) {
+                        val timestamp = payload.optLong("timestamp", System.currentTimeMillis())
+                        history.put(JSONObject().put("id", messageId).put("mine", false).put("text", body).put("timestamp", timestamp))
+                        indexDb.saveChat(chatKey, history.toString())
+                        val unreadPrefs = context.getSharedPreferences("zyora_unread_messages", Context.MODE_PRIVATE)
+                        val unreadKey = "unread_" + accountId + "_" + peerId
+                        unreadPrefs.edit().putInt(unreadKey, unreadPrefs.getInt(unreadKey, 0) + 1).apply()
+                        refreshTotalUnreadCount(context, accountId)
+                        ZyoraMessageBannerState.current = ZyoraIncomingMessageBanner(
+                            messageId = messageId,
+                            senderId = peerId,
+                            senderName = "Zyora System",
+                            senderAvatar = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a66881f8aa9e15d2fe2b9a0c.png",
+                            messageText = body
+                        )
+                    }
+                    val timestamp = payload.optLong("timestamp", System.currentTimeMillis())
+                    val saved = JSONObject().put("peerId", peerId).put("peerName", "Zyora System")
+                        .put("peerPhoto", "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a66881f8aa9e15d2fe2b9a0c.png")
+                        .put("lastMessage", body).put("timestamp", timestamp)
+                        .put("time", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp)))
+                    indexDb.saveConversation("conversation_" + accountId + "_" + peerId, peerId, saved)
+                }.onFailure { android.util.Log.e("ZyoraInboxSync", "Could not persist level reward message", it) }
+            }
+        }
         socket.on("private_message", incoming)
         socket.on("private_message_sent", sent)
+        socket.on("zyora_system_message", levelRewardMessage)
         socket.on(Socket.EVENT_CONNECT) { socket.emit("register", JSONObject().put("userId", authUid).put("accountId", accountId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")) }
         socket.connect()
         onDispose {
-            socket.off("private_message", incoming); socket.off("private_message_sent", sent)
+            socket.off("private_message", incoming); socket.off("private_message_sent", sent); socket.off("zyora_system_message", levelRewardMessage)
             socket.disconnect(); socket.close()
         }
     }
