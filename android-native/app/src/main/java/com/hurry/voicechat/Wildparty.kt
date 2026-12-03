@@ -114,7 +114,7 @@ private fun wpAsset(n:String):String {
   raw.startsWith("1787337855180_2") || raw.startsWith("1787337855180~2") -> "1787337855180~2.jpg"
   else -> if(raw.endsWith(".png") || raw.endsWith(".jpg")) raw else "$raw.png"
  }
- return "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$file"
+ return "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/$file"
 }
 private fun wpReset(now:Long=System.currentTimeMillis()):Long {
  val c=Calendar.getInstance().apply{timeInMillis=now}
@@ -142,7 +142,7 @@ private fun wpFormatTime(timeMillis: Long): String {
 }
 
 private class WpSoundManager(private val context: Context) {
- private val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+ private val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
  private val spinFileName = "VID_20261121_003408_517_bsl.mp4"
  private val betFileName = "VID_20261121_003223_909_bsl.mp4"
  private val winnerFileName = "VID_20261121_003527_312_bsl.mp4"
