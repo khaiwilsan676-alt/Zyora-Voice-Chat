@@ -374,6 +374,7 @@ fun PublicProfileScreen(
     var userGender by remember(profileCacheKey, cachedProfile, targetUser?.gender) { mutableStateOf(cachedProfile?.optString("gender")?.takeIf { it.isNotBlank() && it != "null" } ?: targetUser?.gender?.takeIf { it.isNotBlank() } ?: "Male") }
     
     var liveProfileTags by remember(profileCacheKey, cachedProfile) { mutableStateOf(cachedProfile) }
+    val publicLevel = zyoraLevelProgress(liveProfileTags?.optLong("levelExp", 0L) ?: 0L).level
     val originalAccNum = targetUser?.displayAccountNumber?.takeIf { it.isNotBlank() } ?: targetUser?.accountId?.takeIf { it.isNotBlank() } ?: "—"
     val activeSpecialId = liveProfileTags?.optString("vipId", "").orEmpty().takeIf { it.matches(Regex("\\d{1,20}")) && liveProfileTags?.optLong("vipIdExpiresAt", 0L)?.let { expiry -> expiry == 0L || expiry > System.currentTimeMillis() } == true }
     val displayAccNum = activeSpecialId ?: originalAccNum
@@ -911,9 +912,9 @@ fun PublicProfileScreen(
                     // --- EDITED: Lv.1 Ke side Family tag aur Name Center ---
                     Row(modifier = Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(24.dp).width(48.dp)) {
-                            AsyncImage(model = profileAsset("/IMG_20261028_004355.png"), contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            AsyncImage(model = profileAsset("/" + zyoraLevelBadgeAsset(publicLevel)), contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                             Text(
-                                text = "Lv.1",
+                                text = "Lv." + publicLevel,
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Normal,
