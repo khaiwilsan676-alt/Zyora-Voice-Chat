@@ -509,8 +509,29 @@ fun Level(onBack: () -> Unit = {}) {
     var profileName by remember { mutableStateOf(userName.orEmpty()) }
     var profilePhoto by remember { mutableStateOf(userPhoto) }
     var profileExp by remember { mutableLongStateOf(0L) }
+    var levelRefreshSignal by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(profileLookupId) {
+    DisposableEffect(profileLookupId) {
+        if (profileLookupId.isBlank()) return@DisposableEffect onDispose { }
+        val socket = IO.socket(SocketIOConfig.BASE_URL)
+        val listener = io.socket.emitter.Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? org.json.JSONObject ?: return@Listener
+            val aliases = payload.optJSONArray("recipientAliases")
+            val matches = profileLookupId == payload.optString("recipientId") ||
+                profileLookupId == payload.optString("userId") ||
+                (0 until (aliases?.length() ?: 0)).any { aliases?.optString(it) == profileLookupId }
+            if (matches) levelRefreshSignal++
+        }
+        socket.on("profile_gifts_updated", listener)
+        socket.connect()
+        onDispose {
+            socket.off("profile_gifts_updated", listener)
+            socket.disconnect()
+            socket.close()
+        }
+    }
+
+    LaunchedEffect(profileLookupId, levelRefreshSignal) {
         if (profileLookupId.isNotBlank()) {
             while (true) {
                 val profile = withContext(Dispatchers.IO) {
