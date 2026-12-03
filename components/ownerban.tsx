@@ -157,7 +157,6 @@ export default function OwnerBan() {
           if (resBan.ok) {
             setInlineUserId('')
             setDescription('')
-            setMemberName('')
             fetchBans()
             alert("Banned successfully")
           } else {
