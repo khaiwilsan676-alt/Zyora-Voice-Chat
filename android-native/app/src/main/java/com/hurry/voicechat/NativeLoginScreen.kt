@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +90,6 @@ import java.net.URL
 
 private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
-private const val PRIVACY_POLICY_URL = "https://khaiwilsan676-alt.github.io/Khai-dev/privacy-policy.html"
 private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1796221810833.png"
 private const val BAN_PILL_MESSAGE = "You Account have been banned for Breaking App rules and Policy Any Issue contact With App official"
 private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
@@ -100,7 +98,6 @@ private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
 @Composable
 fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("welcome") }
     var accountTab by remember { mutableStateOf("uid") }
@@ -555,7 +552,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Spacer(Modifier.height(26.dp))
 
-                        PolicyFooterText(onClick = { showPrivacyPolicy = true }, onWebClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
+                        PolicyFooterText(onClick = { showPrivacyPolicy = true })
                     } else {
                         // Account Bottom Sheet (UID Login / Mail Login)
                         Box(
@@ -1486,7 +1483,7 @@ private fun BottomBlueWaveDecoration() {
 }
 
 @Composable
-private fun PolicyFooterText(onClick: () -> Unit, onWebClick: () -> Unit) {
+private fun PolicyFooterText(onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = buildAnnotatedString {
@@ -1498,9 +1495,6 @@ private fun PolicyFooterText(onClick: () -> Unit, onWebClick: () -> Unit) {
             color = Color(0xFF6B7280), fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
         )
-        Spacer(Modifier.width(6.dp))
-        Text("Web", color = Color(0xFF2563EB), fontSize = 12.sp, textDecoration = TextDecoration.Underline,
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onWebClick() })
     }
 }
 
