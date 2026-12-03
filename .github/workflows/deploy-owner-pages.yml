@@ -8,6 +8,7 @@ on:
       - 'app/**'
       - 'components/**'
       - 'public/**'
+      - 'privacy-policy.html'
       - 'package.json'
       - 'package-lock.json'
       - 'next.config.*'
@@ -49,6 +50,8 @@ jobs:
         run: |
           test -f out/index.html
           test -f out/owner/index.html
+          cp privacy-policy.html out/privacy-policy.html
+          test -f out/privacy-policy.html
           touch out/.nojekyll
 
       - name: Configure Pages
