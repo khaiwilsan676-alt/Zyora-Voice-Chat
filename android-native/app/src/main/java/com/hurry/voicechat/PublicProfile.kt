@@ -562,7 +562,9 @@ fun PublicProfileScreen(
                 // Add only fields not already present locally. Existing cached
                 // profile data is immutable here: a bulk server snapshot must not
                 // overwrite or clear previously saved values.
-                if (latest.has(key) && !merged.has(key)) {
+                if (key == "levelExp" || key == "exp") {
+                    if (latest.has(key) && !latest.isNull(key)) merged.put(key, latest.opt(key))
+                } else if (latest.has(key) && !merged.has(key)) {
                     val value = latest.optString(key, "")
                     if (value.isNotBlank() && value != "null" && value != "[]") {
                         merged.put(key, value)
