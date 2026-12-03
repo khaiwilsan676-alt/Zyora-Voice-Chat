@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 
 data class RoomInfoOwner(val id:String="",val uid:String="",val accountId:String="",val name:String,val image:String,val vipId:String="",val vipIdBadge:Boolean=false)
 data class RoomInfoData(val roomName:String,val roomDp:String,val roomAnnouncement:String,val roomId:String)
-data class RoomInfoFollower(val accountId:String,val name:String,val image:String,val country:String="",val gender:String="")
+data class RoomInfoFollower(val accountId:String,val name:String,val image:String,val country:String="",val gender:String="",val level:Int=1)
 
 @Composable
 fun RoomInfo(
@@ -181,6 +181,7 @@ fun RoomInfo(
     }
     var ownerCountry by remember(roomOwner.accountId) { mutableStateOf("") }
     var ownerGender by remember(roomOwner.accountId) { mutableStateOf("") }
+    var ownerLevel by remember(roomOwner.accountId) { mutableIntStateOf(1) }
     var memberProfiles by remember { mutableStateOf<Map<String, RoomInfoFollower>>(emptyMap()) }
 
     LaunchedEffect(roomFollowers.map { it.accountId }, roomAdmins.map { it.accountId }) {
@@ -201,7 +202,8 @@ fun RoomInfo(
                             name = member.name.ifBlank { saved.optString("name") },
                             image = member.image.ifBlank { saved.optString("image") },
                             country = member.country.ifBlank { saved.optString("country") },
-                            gender = member.gender.ifBlank { saved.optString("gender") }
+                            gender = member.gender.ifBlank { saved.optString("gender") },
+                            level = saved.optInt("level", member.level)
                         )
                     }
                 }.getOrNull()
@@ -213,7 +215,8 @@ fun RoomInfo(
                 name = member.name.ifBlank { saved?.name.orEmpty() },
                 image = member.image.ifBlank { saved?.image.orEmpty() },
                 country = member.country.ifBlank { saved?.country.orEmpty() },
-                gender = member.gender.ifBlank { saved?.gender.orEmpty() }
+                gender = member.gender.ifBlank { saved?.gender.orEmpty() },
+                level = saved?.level ?: member.level
             )
         }
         memberProfiles = initial
@@ -245,7 +248,8 @@ fun RoomInfo(
                         }.orEmpty()
                         val resolved = base.copy(
                             country = roomProfileCountry.ifBlank { base.country },
-                            gender = roomProfileGender
+                            gender = roomProfileGender,
+                            level = remoteProfile?.let { zyoraLevelProgress(it.optLong("levelExp", 0L)).level } ?: base.level
                         )
                         runCatching {
                             val db = NativeIndexDatabase(context)
@@ -301,6 +305,7 @@ fun RoomInfo(
             }
             if (cachedCountry.isNotBlank()) ownerCountry = cachedCountry
             if (cachedGender.isNotBlank()) ownerGender = cachedGender
+            ownerLevel = cached.optInt("level", ownerLevel)
         }
 
         // Refresh profile and room-country independently; neither request blocks
@@ -336,6 +341,7 @@ fun RoomInfo(
             .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }
             .orEmpty()
         val resolvedCountry = country.ifBlank { cachedCountry }
+        val resolvedOwnerLevel = profile?.let { zyoraLevelProgress(it.optLong("levelExp", 0L)).level } ?: ownerLevel
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
@@ -344,6 +350,7 @@ fun RoomInfo(
             }
             if (resolvedCountry.isNotBlank()) ownerCountry = resolvedCountry
             if (gender.isNotBlank()) ownerGender = gender
+            ownerLevel = resolvedOwnerLevel
         }
 
         withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -355,6 +362,7 @@ fun RoomInfo(
                         .put("image", image.ifBlank { cachedImage.ifBlank { roomOwner.image } })
                         .put("country", resolvedCountry)
                         .put("gender", gender)
+                        .put("level", resolvedOwnerLevel)
                         .put("updatedAt", System.currentTimeMillis())
                 )
             }
@@ -513,7 +521,8 @@ fun RoomInfo(
                                 ?: roomOwner.accountId.ifBlank { roomOwner.id.ifBlank { roomOwner.uid } },
                             "Owner", ownerCountry, ownerGender,
                             vipId = ownerVipId,
-                            showVipIdBadge = ownerVipBadge && ownerVipId.isNotBlank()
+                            showVipIdBadge = ownerVipBadge && ownerVipId.isNotBlank(),
+                            level = ownerLevel
                         ) {
                             onOpenProfile(RoomInfoFollower(roomOwner.accountId.ifBlank { roomOwner.id.ifBlank { roomOwner.uid } }, ownerDisplayName, ownerDisplayImage, ownerCountry, ownerGender))
                         }
@@ -530,7 +539,7 @@ fun RoomInfo(
                     val allMembers = orderedAdmins + regularMembers
                     items(allMembers, key = { "member-${it.accountId}" }) { f ->
                         val profile = memberProfiles[f.accountId] ?: f.copy(country = "")
-                        MemberRow(profile.name, profile.image, profile.accountId, if (profile.accountId in adminIds) "Admin" else "", profile.country, profile.gender) { onOpenProfile(profile) }
+                        MemberRow(profile.name, profile.image, profile.accountId, if (profile.accountId in adminIds) "Admin" else "", profile.country, profile.gender, level = profile.level) { onOpenProfile(profile) }
                     }
                 }
             }
@@ -663,6 +672,7 @@ private fun MemberRow(
     role: String,
     country: String,
     gender: String = "",
+    level: Int = 1,
     vipId: String = "",
     showVipIdBadge: Boolean = false,
     onClick: () -> Unit
@@ -709,12 +719,12 @@ private fun MemberRow(
                     }
                 }
                 Box(Modifier.height(16.dp).width(36.dp)) {
-                    AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261028_004355.png",
+                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(level),
                         contentDescription="Level", 
                         contentScale=ContentScale.FillBounds, modifier=Modifier.fillMaxSize())
                     
                     // Yahan LV.1 kar diya aur offset(1.dp, -3.dp) lagaya (1dp right, 3dp up)
-                    Text("LV.1", color=Color.White, fontSize=8.sp, fontWeight=FontWeight.Bold,
+                    Text("Lv." + level, color=Color.White, fontSize=8.sp, fontWeight=FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 4.dp)
