@@ -61,6 +61,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -91,6 +92,7 @@ private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1796221810833.png"
 private const val BAN_PILL_MESSAGE = "You Account have been banned for Breaking App rules and Policy Any Issue contact With App official"
+private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,14 +114,25 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
 
+    var pendingLoginAction by remember { mutableStateOf<String?>(null) }
+
     var showBanPill by remember { mutableStateOf(false) }
     var banPillNonce by remember { mutableIntStateOf(0) }
+    var showCancelPill by remember { mutableStateOf(false) }
+    var cancelPillNonce by remember { mutableIntStateOf(0) }
     var cachedDeviceBanned by remember { mutableStateOf<Boolean?>(null) }
     val initialBanCheckDeferred = remember { CompletableDeferred<Boolean>() }
 
     fun triggerBanPill() {
         error = ""
+        showCancelPill = false
         banPillNonce++
+    }
+
+    fun triggerCancelPill() {
+        error = ""
+        showBanPill = false
+        cancelPillNonce++
     }
 
     LaunchedEffect(banPillNonce) {
@@ -127,6 +140,14 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             showBanPill = true
             delay(5000L)
             showBanPill = false
+        }
+    }
+
+    LaunchedEffect(cancelPillNonce) {
+        if (cancelPillNonce > 0) {
+            showCancelPill = true
+            delay(3000L)
+            showCancelPill = false
         }
     }
 
@@ -147,7 +168,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
         if (result.resultCode != Activity.RESULT_OK || result.data == null) {
             googleLoading = false
             loading = false
-            error = "Google sign-in was cancelled. Please try again."
+            triggerCancelPill()
         } else {
             scope.launch {
                 loading = true
@@ -190,11 +211,98 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                         FirebaseAuth.getInstance().signOut()
                         cachedDeviceBanned = true
                         triggerBanPill()
+                    } else if (isCancelError(t)) {
+                        triggerCancelPill()
                     } else {
                         error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
                     }
                 } finally {
                     googleLoading = false
+                    loading = false
+                }
+            }
+        }
+    }
+
+    fun startGoogleLogin() {
+        if (loading || googleLoading) return
+        error = ""
+        if (cachedDeviceBanned == true) {
+            triggerBanPill()
+            scope.launch(Dispatchers.IO) {
+                cachedDeviceBanned = checkPreLoginBan(context)
+            }
+            return
+        }
+        scope.launch {
+            loading = true
+            var launchingLegacy = false
+            try {
+                val isPreBanned = if (cachedDeviceBanned != null) {
+                    cachedDeviceBanned == true
+                } else {
+                    googleLoading = true
+                    val result = initialBanCheckDeferred.await()
+                    googleLoading = false
+                    result
+                }
+                if (isPreBanned) {
+                    triggerBanPill()
+                    return@launch
+                }
+
+                val user = googleBackendSignIn(context) {
+                    googleLoading = true
+                }
+                val (deviceLock, existingProfile) = withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        val lockDeferred = async {
+                            if (isOfficialAuthUser(user)) JSONObject().put("allowed", true)
+                            else verifyDeviceGoogleAccount(user, context)
+                        }
+                        val profileDeferred = async {
+                            fetchExistingUserProfile(user.optString("localId"))
+                        }
+                        lockDeferred.await() to profileDeferred.await()
+                    }
+                }
+                if (!deviceLock.optBoolean("allowed", false)) {
+                    registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
+                    registeredDeviceEmail = deviceLock.optString("registeredEmail")
+                    registeredDeviceMethod = deviceLock.optString("registeredMethod", "Google")
+                    showDeviceRegisteredDialog = true
+                    FirebaseAuth.getInstance().signOut()
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { syncHurryUser(user, context, existingProfile) }
+                if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
+                context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
+                    .putString("uid", user.optString("localId"))
+                    .putString("email", user.optString("email"))
+                    .putString("idToken", user.optString("idToken"))
+                    .remove("banReason")
+                    .apply()
+                onLoginSuccess()
+            } catch (t: Throwable) {
+                if (isCancelError(t)) {
+                    triggerCancelPill()
+                } else if (t is androidx.credentials.exceptions.NoCredentialException) {
+                    launchingLegacy = true
+                    val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                        .requestIdToken(context.getString(R.string.default_web_client_id))
+                        .requestEmail()
+                        .build()
+                    legacyGoogleLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
+                } else if (isBanError(t.message)) {
+                    FirebaseAuth.getInstance().signOut()
+                    cachedDeviceBanned = true
+                    triggerBanPill()
+                } else {
+                    error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
+                }
+            } finally {
+                googleLoading = false
+                if (!launchingLegacy) {
                     loading = false
                 }
             }
@@ -423,7 +531,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                             onClick = {
                                 if (loading || googleLoading) return@OutlinedButton
                                 error = ""
-                                // If already known banned, show bottom pill immediately and do NOT open picker
+                                // If already known banned, show bottom pill immediately and do NOT open card/picker
                                 if (cachedDeviceBanned == true) {
                                     triggerBanPill()
                                     scope.launch(Dispatchers.IO) {
@@ -431,80 +539,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                                     }
                                     return@OutlinedButton
                                 }
-                                scope.launch {
-                                    loading = true
-                                    var launchingLegacy = false
-                                    try {
-                                        // Ensure pre-login ban check finishes before opening Google picker
-                                        val isPreBanned = if (cachedDeviceBanned != null) {
-                                            cachedDeviceBanned == true
-                                        } else {
-                                            googleLoading = true
-                                            val result = initialBanCheckDeferred.await()
-                                            googleLoading = false
-                                            result
-                                        }
-                                        if (isPreBanned) {
-                                            triggerBanPill()
-                                            return@launch
-                                        }
-
-                                        val user = googleBackendSignIn(context) {
-                                            googleLoading = true
-                                        }
-                                        val (deviceLock, existingProfile) = withContext(Dispatchers.IO) {
-                                            coroutineScope {
-                                                val lockDeferred = async {
-                                                    if (isOfficialAuthUser(user)) JSONObject().put("allowed", true)
-                                                    else verifyDeviceGoogleAccount(user, context)
-                                                }
-                                                val profileDeferred = async {
-                                                    fetchExistingUserProfile(user.optString("localId"))
-                                                }
-                                                lockDeferred.await() to profileDeferred.await()
-                                            }
-                                        }
-                                        if (!deviceLock.optBoolean("allowed", false)) {
-                                            registeredDeviceAccountId = deviceLock.optString("registeredAccountId")
-                                            registeredDeviceEmail = deviceLock.optString("registeredEmail")
-                                            registeredDeviceMethod = deviceLock.optString("registeredMethod", "Google")
-                                            showDeviceRegisteredDialog = true
-                                            FirebaseAuth.getInstance().signOut()
-                                            return@launch
-                                        }
-                                        withContext(Dispatchers.IO) { syncHurryUser(user, context, existingProfile) }
-                                        if (!isOfficialAuthUser(user)) rememberRegisteredGoogleAccount(user, context)
-                                        context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit()
-                                            .putString("uid", user.optString("localId"))
-                                            .putString("email", user.optString("email"))
-                                            .putString("idToken", user.optString("idToken"))
-                                            .remove("banReason")
-                                            .apply()
-                                        onLoginSuccess()
-                                    } catch (t: Throwable) {
-                                        if (t is GetCredentialCancellationException) {
-                                            error = "Google sign-in was cancelled. Please try again."
-                                        } else if (t is androidx.credentials.exceptions.NoCredentialException) {
-                                            launchingLegacy = true
-                                            val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                                                .requestIdToken(context.getString(R.string.default_web_client_id))
-                                                .requestEmail()
-                                                .build()
-                                            legacyGoogleLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
-                                        } else if (isBanError(t.message)) {
-                                            FirebaseAuth.getInstance().signOut()
-                                            cachedDeviceBanned = true
-                                            triggerBanPill()
-                                        } else {
-                                            error = authErrorText(t.message ?: "Google sign-in failed. Please try again.")
-                                        }
-                                    } finally {
-                                        googleLoading = false
-                                        if (!launchingLegacy) {
-                                            loading = false
-                                        }
-                                    }
-                                }
+                                pendingLoginAction = "google"
                             },
                             enabled = !loading,
                             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -687,7 +722,8 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Button(
                             onClick = {
-                                if (accountTab == "uid") submitUidAuth() else submitEmailAuth(false)
+                                error = ""
+                                pendingLoginAction = if (accountTab == "uid") "uid" else "mail"
                             },
                             enabled = canSubmit,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -715,6 +751,28 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 // Bottom Blue Wave + Glossy 3D Blue Heart Decoration
                 BottomBlueWaveDecoration()
             }
+        }
+
+        if (pendingLoginAction != null) {
+            WelcomeAgreementDialog(
+                onAgree = {
+                    val action = pendingLoginAction
+                    pendingLoginAction = null
+                    when (action) {
+                        "google" -> startGoogleLogin()
+                        "uid" -> submitUidAuth()
+                        "mail" -> submitEmailAuth(false)
+                    }
+                },
+                onDisagree = {
+                    pendingLoginAction = null
+                    triggerCancelPill()
+                },
+                onOpenPolicy = {
+                    pendingLoginAction = null
+                    showPrivacyPolicy = true
+                }
+            )
         }
 
         if (googleLoading) {
@@ -770,6 +828,34 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             }
         }
 
+        // Bottom Black/70 Cancel Pill Popup (auto-dismisses after 3 seconds)
+        AnimatedVisibility(
+            visible = showCancelPill,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 26.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.70f))
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = CANCEL_PILL_MESSAGE,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
         if (showDeviceRegisteredDialog) {
             Dialog(onDismissRequest = { showDeviceRegisteredDialog = false }) {
                 Column(
@@ -796,6 +882,116 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                     ) { Text("OK", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeAgreementDialog(
+    onAgree: () -> Unit,
+    onDisagree: () -> Unit,
+    onOpenPolicy: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDisagree,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.84f)
+                .widthIn(max = 330.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.White)
+                .padding(horizontal = 24.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Welcome to Zyora",
+                color = Color(0xFF111827),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                text = buildAnnotatedString {
+                    append("By clicking 'Agree', you confirm that you are 18 years of age or older and that you have carefully read and agree to all terms of the ")
+                    withStyle(
+                        SpanStyle(
+                            color = Color(0xFF2563EB),
+                            fontWeight = FontWeight.Medium,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    ) {
+                        append("User Agreement")
+                    }
+                    append(" and ")
+                    withStyle(
+                        SpanStyle(
+                            color = Color(0xFF2563EB),
+                            fontWeight = FontWeight.Medium,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    ) {
+                        append("Privacy Policy")
+                    }
+                },
+                color = Color(0xFF1F2937),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onOpenPolicy() }
+            )
+
+            Spacer(Modifier.height(26.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF0B5DF2),
+                                Color(0xFF2563EB),
+                                Color(0xFF3898FF)
+                            )
+                        )
+                    )
+                    .clickable { onAgree() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Agree",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                text = "Disagree",
+                color = Color(0xFF9CA3AF),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onDisagree() }
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
     }
 }
@@ -1122,6 +1318,12 @@ private fun SheetAuthField(
             }
         }
     }
+}
+
+private fun isCancelError(t: Throwable): Boolean {
+    if (t is GetCredentialCancellationException) return true
+    val msg = t.message.orEmpty()
+    return msg.contains("cancel", ignoreCase = true)
 }
 
 private fun isBanError(message: String?): Boolean {
