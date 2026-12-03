@@ -73,7 +73,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val RAW_MSG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val RAW_MSG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 
 private fun containsProhibitedChatText(value: String): Boolean {
