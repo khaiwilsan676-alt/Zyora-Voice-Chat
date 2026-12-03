@@ -421,7 +421,7 @@ fun JitsiRoomAudio(
                 AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                     .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(channelMask).build())
-                    .setBufferSizeInBytes(maxOf(minOut, frameBytes * 4))
+                    .setBufferSizeInBytes(maxOf(minOut, frameBytes * 2))
                     .setTransferMode(AudioTrack.MODE_STREAM).build()
                     .takeIf { it.state == AudioTrack.STATE_INITIALIZED }
             }.getOrNull()
@@ -494,7 +494,9 @@ fun JitsiRoomAudio(
                             // Keep the intelligibility gain for multiple speakers,
                             // but scale the entire mixed frame before PCM conversion.
                             // Per-sample clipping creates harsh crackle on overlapping peaks.
-                            val baseGain = if (activeSpeakers == 0) 0.0 else 1.0 / kotlin.math.sqrt(activeSpeakers.toDouble())
+                            // Raise incoming room voice level while keeping overlapping speakers balanced.
+                            // peakGuard below remains the final PCM clipping limiter.
+                            val baseGain = if (activeSpeakers == 0) 0.0 else 1.5 / kotlin.math.sqrt(activeSpeakers.toDouble())
                             val peak = mixed.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1L).toDouble()
                             val peakGuard = minOf(1.0, 32700.0 / (peak * baseGain.coerceAtLeast(0.000001)))
                             val gain = baseGain * peakGuard
@@ -530,15 +532,9 @@ fun JitsiRoomAudio(
                             }
                         }
                         if (isVoicePacket && !voicePlaybackPrimed) {
-                            val deadline = System.nanoTime() + 60_000_000L
-                            while (alive.get() && latestPlaybackVoiceEnabled &&
-                                voiceSpeakerQueues.values.sumOf { it.size } < 2 &&
-                                System.nanoTime() < deadline
-                            ) {
-                                try { Thread.sleep(3) } catch (_: InterruptedException) {
-                                    if (!alive.get()) break
-                                }
-                            }
+                            // The current packet has already been dequeued above.
+                            // Do not wait for two more packets here: that delays the
+                            // first audible frame and makes room voice feel sluggish.
                             voicePlaybackPrimed = true
                         }
                         val track = synchronized(playerLock) { if (isVoicePacket) voicePlayer else musicPlayer } ?: continue
