@@ -1,5 +1,7 @@
 package com.hurry.voicechat
 
+import android.net.Uri
+import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,6 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +37,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-private data class BagRewardItem(val id: String, val name: String, val tab: String, val image: String, val duration: String, val expiresAt: Long)
+private data class BagRewardItem(val id: String, val name: String, val tab: String, val image: String, val video: String, val duration: String, val expiresAt: Long)
 
 @Composable
 fun BagPage(onBack: () -> Unit = {}) {
@@ -42,6 +51,8 @@ fun BagPage(onBack: () -> Unit = {}) {
     var selectedTab by remember { mutableStateOf("Avatar Frame") }
     var rewards by remember { mutableStateOf<List<BagRewardItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var selectedEntry by remember { mutableStateOf<BagRewardItem?>(null) }
+    var entryVideoView by remember { mutableStateOf<VideoView?>(null) }
 
     LaunchedEffect(userId) {
         if (userId.isBlank()) { loading = false; return@LaunchedEffect }
@@ -66,6 +77,7 @@ fun BagPage(onBack: () -> Unit = {}) {
                                     item.optString("name", "Reward"),
                                     tab,
                                     item.optString("image"),
+                                    item.optString("video"),
                                     item.optString("duration"),
                                     item.optLong("expiresAt", 0L)
                                 ))
@@ -108,7 +120,7 @@ fun BagPage(onBack: () -> Unit = {}) {
             LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visibleItems, key = { it.id }) { item ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).clickable(enabled = item.tab == "Entry" && item.video.isNotBlank()) { selectedEntry = item }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AsyncImage(
@@ -135,6 +147,42 @@ fun BagPage(onBack: () -> Unit = {}) {
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+
+    selectedEntry?.let { entry ->
+        val videoUrl = if (entry.video.startsWith("http://", true) || entry.video.startsWith("https://", true))
+            entry.video else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + entry.video.removePrefix("/")
+        Dialog(
+            onDismissRequest = {
+                entryVideoView?.stopPlayback()
+                entryVideoView = null
+                selectedEntry = null
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                AndroidView(
+                    factory = { viewContext ->
+                        VideoView(viewContext).apply {
+                            entryVideoView = this
+                            setVideoURI(Uri.parse(videoUrl))
+                            setOnPreparedListener { player -> player.isLooping = true; start() }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(320.dp)
+                )
+                IconButton(
+                    onClick = {
+                        entryVideoView?.stopPlayback()
+                        entryVideoView = null
+                        selectedEntry = null
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close entry preview", tint = Color.White)
                 }
             }
         }
