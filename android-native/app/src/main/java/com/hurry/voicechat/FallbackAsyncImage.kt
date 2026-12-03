@@ -13,7 +13,7 @@ import coil3.compose.AsyncImagePainter
  * Shows the selected room/user DP whenever one is provided.
  * The bundled-style fallback is used only when no valid DP was supplied.
  */
-const val ZYORA_DEFAULT_AVATAR_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000d0408211a5b096ee1cc2d12a.png"
+const val ZYORA_DEFAULT_AVATAR_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000d0408211a5b096ee1cc2d12a.png"
 
 /** Redirect persisted avatar URLs from retired Render deployments to the active Zyora API. */
 private fun normalizeZyoraAvatarSource(raw: String): String {
