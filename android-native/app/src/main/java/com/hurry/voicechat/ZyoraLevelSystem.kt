@@ -1,5 +1,7 @@
 package com.hurry.voicechat
 
+import org.json.JSONObject
+
 /**
  * Gift-only level progression. Each entry is the EXP required to move
  * from the current level to the next level; values for level ranges repeat.
@@ -35,6 +37,22 @@ private fun zyoraExpRequiredAtLevel(level: Int): Long = when (level.coerceIn(1, 
     in 71..80 -> 10_000_000_000L
     in 81..90 -> 500_000_000_000L
     else -> 1_500_000_000_000L
+}
+
+internal fun zyoraLevelExp(profile: JSONObject?): Long {
+    if (profile == null) return 0L
+    for (key in listOf("levelExp", "exp")) {
+        if (profile.has(key) && !profile.isNull(key)) {
+            val value = profile.optLong(key, -1L)
+            if (value >= 0L) return value
+        }
+    }
+    for (key in listOf("profile", "userData", "stats")) {
+        val nested = profile.optJSONObject(key) ?: continue
+        val value = zyoraLevelExp(nested)
+        if (value > 0L) return value
+    }
+    return 0L
 }
 
 internal fun zyoraLevelProgress(totalExp: Long): ZyoraLevelProgress {
