@@ -151,22 +151,27 @@ fun RoomProfile(
     var roomProfileLevel by remember(roomProfileIdentity) { mutableIntStateOf(user.level.coerceIn(1, 100)) }
     LaunchedEffect(roomProfileIdentity) {
         if (roomProfileIdentity.isNotBlank()) {
-            val profile = withContext(Dispatchers.IO) {
-                runCatching {
-                    ProfilePersistence.load(
-                        TargetUser(
-                            id = user.id.orEmpty().ifBlank { roomProfileIdentity },
-                            uid = user.uid.orEmpty().ifBlank { roomProfileIdentity },
-                            name = user.name,
-                            accountId = roomProfileIdentity,
-                            displayAccountNumber = roomProfileIdentity,
-                            photo = user.image,
-                            image = user.image
+            while (true) {
+                val profile = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ProfilePersistence.load(
+                            TargetUser(
+                                id = user.id.orEmpty().ifBlank { roomProfileIdentity },
+                                uid = user.uid.orEmpty().ifBlank { roomProfileIdentity },
+                                name = user.name,
+                                accountId = roomProfileIdentity,
+                                displayAccountNumber = roomProfileIdentity,
+                                photo = user.image,
+                                image = user.image
+                            )
                         )
-                    )
-                }.getOrNull()
+                    }.getOrNull()
+                }
+                if (profile != null) roomProfileLevel = zyoraLevelProgress(
+                    profile.optLong("levelExp", profile.optLong("exp", 0L))
+                ).level
+                kotlinx.coroutines.delay(10_000)
             }
-            if (profile != null) roomProfileLevel = zyoraLevelProgress(profile.optLong("levelExp", 0L)).level
         }
     }
     val coroutineScope = rememberCoroutineScope()
