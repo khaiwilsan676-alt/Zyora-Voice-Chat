@@ -406,6 +406,27 @@ fun PublicProfileScreen(
             uriToCrop = saved 
         }
     }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { picked ->
+            val saved = ProfilePersistence.imageDataUri(context, picked) ?: picked.toString()
+            coroutineScope.launch {
+                val uploaded = if (saved.startsWith("data:image/")) {
+                    withContext(Dispatchers.IO) {
+                        ProfilePersistence.uploadImageToMongoDB(saved, "${currentUserId}-cover", "profile-cover")
+                    }
+                } else saved
+                if (!uploaded.isNullOrBlank()) {
+                    coverPhotos = (coverPhotos + profileAsset(uploaded)).take(4)
+                    val fields = mapOf(
+                        "coverPhotos" to org.json.JSONArray(coverPhotos).toString(),
+                        "coverPhoto" to (coverPhotos.firstOrNull() ?: "")
+                    )
+                    ProfilePersistence.save(targetUser, fields)
+                }
+            }
+        }
+    }
+
     val albumPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { picked -> if (albumImages.size < 4) { val saved = ProfilePersistence.imageDataUri(context, picked) ?: picked.toString(); albumImages = albumImages + saved; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("albumImages" to org.json.JSONArray(albumImages).toString()); ProfilePersistence.save(targetUser, fields); } } }
     }
@@ -1696,7 +1717,7 @@ fun PublicProfileScreen(
                                     modifier = Modifier.requiredSize(64.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.1f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Box(Modifier.fillMaxSize().clickable { showBackgroundLevelHint = true }, contentAlignment = Alignment.Center) {
+                                    Box(Modifier.fillMaxSize().clickable { if (publicLevel >= 25) coverPicker.launch("image/*") else showBackgroundLevelHint = true }, contentAlignment = Alignment.Center) {
                                         Text("+", fontSize = 30.sp, color = Color.Gray, fontWeight = FontWeight.Light)
                                     }
                                 }
@@ -1730,7 +1751,7 @@ fun PublicProfileScreen(
                         if (showBackgroundLevelHint) {
                             Popup(alignment = Alignment.Center, onDismissRequest = { showBackgroundLevelHint = false }) {
                                 Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(10.dp), shadowElevation = 0.dp) {
-                                    Text("Reach Level 5", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    Text("Reach Lv. 25", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                                 }
                             }
