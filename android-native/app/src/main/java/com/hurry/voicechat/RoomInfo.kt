@@ -487,7 +487,7 @@ fun RoomInfo(
                             }
                         }
                         AsyncImage(
-                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261105_125330.png",
+                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261105_125330.png",
                             contentDescription = "Chat",
                             modifier = Modifier.size(36.dp).clip(CircleShape).clickable { onOpenOwnerChat(RoomInfoFollower(roomOwner.accountId.ifBlank { roomOwner.uid }.ifBlank { roomOwner.id }, ownerDisplayName, ownerDisplayImage, ownerCountry)) },
                             contentScale = ContentScale.Crop
@@ -574,7 +574,7 @@ fun RoomInfo(
                             
                             // Ye rahi teri nayi image wali button bss 
                             AsyncImage(
-                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261107_205456.png",
+                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261107_205456.png",
                                 contentDescription = "Share",
                                 modifier = Modifier
                                     .height(28.dp)
@@ -672,7 +672,7 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
-            model = if (image.isBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png" else image,
+            model = if (image.isBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" else image,
             contentDescription = name,
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Crop
