@@ -991,7 +991,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         AsyncImage(
-                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261106_003241.png",
+                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261106_003241.png",
                             contentDescription = "Room restriction",
                             modifier = Modifier.size(76.dp),
                             contentScale = ContentScale.Fit
