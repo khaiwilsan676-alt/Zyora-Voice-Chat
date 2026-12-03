@@ -447,8 +447,7 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             .apply()
 
         // Update only the balance fields; the rest of the wallet UI stays mounted.
-        if (coins != displayedBalance) coins = displayedBalance
-        if (diamonds != serverDiamonds) diamonds = serverDiamonds
+        if (coins != displayedBalance) coins = displayedBalance        if (diamonds != serverDiamonds) diamonds = serverDiamonds
     }
 
     if (showDetails != null) {
@@ -897,8 +896,7 @@ private fun FirstRechargePackageDialog(
             )
 
             // Inner Content Overlay (4 Tight Small Cards + Original-Height Blue Shine Button + Strikethrough Price)
-            BoxWithConstraints(Modifier.matchParentSize()) {
-                if (maxHeight > 120.dp) {
+            BoxWithConstraints(Modifier.matchParentSize()) {                if (maxHeight > 120.dp) {
                     val sidePad = maxWidth * 0.122f
                     val topPad = maxHeight * 0.352f
                     val smallCardHeight = maxHeight * 0.214f
@@ -1319,6 +1317,13 @@ private fun DiamondsContent(
 @Composable
 private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
+    val currentUserName = remember(currentUserId) {
+        sequenceOf("name", "username", "displayName", "nickName")
+            .mapNotNull { authPrefs.getString(it, null)?.trim() }
+            .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" && !it.equals("User", ignoreCase = true) }
+            ?: "User"
+    }
     val sellerCachePrefs = remember(context) { context.getSharedPreferences("zyora_wallet_agent_cache", Context.MODE_PRIVATE) }
     var sellers by remember(context) {
         mutableStateOf(runCatching {
@@ -1347,8 +1352,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
         // Seller IDs are owner-configured and must not vanish because a transient
         // Render/MongoDB response returned an empty or incomplete list.
         // Keep the last known-good cards and retry in the background.
-        while (true) {
-            val refreshed = fetchWalletAgentSellers()
+        while (true) {            val refreshed = fetchWalletAgentSellers()
             if (!refreshed.isNullOrEmpty()) {
                 val stableRows = refreshed.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }
                     .distinctBy { it.uid }
@@ -1563,29 +1567,29 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
                 val whatsappDigits = seller.whatsapp.filter(Char::isDigit).let { raw ->
                     if (raw.length == 10) "91$raw" else raw
                 }
+                val openAgentWhatsApp = {
+                    if (whatsappDigits.isNotBlank()) {
+                        val message = "Hey,\nMy Zyora ID: $currentUserId\nIM, $currentUserName\nWant an Offline Recharge"
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://wa.me/$whatsappDigits?text=${Uri.encode(message)}")
+                                )
+                            )
+                        }
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth()
-                        .then(if (whatsappDigits.isNotBlank()) Modifier.clickable {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$whatsappDigits")))
-                            }
-                        } else Modifier),
+                        .then(if (whatsappDigits.isNotBlank()) Modifier.clickable { openAgentWhatsApp() } else Modifier),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Whatsapp:", fontSize = 13.sp, color = Color(0xFF374151))
                     Spacer(Modifier.weight(1f))
                     if (seller.whatsapp.isNotBlank()) {
                         Row(
-                            Modifier.clip(RoundedCornerShape(4.dp)).clickable {
-                                runCatching {
-                                    val digits = seller.whatsapp.filter(Char::isDigit).let { raw ->
-                                        if (raw.length == 10) "91$raw" else raw
-                                    }
-                                    if (digits.isNotBlank()) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")))
-                                    }
-                                }
-                            },
+                            Modifier.clip(RoundedCornerShape(4.dp)).clickable { openAgentWhatsApp() },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -1797,144 +1801,3 @@ private fun PaymentSheet(
                     Text(String.format(java.util.Locale.US, "%,d", coins), Modifier.padding(start = 4.dp),
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                 }
-
-                Box(Modifier.padding(start = 12.dp).size(20.dp)
-                    .clip(RoundedCornerShape(50))
-                    .border(2.dp, Color(0xFF0044FF), RoundedCornerShape(50)),
-                    contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF0044FF)))
-                }
-            }
-
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp).height(50.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Color(0xFF0044FF))
-                .clickable { onRecharge() },
-                contentAlignment = Alignment.Center) {
-                Text("Recharge", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaySheet(onClose: () -> Unit, onSelect: (String) -> Unit, title: String = "Pay Using") {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(Color.White).padding(bottom = 8.dp)) {
-
-            Box(Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 16.dp)) {
-                Text(title, Modifier.align(Alignment.Center),
-                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
-            }
-            HorizontalDivider(color = Color(0xFFF9FAFB))
-
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                PayRow("GPay", { onSelect("GPay") }) {
-                    AsyncImage(GPAY_LOGO, null, Modifier.fillMaxSize().clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
-                }
-                HorizontalDivider(color = Color(0xFFF9FAFB))
-                PayRow("PhonePe", { onSelect("PhonePe") }) {
-                    AsyncImage(PHONEPE_LOGO, null, Modifier.fillMaxSize().clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
-                }
-                HorizontalDivider(color = Color(0xFFF9FAFB))
-                PayRow("Paytm", { onSelect("Paytm") }) {
-                    AsyncImage(PAYTM_LOGO, null, Modifier.fillMaxSize().clip(RoundedCornerShape(50)), contentScale = ContentScale.Crop)
-                }
-                HorizontalDivider(color = Color(0xFFF9FAFB))
-
-                PayRow("Other", { onSelect("Other") }) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(Color(0xFFF3F4F6)), contentAlignment = Alignment.Center) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(4.5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF9CA3AF)))
-                            Box(Modifier.size(4.5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF9CA3AF)))
-                            Box(Modifier.size(4.5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF9CA3AF)))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SellerPaymentMethodSheet(onClose: () -> Unit, onSelect: (String) -> Unit) {
-    PaySheet(onClose = onClose, onSelect = onSelect, title = "Method")
-}
-
-@Composable
-private fun PayRow(name: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(44.dp),
-            contentAlignment = Alignment.Center
-        ) { icon() }
-        Text(name, Modifier.padding(start = 16.dp),
-            fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
-    }
-}
-
-// ─── Icons ───
-@Composable
-private fun BackArrowWhite() {
-    androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
-        val c = Color.White
-        val w = 2.4.dp.toPx()
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f), w)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .22f), w)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .78f), w)
-    }
-}
-
-@Composable
-private fun BackArrowBlack() {
-    androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
-        val c = Color(0xFF111827)
-        val w = 2.5.dp.toPx()
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f), w)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .22f), w)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
-            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .78f), w)
-    }
-}
-
-@Composable
-private fun HistoryIconWhite() {
-    androidx.compose.foundation.Canvas(Modifier.size(23.dp)) {
-        val c = Color.White
-        val st = androidx.compose.ui.graphics.drawscope.Stroke(
-            width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round
-        )
-        val p = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * .58f, size.height * .08f)
-            lineTo(size.width * .27f, size.height * .08f)
-            cubicTo(size.width * .18f, size.height * .08f, size.width * .14f, size.height * .13f,
-                    size.width * .14f, size.height * .23f)
-            lineTo(size.width * .14f, size.height * .87f)
-            cubicTo(size.width * .14f, size.height * .96f, size.width * .19f, size.height * .99f,
-                    size.width * .28f, size.height * .99f)
-            lineTo(size.width * .79f, size.height * .99f)
-            cubicTo(size.width * .88f, size.height * .99f, size.width * .92f, size.height * .94f,
-                    size.width * .92f, size.height * .85f)
-            lineTo(size.width * .92f, size.height * .34f)
-            close()
-        }
-        drawPath(p, c, style = st)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .08f),
-            androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .34f), st.width)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .34f),
-            androidx.compose.ui.geometry.Offset(size.width * .92f, size.height * .34f), st.width)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .51f),
-            androidx.compose.ui.geometry.Offset(size.width * .70f, size.height * .51f), st.width)
-        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .68f),
-            androidx.compose.ui.geometry.Offset(size.width * .70f, size.height * .68f), st.width)
-    }
-}
