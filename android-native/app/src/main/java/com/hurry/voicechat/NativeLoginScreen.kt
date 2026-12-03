@@ -708,7 +708,6 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 // Bottom Blue Wave + Glossy 3D Blue Heart Decoration
                 BottomBlueWaveDecoration()
             }
-        }
 
         if (pendingLoginAction != null) {
             WelcomeAgreementDialog(
