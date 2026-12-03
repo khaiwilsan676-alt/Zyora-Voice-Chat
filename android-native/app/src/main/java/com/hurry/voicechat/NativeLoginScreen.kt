@@ -701,7 +701,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Spacer(Modifier.height(22.dp))
 
-                        PolicyFooterText(onClick = { showPrivacyPolicy = true })
+                        PolicyFooterText(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
                     }
                 }
 
