@@ -69,15 +69,15 @@ private fun luckyBagClaimImage(claim: JSONObject): String {
             .firstOrNull { it.isNotBlank() }
         ?: "")
     return when {
-        value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png"
+        value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png"
         value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
         else -> value
     }
 }
 
 private const val LUCKY_BAG_SOCKET_URL = SocketIOConfig.BASE_URL
-private const val LUCKY_BAG_CARD_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261028_182446.png"
-private const val LUCKY_BAG_COIN_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
+private const val LUCKY_BAG_CARD_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261028_182446.png"
+private const val LUCKY_BAG_COIN_PNG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
 private data class LuckyBagBannerData(
     val bagId: String,
@@ -249,7 +249,7 @@ fun LuckyBagNotificationSlider(currentUserId: String, onGoToRoom: (String, Strin
                         // User Avatar
                         AsyncImage(
                             model = item.senderImage.takeIf { it.isNotBlank() }
-                                ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png",
+                                ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png",
                             contentDescription = "Sender avatar",
                             modifier = Modifier
                                 .size(38.dp)
@@ -419,7 +419,7 @@ fun LuckyBagOpenConfirmCards(
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         AsyncImage(
-                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261021_170648.png",
+                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261021_170648.png",
                             contentDescription = "Lucky Bag Claim Reveal",
                             modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clickable(enabled = false) {},
                             contentScale = ContentScale.Fit
@@ -429,7 +429,7 @@ fun LuckyBagOpenConfirmCards(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AsyncImage(
-                                model = luckyBagSenderImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png" },
+                                model = luckyBagSenderImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" },
                                 contentDescription = "Lucky Bag sender avatar",
                                 modifier = Modifier.size(58.dp).clip(CircleShape).border(2.dp, Color(0xFFFFE4A0), CircleShape),
                                 contentScale = ContentScale.Crop
@@ -707,7 +707,7 @@ fun LuckyBagOpenConfirmCards(
 
                     // Top Overlapping Sender Avatar
                     AsyncImage(
-                        model = luckyBagSenderImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png" },
+                        model = luckyBagSenderImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" },
                         contentDescription = "Lucky Bag sender avatar",
                         modifier = Modifier
                             .align(Alignment.TopCenter)
