@@ -33,7 +33,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.withPermit
 
-data class ActiveUserNative(val accountId:String,val name:String,val image:String,val country:String="")
+data class ActiveUserNative(val accountId:String,val name:String,val image:String,val country:String="",val level:Int=1)
 
 // Persist resolved countries locally with no expiry so reopening the sheet or
 // restarting the app does not trigger the same profile lookup again.
@@ -138,9 +138,9 @@ fun ActiveUsers(
          if(country.isNotBlank()) CountryFlagImage(country, Modifier.size(18.dp, 12.dp))
         }
         Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd){
-         AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261028_004355.png",contentDescription="Level",
+         AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(user.level),contentDescription="Level",
           contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
-         Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=2.dp,y=(-3).dp).padding(end=5.dp))
+         Text("Lv." + user.level,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=2.dp,y=(-3).dp).padding(end=5.dp))
         }
        }
       }
