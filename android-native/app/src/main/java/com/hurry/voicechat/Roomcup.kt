@@ -36,7 +36,7 @@ import java.util.TimeZone
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
 
-private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int,val level:Int=1)
+private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int,val level:Int=1,val gender:String="")
 
 private fun formatCupCoins(value: Long): String {
     val amount = value.coerceAtLeast(0L).toDouble()
@@ -111,7 +111,7 @@ fun RoomDailyCupTotal(roomId: String, roomSocket: Socket? = null) {
             totalDayKey = todayKey
             total = 0L
         }
-        if (latest != null) total = maxOf(total, latest)
+        if (latest != null) total = latest
     }
     Text(
         // Room header uses compact K/M/B formatting for the complete daily sent-gift coin total.
@@ -161,7 +161,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             try {
                 if(c.responseCode !in 200..299) null else {
                     val j=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
-                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"),o.optInt("level",1))
+                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"),o.optInt("level",1),o.optString("gender", ""))
                     val a=j.optJSONArray("leaderboard")
                     (0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)?.let(::parse)} to j.optJSONObject("currentUser")?.let(::parse)
                 }
@@ -292,9 +292,15 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                             AsyncImage(model=e.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=e.name,modifier=Modifier.padding(start=9.dp).size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    val gender = e.gender.trim()
+                                    if (gender.isNotBlank()) {
+                                        val isFemale = gender.equals("female", true) || gender.equals("f", true) || gender == "♀"
+                                        Box(Modifier.size(18.dp).clip(CircleShape).background(if(isFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
+                                            CustomGenderIcon(isFemale=isFemale,modifier=Modifier.size(8.dp))
+                                        }
+                                    }
                                     AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(e.level),contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
-                                    // 1dp Right (x=-23.dp se x=-22.dp)
                                     Text("Lv." + e.level,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
                                 }
                             }
