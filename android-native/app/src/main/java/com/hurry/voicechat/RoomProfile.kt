@@ -168,7 +168,7 @@ fun RoomProfile(
                     }.getOrNull()
                 }
                 if (profile != null) roomProfileLevel = zyoraLevelProgress(
-                    profile.optLong("levelExp", profile.optLong("exp", 0L))
+                    zyoraLevelExp(profile)
                 ).level
                 kotlinx.coroutines.delay(10_000)
             }
