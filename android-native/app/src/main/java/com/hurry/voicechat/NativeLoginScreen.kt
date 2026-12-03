@@ -90,7 +90,7 @@ import java.net.URL
 
 private const val HURRY_API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val AUTH_API_BASE = "https://zyora-server-emo9.onrender.com"
-private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1796221810833.png"
+private const val LOGIN_BG_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1796221810833.png"
 private const val BAN_PILL_MESSAGE = "You Account have been banned for Breaking App rules and Policy Any Issue contact With App official"
 private const val CANCEL_PILL_MESSAGE = "Login Cancel by user"
 
