@@ -110,7 +110,7 @@ fun LucidePublicProfileIcon(
     }
 }
 
-private const val PUBLIC_PROFILE_FAMILY_IMAGE_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000008c708246ba734e7cd0278c4f.png"
+private const val PUBLIC_PROFILE_FAMILY_IMAGE_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000008c708246ba734e7cd0278c4f.png"
 
 // --- DATA CLASSES ---
 
@@ -296,7 +296,7 @@ fun PublicProfileScreen(
                     path.startsWith("/user-dp/", true) || path.startsWith("/room-dp/", true)) -> "$currentApi$path"
             else -> {
                 val cleanPath = path.trimStart('/').removePrefix("public/")
-                "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$cleanPath"
+                "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/$cleanPath"
             }
         }
     }
@@ -520,7 +520,7 @@ fun PublicProfileScreen(
         // Only TOP 1-3 Family reward tags replace the public-profile Family card background.
         ownFamilyRewardTagImage = if (rewardTagRank in 1..3 && rewardTagExpiry > System.currentTimeMillis() && rewardTagFile.isNotBlank()) {
             if (rewardTagFile.startsWith("http", true)) rewardTagFile
-            else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + rewardTagFile
+            else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + rewardTagFile
         } else ""
         
         remote?.let { latest ->
@@ -886,7 +886,7 @@ fun PublicProfileScreen(
                     val ownerImageTag = liveProfileTags?.optString("ownerImageTag", "").orEmpty().takeIf { it.isNotBlank() && (liveProfileTags?.optLong("ownerImageTagExpiresAt", 0L) ?: 0L).let { expiry -> expiry == 0L || expiry > System.currentTimeMillis() } }
                     val ownerImageTagUrl = ownerImageTag?.let { value ->
                         if (value.startsWith("http://") || value.startsWith("https://")) value
-                        else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/${value.trimStart('/').removePrefix("public/")}"
+                        else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/${value.trimStart('/').removePrefix("public/")}"
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         if (ownerImageTagUrl != null || hasSpecialIdBadge || isCoreOfficial || isRedOfficial || is500002Official || displayAccNum in setOf("500003", "500004", "500005")) {
@@ -1004,7 +1004,7 @@ fun PublicProfileScreen(
                             ) {
                                 // Background updated
                                 AsyncImage(
-                                    model = ownFamilyRewardTagImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261116_163413.png" },
+                                    model = ownFamilyRewardTagImage.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261116_163413.png" },
                                     contentDescription = "Family background",
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.FillBounds
@@ -1031,7 +1031,7 @@ fun PublicProfileScreen(
                                             )
                                         }
                                         AsyncImage(
-                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261116_164433.png",
+                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261116_164433.png",
                                             contentDescription = "Family avatar frame",
                                             modifier = Modifier.size(62.dp),
                                             contentScale = ContentScale.Fit
@@ -1067,7 +1067,7 @@ fun PublicProfileScreen(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             AsyncImage(
-                                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261116_162146.png",
+                                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261116_162146.png",
                                                 contentDescription = "Members Icon",
                                                 modifier = Modifier.size(14.dp),
                                                 contentScale = ContentScale.Fit
