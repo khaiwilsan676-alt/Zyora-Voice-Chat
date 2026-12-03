@@ -59,10 +59,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val LUCKY_REWARD_BADGE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261125_000330.png"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261125_000330.png"
 
 private const val LUCKY_COIN_ICON_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
 // ============================================================
 // LUCKY GIFT ANIMATION CONTROLS — keep all Lucky motion tuning here
