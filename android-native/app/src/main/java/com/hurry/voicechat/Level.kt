@@ -512,33 +512,36 @@ fun Level(onBack: () -> Unit = {}) {
 
     LaunchedEffect(profileLookupId) {
         if (profileLookupId.isNotBlank()) {
-            val profile = withContext(Dispatchers.IO) {
-                runCatching {
-                    ProfilePersistence.load(
-                        TargetUser(
-                            id = authPrefs.getString("id", "")?.trim().orEmpty().ifBlank { userUid },
-                            uid = userUid.ifBlank { profileLookupId },
-                            name = userName,
-                            accountId = userAccountId.ifBlank { profileLookupId },
-                            displayAccountNumber = userAccountId.ifBlank { profileLookupId },
-                            photo = userPhoto,
-                            image = userPhoto
+            while (true) {
+                val profile = withContext(Dispatchers.IO) {
+                    runCatching {
+                        ProfilePersistence.load(
+                            TargetUser(
+                                id = authPrefs.getString("id", "")?.trim().orEmpty().ifBlank { userUid },
+                                uid = userUid.ifBlank { profileLookupId },
+                                name = userName,
+                                accountId = userAccountId.ifBlank { profileLookupId },
+                                displayAccountNumber = userAccountId.ifBlank { profileLookupId },
+                                photo = userPhoto,
+                                image = userPhoto
+                            )
                         )
-                    )
-                }.getOrNull()
-            }
-            if (profile != null) {
-                val canonicalName = sequenceOf("name", "displayName", "userName", "nickname")
-                    .map { profile.optString(it, "").trim() }
-                    .firstOrNull { it.isNotBlank() && it != "null" && it.lowercase() !in listOf("guest", "user", "undefined") }
-                val canonicalPhoto = sequenceOf("image", "avatar", "profileImageUrl", "dp", "photoURL")
-                    .map { profile.optString(it, "").trim() }
-                    .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
-                if (canonicalName != null) profileName = canonicalName
-                if (canonicalPhoto != null) profilePhoto = canonicalPhoto
-                profileExp = profile.optLong("levelExp", profile.optLong("exp", 0L)).coerceAtLeast(0L)
-                context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE).edit()
-                    .putInt("level", zyoraLevelProgress(profileExp).level).apply()
+                    }.getOrNull()
+                }
+                if (profile != null) {
+                    val canonicalName = sequenceOf("name", "displayName", "userName", "nickname")
+                        .map { profile.optString(it, "").trim() }
+                        .firstOrNull { it.isNotBlank() && it != "null" && it.lowercase() !in listOf("guest", "user", "undefined") }
+                    val canonicalPhoto = sequenceOf("image", "avatar", "profileImageUrl", "dp", "photoURL")
+                        .map { profile.optString(it, "").trim() }
+                        .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
+                    if (canonicalName != null) profileName = canonicalName
+                    if (canonicalPhoto != null) profilePhoto = canonicalPhoto
+                    profileExp = profile.optLong("levelExp", profile.optLong("exp", 0L)).coerceAtLeast(0L)
+                    context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE).edit()
+                        .putInt("level", zyoraLevelProgress(profileExp).level).apply()
+                }
+                delay(10_000)
             }
         }
     }
