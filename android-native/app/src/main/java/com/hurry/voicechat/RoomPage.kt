@@ -104,7 +104,7 @@ internal fun Modifier.twoSecondLongPress(onLongPress: () -> Unit): Modifier = po
 }
 
 // Room Admin Tag image kept in code for future use
-const val ROOM_ADMIN_TAG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261107_154649.png"
+const val ROOM_ADMIN_TAG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261107_154649.png"
 
 // Optimized Shader-like CPU logic to prevent room hanging
 @Composable
@@ -1269,7 +1269,7 @@ fun RoomPage(
             val video = payload.optString("video").trim()
             if (video.isBlank()) return@Listener
             val videoUrl = if (video.startsWith("http://", true) || video.startsWith("https://", true)) video
-                else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + video.trimStart('/')
+                else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + video.trimStart('/')
             mainHandler.post {
                 // Keep the sender-selected effect metadata with the remote video.
                 roomGiftVideoPreview = videoUrl
@@ -1552,7 +1552,7 @@ fun RoomPage(
             val giftImage = when {
                 giftImageRaw.isBlank() -> ""
                 giftImageRaw.startsWith("http", true) -> giftImageRaw
-                else -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + giftImageRaw.trimStart('/')
+                else -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + giftImageRaw.trimStart('/')
             }
             val chatTransferId = transferId.ifBlank { "gift-" + (eventTimestamp.takeIf { it > 0L } ?: System.currentTimeMillis()) }
             if (seenRoomGiftTransferIds.add(chatTransferId)) {
@@ -2144,17 +2144,17 @@ fun RoomPage(
         }
         JitsiRoomAudio(roomId=roomId,userName=roomDisplayName,localAccountId=accountId,canSpeak=seats.any { it.number <= roomMicMode && it.occupied && it.accountId == accountId && !it.muted && !it.selfMuted },canShareMusic=seats.any { it.occupied && it.accountId == accountId },playbackVoiceEnabled=speaker,roomSocket=roomSocketRef.value,musicUri=miniMusicTrack?.url ?: MusicPlaybackState.currentPlayingUri,musicPlaying=isMusicPlaying,onSpeakingChanged={localVoiceSpeaking=it},onMusicActivityChanged={publisherId,active -> if(active) activeMusicSpeakerIds.add(publisherId) else activeMusicSpeakerIds.remove(publisherId)})
         AsyncImage(model=when(roomTheme) {
-            "forest-night" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1784875884052~2.jpg"
-            "mood-light" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1784533036732~2.jpg"
-            "lantern-tree" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000001db88211a17274a0cb143387.png"
-            "northern-light" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000004f388211b534832cd6b1f1a2.png"
-            "sword-ruins" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_0000000085a48211ae91d22ca50879e2.png"
-            "cornfield-portal" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000baec8211b803a01c54381503.png"
-            "deer-moonlight" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000dec082119e076cff4bc01164.png"
-            "moon-light-new" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_0000000050288211aecacc1c105240c7.png"
-            "dark-night-flower" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000006ec4821182b483795db2d94c.png"
-            "custom" -> roomCustomThemeUrl.takeIf { it.startsWith("https://") } ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1784875884052~2.jpg"
-            else -> if (purchasedRoomThemeImage.isNotBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/$purchasedRoomThemeImage" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/1784875884052~2.jpg"
+            "forest-night" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
+            "mood-light" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784533036732~2.jpg"
+            "lantern-tree" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000001db88211a17274a0cb143387.png"
+            "northern-light" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000004f388211b534832cd6b1f1a2.png"
+            "sword-ruins" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000085a48211ae91d22ca50879e2.png"
+            "cornfield-portal" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000baec8211b803a01c54381503.png"
+            "deer-moonlight" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000dec082119e076cff4bc01164.png"
+            "moon-light-new" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000050288211aecacc1c105240c7.png"
+            "dark-night-flower" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000006ec4821182b483795db2d94c.png"
+            "custom" -> roomCustomThemeUrl.takeIf { it.startsWith("https://") } ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
+            else -> if (purchasedRoomThemeImage.isNotBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/$purchasedRoomThemeImage" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
         },contentDescription="Room theme background",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
 
         // Keep the existing Cup and Music pills in their original left-side row.
@@ -2165,7 +2165,7 @@ fun RoomPage(
             }
             if (musicControllerVisible && miniMusicTrack != null) {
                 Row(modifier = Modifier.height(26.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.30f)).clickable { musicControllerMinimized = false }.padding(start = 2.dp, end = 10.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000ee70820b9fd0dfe71739874e.png",contentDescription = "Music",modifier = Modifier.size(20.dp),contentScale = ContentScale.Fit)
+                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000ee70820b9fd0dfe71739874e.png",contentDescription = "Music",modifier = Modifier.size(20.dp),contentScale = ContentScale.Fit)
                     Text(text = miniMusicTrack?.name.orEmpty(),color = Color.White,fontSize = 11.sp,fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,maxLines = 1,overflow = TextOverflow.Clip,modifier = Modifier.widthIn(max = 60.dp).basicMarquee(iterations = Int.MAX_VALUE))
                 }
             }
@@ -2184,7 +2184,7 @@ fun RoomPage(
             ) {
                 AsyncImage(
                     model = onlinePillUser?.image?.takeIf { it.isNotBlank() }
-                        ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png",
+                        ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png",
                     contentDescription = "Room user",
                     modifier = Modifier.size(17.dp).clip(CircleShape),
                     contentScale = ContentScale.Crop
@@ -2244,7 +2244,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                                     if (accountId != roomOwner.accountId.ifBlank { roomOwner.id }) {
                                         if (!followed) {
                                             AsyncImage(
-                                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261107_003419.png",
+                                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261107_003419.png",
                                                 contentDescription = "Follow room",
                                                 modifier = Modifier.size(26.dp).clickable {
                                             val next = !followed
@@ -2291,7 +2291,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.offset(y = (-3).dp)) {
                                     if (ownerVipBadge && ownerVipId.isNotBlank()) {
                                         AsyncImage(
-                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261101_125212.png",
+                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
                                             contentDescription = "VIP ID",
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.height(13.dp).widthIn(min = 12.dp, max = 18.dp)
@@ -2299,7 +2299,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                                         Text(ownerVipId, color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp, maxLines = 1, softWrap = false)
                                     } else if (roomOwnerAccountId in setOf("100002", "100003", "500001", "500002", "500003", "500004", "500005")) {
                                         AsyncImage(
-                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261101_125212.png",
+                                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
                                             contentDescription = "Purple ID Badge",
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.height(13.dp).widthIn(min = 12.dp, max = 18.dp)
@@ -2732,7 +2732,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
         }
 
         val sideBannerImages = listOf(
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261018_165235.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261018_165235.png",
             "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/1788339681679~2.jpg"
         )
         val sideBannerPager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { sideBannerImages.size })
@@ -2767,7 +2767,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         AsyncImage(
-                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261021_170707.png",
+                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261021_170707.png",
                             contentDescription = "Lucky Bag Sent",
                             modifier = Modifier.size(54.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                                 .drawWithCache {
@@ -2791,7 +2791,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
             if (pkBattleMinimized) {
                 AsyncImage(
                     model = coil3.request.ImageRequest.Builder(appContext)
-                        .data("https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261126_214316.png")
+                        .data("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261126_214316.png")
                         .memoryCacheKey("zyora_pk_room_icon")
                         .diskCacheKey("zyora_pk_room_icon")
                         .build(),
@@ -2807,7 +2807,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
             // Tapping its logo resumes the exact same running game without reloading.
             if (wildPartyMinimized) {
                 AsyncImage(
-                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000009d808211b8ffb7c2183b4ef5.png",
+                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000009d808211b8ffb7c2183b4ef5.png",
                     contentDescription = "Resume Wild Party",
                     modifier = Modifier.padding(bottom = 2.dp).size(48.dp).clickable {
                         wildPartyMinimized = false
@@ -2819,7 +2819,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
             // Keep Dragon Battle composed while minimized so its live round resumes in place.
             if (dragonBattleMinimized) {
                 AsyncImage(
-                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261121_020906.png",
+                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261121_020906.png",
                     contentDescription = "Resume Dragon Battle",
                     modifier = Modifier.padding(bottom = 4.dp).size(54.dp).clickable {
                         dragonBattleMinimized = false
@@ -2831,7 +2831,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
             // Lucky 777 shortcut stays directly before the room banner while minimized.
             if (lucky777Minimized) {
                 AsyncImage(
-                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261127_231318.png",
+                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261127_231318.png",
                     contentDescription = "Resume Lucky 777",
                     modifier = Modifier.padding(bottom = 2.dp).size(48.dp).clickable {
                         lucky777Minimized = false
@@ -4248,7 +4248,7 @@ private fun RoomInviteSheet(
                             }
                         }
                         AsyncImage(
-                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261107_153857.png",
+                            model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261107_153857.png",
                             contentDescription = "Invite",
                             modifier = Modifier.padding(start = 8.dp).width(66.dp).height(30.dp).clickable { onInvite(user) },
                             contentScale = ContentScale.Fit
@@ -4271,7 +4271,7 @@ private fun RoomSeatInviteDialog(
     onRefuse: () -> Unit,
     onAccept: () -> Unit
 ) {
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .68f)), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxWidth(.84f).aspectRatio(1475f / 792f), contentAlignment = Alignment.Center) {
             AsyncImage(
@@ -4610,7 +4610,7 @@ private object NativeRoomMessageProfileRefresh {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("Win", color = Color(0xFFFFEB3B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     AsyncImage(
-                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png",
+                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png",
                                         contentDescription = "Coins",
                                         modifier = Modifier.size(13.dp),
                                         contentScale = ContentScale.Fit
@@ -4718,8 +4718,8 @@ private val Int.percentHeight: androidx.compose.ui.unit.Dp
 }
 
 @Composable private fun GamesSheet(onClose:()->Unit,onWildParty:()->Unit,onDragonBattle:()->Unit,onLucky777:()->Unit,onFruitRottle:()->Unit){
-    val wildIconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000009d808211b8ffb7c2183b4ef5.png"
-    val lucky777IconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261127_231318.png"
+    val wildIconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000009d808211b8ffb7c2183b4ef5.png"
+    val lucky777IconUrl="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261127_231318.png"
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.30f)).clickable{onClose()},contentAlignment=Alignment.BottomCenter){
         Surface(Modifier.fillMaxWidth().clickable(enabled=false){},color=Color.Black.copy(alpha=0.92f),shape=RoundedCornerShape(topStart=15.dp,topEnd=15.dp)){
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start=16.dp,end=16.dp,top=12.dp,bottom=24.dp)){
@@ -4741,7 +4741,7 @@ private val Int.percentHeight: androidx.compose.ui.unit.Dp
                     }
                     // Column 4: Fruit Rottle
                     Column(Modifier.weight(1f).clickable{onFruitRottle()},horizontalAlignment=Alignment.CenterHorizontally){
-                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_140756.png",contentDescription="Fruit Rottle",modifier=Modifier.size(56.dp),contentScale=ContentScale.Fit)
+                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_140756.png",contentDescription="Fruit Rottle",modifier=Modifier.size(56.dp),contentScale=ContentScale.Fit)
                         Spacer(Modifier.height(2.dp))
                         Text("Fruit Rottle",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)
                     }
