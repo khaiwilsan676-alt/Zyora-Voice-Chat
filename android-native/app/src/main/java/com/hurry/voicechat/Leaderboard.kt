@@ -1011,7 +1011,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AsyncImage(
-                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000777481f588df50d28908ce63.png",
+                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000777481f588df50d28908ce63.png",
                                         contentDescription = "No Users",
                                         modifier = Modifier.size(100.dp), 
                                         alpha = 0.5f, 
