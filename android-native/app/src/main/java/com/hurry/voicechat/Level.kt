@@ -537,7 +537,7 @@ fun Level(onBack: () -> Unit = {}) {
                         .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
                     if (canonicalName != null) profileName = canonicalName
                     if (canonicalPhoto != null) profilePhoto = canonicalPhoto
-                    profileExp = profile.optLong("levelExp", profile.optLong("exp", 0L)).coerceAtLeast(0L)
+                    profileExp = zyoraLevelExp(profile)
                     context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE).edit()
                         .putInt("level", zyoraLevelProgress(profileExp).level).apply()
                 }
