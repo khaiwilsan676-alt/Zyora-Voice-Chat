@@ -572,8 +572,8 @@ fun HomeScreen(
     }
 
     val banners = listOf(
-        "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_0000000076748211956d089fccef8b2d.png",
-        "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e44c8211a42bb300082ad413.png",
+        "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000076748211956d089fccef8b2d.png",
+        "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e44c8211a42bb300082ad413.png",
         RAW + "file_0000000033348246b73ea85588488c24.png"
     )
     val pager = rememberPagerState(pageCount = { banners.size })
