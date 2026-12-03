@@ -80,7 +80,7 @@ import java.util.Calendar
 import java.util.concurrent.atomic.AtomicBoolean
 
 // GITHUB LINK AUTO-ADDER
-private const val FAMILY_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val FAMILY_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private fun familyAsset(file: String): String {
     return if (file.startsWith("http")) file else FAMILY_ASSET_BASE + file.removePrefix("/")
 }
