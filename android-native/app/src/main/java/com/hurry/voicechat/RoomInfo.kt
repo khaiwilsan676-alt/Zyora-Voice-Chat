@@ -182,6 +182,27 @@ fun RoomInfo(
     var ownerCountry by remember(roomOwner.accountId) { mutableStateOf("") }
     var ownerGender by remember(roomOwner.accountId) { mutableStateOf("") }
     var ownerLevel by remember(roomOwner.accountId) { mutableIntStateOf(1) }
+    val roomOwnerIdentity = roomOwner.accountId.ifBlank { roomOwner.id.ifBlank { roomOwner.uid } }
+    var ownerLevelRefreshSignal by remember(roomOwnerIdentity) { mutableIntStateOf(0) }
+    DisposableEffect(roomOwnerIdentity) {
+        if (roomOwnerIdentity.isBlank()) return@DisposableEffect onDispose { }
+        val socket = io.socket.client.IO.socket(SocketIOConfig.BASE_URL)
+        val listener = io.socket.emitter.Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? org.json.JSONObject ?: return@Listener
+            val aliases = payload.optJSONArray("recipientAliases")
+            val matches = roomOwnerIdentity == payload.optString("recipientId") ||
+                roomOwnerIdentity == payload.optString("userId") ||
+                (0 until (aliases?.length() ?: 0)).any { aliases?.optString(it) == roomOwnerIdentity }
+            if (matches) ownerLevelRefreshSignal++
+        }
+        socket.on("profile_gifts_updated", listener)
+        socket.connect()
+        onDispose {
+            socket.off("profile_gifts_updated", listener)
+            socket.disconnect()
+            socket.close()
+        }
+    }
     var memberProfiles by remember { mutableStateOf<Map<String, RoomInfoFollower>>(emptyMap()) }
 
     LaunchedEffect(roomFollowers.map { it.accountId }, roomAdmins.map { it.accountId }) {
@@ -272,8 +293,8 @@ fun RoomInfo(
         }
     }
 
-    LaunchedEffect(roomOwner.id, roomOwner.uid, roomOwner.accountId, roomOwner.name, roomOwner.image) {
-        val ownerId = roomOwner.accountId.ifBlank { roomOwner.id.ifBlank { roomOwner.uid } }
+    LaunchedEffect(roomOwner.id, roomOwner.uid, roomOwner.accountId, roomOwner.name, roomOwner.image, ownerLevelRefreshSignal) {
+        val ownerId = roomOwnerIdentity
         if (ownerId.isBlank()) return@LaunchedEffect
 
         // Hydrate the owner row from local profile cache first. The previous flow
