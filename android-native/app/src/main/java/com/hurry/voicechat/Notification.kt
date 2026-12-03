@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 private const val ZYORA_NOTIFICATION_SOCKET_URL = SocketIOConfig.BASE_URL
-private const val ZYORA_NOTIFICATION_PUBLIC = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val ZYORA_NOTIFICATION_PUBLIC = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 data class RoomBroadcastNotice(
     val id: String,
