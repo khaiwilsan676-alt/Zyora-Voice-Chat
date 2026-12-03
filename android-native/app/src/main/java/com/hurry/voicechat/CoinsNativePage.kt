@@ -1802,6 +1802,7 @@ private fun PaymentSheet(
                     Text(String.format(java.util.Locale.US, "%,d", coins), Modifier.padding(start = 4.dp),
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                 }
+            }
 
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
