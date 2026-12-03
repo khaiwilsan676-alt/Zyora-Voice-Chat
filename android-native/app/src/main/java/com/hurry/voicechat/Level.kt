@@ -513,7 +513,7 @@ fun Level(onBack: () -> Unit = {}) {
 
     DisposableEffect(profileLookupId) {
         if (profileLookupId.isBlank()) return@DisposableEffect onDispose { }
-        val socket = IO.socket(SocketIOConfig.BASE_URL)
+        val socket = io.socket.client.IO.socket(SocketIOConfig.BASE_URL)
         val listener = io.socket.emitter.Emitter.Listener { args ->
             val payload = args.firstOrNull() as? org.json.JSONObject ?: return@Listener
             val aliases = payload.optJSONArray("recipientAliases")
