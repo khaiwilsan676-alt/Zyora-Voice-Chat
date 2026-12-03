@@ -46,6 +46,7 @@ data class RoomUser(
     val age: Int = 0,
     val country: String = "",
     val countryCode: String = "",
+    val level: Int = 1,
     val flag: String = "",
     val bio: String = "",
     val followers: Int = 0,
@@ -144,6 +145,30 @@ fun RoomProfile(
     initialReportOpen: Boolean = false
 ) {
     val context = LocalContext.current
+    val roomProfileIdentity = user.accountId?.takeIf { it.isNotBlank() }
+        ?: user.uid?.takeIf { it.isNotBlank() }
+        ?: user.id.orEmpty()
+    var roomProfileLevel by remember(roomProfileIdentity) { mutableIntStateOf(user.level.coerceIn(1, 100)) }
+    LaunchedEffect(roomProfileIdentity) {
+        if (roomProfileIdentity.isNotBlank()) {
+            val profile = withContext(Dispatchers.IO) {
+                runCatching {
+                    ProfilePersistence.load(
+                        TargetUser(
+                            id = user.id.orEmpty().ifBlank { roomProfileIdentity },
+                            uid = user.uid.orEmpty().ifBlank { roomProfileIdentity },
+                            name = user.name,
+                            accountId = roomProfileIdentity,
+                            displayAccountNumber = roomProfileIdentity,
+                            photo = user.image,
+                            image = user.image
+                        )
+                    )
+                }.getOrNull()
+            }
+            if (profile != null) roomProfileLevel = zyoraLevelProgress(profile.optLong("levelExp", 0L)).level
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     val profileCacheKeys = listOfNotNull(user.uid, user.id, user.accountId).filter { it.isNotBlank() }.distinct()
     var loadedProfile by remember(profileCacheKeys) { mutableStateOf<org.json.JSONObject?>(null) }
@@ -373,13 +398,13 @@ fun RoomProfile(
                                 modifier = Modifier.height(22.dp)
                             ) {
                                 AsyncImage(
-                                    model = "IMG_20261028_004355.png".fullUrl(),
+                                    model = zyoraLevelBadgeAsset(roomProfileLevel).fullUrl(),
                                     contentDescription = "Level",
                                     modifier = Modifier.height(22.dp),
                                     contentScale = ContentScale.Fit
                                 )
                                 Text(
-                                    text = "Lv.1",
+                                    text = "Lv." + roomProfileLevel,
                                     color = Color.White,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Normal,
