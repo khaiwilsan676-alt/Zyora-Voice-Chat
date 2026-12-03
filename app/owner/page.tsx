@@ -35,6 +35,7 @@ import ThemesTab from '@/components/owner/ThemesTab';
 import MasterWalletTab from '@/components/owner/MasterWalletTab';
 import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
+import DiscoverPostsTab from '@/components/owner/DiscoverPostsTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
@@ -1297,6 +1298,7 @@ export default function StaffPanel() {
               { id: 'reports', label: 'Reports', icon: '🚫' },
               { id: 'bans', label: 'ID Ban', icon: '⛔' },
               { id: 'official_msg', label: 'Official Msg', icon: '📢' },
+              { id: 'posts', label: 'Post', icon: '📝' },
             ]}
           />
           <SidebarCategory
@@ -1435,6 +1437,8 @@ export default function StaffPanel() {
 
         {activeTab === 'official_msg' && <OfficialMsgTab officialHistory={officialHistory} />}
 
+        {activeTab === 'posts' && <DiscoverPostsTab />}
+
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
           activeTab !== 'game_wild_party' &&
@@ -1443,6 +1447,7 @@ export default function StaffPanel() {
           activeTab !== 'gift_catalog' &&
           activeTab !== 'feedback' &&
           activeTab !== 'official_msg' &&
+          activeTab !== 'posts' &&
           activeTab !== 'reports' &&
           activeTab !== 'bans' &&
           activeTab !== 'dashboard' && (
