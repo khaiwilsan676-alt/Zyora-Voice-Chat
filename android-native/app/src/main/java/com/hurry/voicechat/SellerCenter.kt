@@ -409,6 +409,43 @@ fun SellerCenter(
 }
 
 @Composable
+private fun SellerPaymentMethodSheet(
+    onClose: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(Color.White)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            Text("Select payment method", fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, color = SellerText)
+            listOf("GPay", "PhonePe", "Paytm").forEach { method ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect(method) }
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SellerPaymentMethodValue(method)
+                    Text(method, Modifier.padding(start = 12.dp).weight(1f),
+                        fontSize = 14.sp, color = SellerText)
+                    Text("Select", fontSize = 13.sp, color = SellerBlue,
+                        fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text("Cancel", Modifier.fillMaxWidth().clickable { onClose() }
+                .padding(vertical = 12.dp), textAlign = TextAlign.Center,
+                fontSize = 14.sp, color = SellerMuted)
+        }
+    }
+}
+
+@Composable
 private fun SellerPaymentMethodValue(method: String) {
     when (method.trim().lowercase()) {
         "gpay", "google pay", "googlepay" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/IMG_20261030_135231.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
