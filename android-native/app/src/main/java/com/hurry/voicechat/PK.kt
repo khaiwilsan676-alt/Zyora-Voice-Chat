@@ -68,7 +68,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 private const val BASE_IMAGE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/"
 
 private const val BATTLE_ICON_URL = "${BASE_IMAGE_URL}public/IMG_20261126_214316.png"
 private const val BLUE_CARD_URL = "${BASE_IMAGE_URL}public/IMG_20261126_011922.png"
