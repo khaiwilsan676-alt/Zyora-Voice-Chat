@@ -165,10 +165,7 @@ export default function ManageRooms() {
   useEffect(() => {
     let active = true;
     const loadRooms = async () => {
-      // Refresh the owner profile/avatar join on every panel entry; cached room
-      // rows may predate a user's latest profile photo.
       try {
-        // Resolve the room's stored owner UID/account ID against canonical user profiles.
         const [response, usersResponse] = await Promise.all([
           fetch(`${ROOM_API_BASE}/api/rooms?ownerPanel=true`, { cache: 'no-store', headers: { Accept: 'application/json' } }),
           fetch(apiUrl('/api/users'), { cache: 'no-store', headers: { Accept: 'application/json' } }).catch(() => null)
@@ -300,7 +297,7 @@ export default function ManageRooms() {
     ];
   }, [selectedRoom, editValues.admin, roomLive]);
 
-  // Open View: Exact match to Room Details screenshot
+  // Open View: Room Details (Room Owner yahin show hoga)
   if (selectedRoom) {
     const roomType = firstValue(selectedRoom.raw, ['type', 'roomType']) || '0';
 
@@ -336,6 +333,26 @@ export default function ManageRooms() {
         </div>
 
         <div className="px-6 pb-8 pt-2 flex-1 overflow-y-auto space-y-5">
+          {/* Room Owner Card (Sirf Open karne par show hoga) */}
+          <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <h3 className="text-[15px] font-semibold text-slate-800 mb-3">Room Owner</h3>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-[12px] overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center text-[#197477] text-sm font-bold">
+                {selectedRoom.ownerImage ? (
+                  <img src={selectedRoom.ownerImage} alt={selectedRoom.ownerName} className="w-full h-full object-cover" />
+                ) : selectedRoom.ownerName === '—' ? (
+                  '?'
+                ) : (
+                  selectedRoom.ownerName.charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-800 truncate">{selectedRoom.ownerName}</p>
+                <p className="text-xs text-slate-500">Owner ID: #{selectedRoom.ownerId}</p>
+              </div>
+            </div>
+          </section>
+
           {/* Room Details Card */}
           <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <h3 className="text-[15px] font-semibold text-slate-800 mb-4">Room Details</h3>
@@ -529,7 +546,7 @@ export default function ManageRooms() {
     );
   }
 
-  // List View: Voice Rooms Table
+  // List View: Voice Rooms Table (S.No added, Square DP 12dp curve, Owner removed)
   return (
     <div className="flex flex-col h-full bg-[#f5f6f8]">
       <div className="px-6 py-4 border-b border-slate-200/80 bg-white flex items-center justify-between">
@@ -607,12 +624,12 @@ export default function ManageRooms() {
             <div className="py-12 text-center text-slate-400 font-medium text-xs">Loading rooms...</div>
           ) : (
             <div className="w-full overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[860px]">
+              <table className="w-full text-left border-collapse min-w-[780px]">
                 <thead>
                   <tr className="border-b border-slate-100 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                    <th className="py-3 pl-5 pr-3">ID</th>
+                    <th className="py-3 pl-5 pr-3 w-16">S.NO</th>
+                    <th className="py-3 px-3">ID</th>
                     <th className="py-3 px-3">ROOM</th>
-                    <th className="py-3 px-3">OWNER</th>
                     <th className="py-3 px-3">LIVE</th>
                     <th className="py-3 px-3">STATE</th>
                     <th className="py-3 px-3">SEATS</th>
@@ -621,20 +638,24 @@ export default function ManageRooms() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
-                  {paginatedRooms.map((room) => {
+                  {paginatedRooms.map((room, index) => {
                     const live = isRoomLive(room);
                     const state = getRoomState(room);
                     const seats = room.raw?.micMode ?? room.raw?.seatCount ?? 15;
                     const coins = numberValue(room.raw, ['totalRoomCoins', 'coins', 'totalCoins', 'roomCoins', 'charisma', 'weeklyCoins', 'dailyCoins']);
+                    const serialNumber = (safePage - 1) * PAGE_SIZE + index + 1;
 
                     return (
                       <tr key={room.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-2.5 pl-5 pr-3 font-medium text-slate-600 whitespace-nowrap">
+                        <td className="py-2.5 pl-5 pr-3 font-medium text-slate-500 whitespace-nowrap tabular-nums">
+                          {serialNumber}
+                        </td>
+                        <td className="py-2.5 px-3 font-medium text-slate-600 whitespace-nowrap">
                           {room.roomId}
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-full overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center text-[#197477] text-[11px] font-bold">
+                            <div className="w-10 h-10 rounded-[12px] overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center text-[#197477] text-xs font-bold">
                               {room.dp ? (
                                 <img src={room.dp} alt={room.name} className="w-full h-full object-cover" />
                               ) : (
@@ -642,23 +663,6 @@ export default function ManageRooms() {
                               )}
                             </div>
                             <span className="font-medium text-slate-700">{room.name}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full overflow-hidden border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center text-[#197477] text-[10px] font-bold">
-                              {room.ownerImage ? (
-                                <img src={room.ownerImage} alt={room.ownerName} className="w-full h-full object-cover" />
-                              ) : room.ownerName === '—' ? (
-                                '?'
-                              ) : (
-                                room.ownerName.charAt(0).toUpperCase()
-                              )}
-                            </div>
-                            <span className="text-slate-700 font-medium">
-                              {room.ownerName}{' '}
-                              <span className="text-slate-400 font-normal">#{room.ownerId}</span>
-                            </span>
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-slate-600 font-medium">
