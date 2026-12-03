@@ -1707,6 +1707,36 @@ async function debitWallet(userId, amount) {
 
 // Lucky/room coin transfers use MongoDB-side idempotency markers so a socket
 // retry or server restart cannot debit/credit the same transfer twice.
+async function applyGiftSpendLevelExp(userId, coinAmount, transferId) {
+  const amount = Number(coinAmount);
+  const key = String(transferId || "").trim();
+  if (!Number.isSafeInteger(amount) || amount <= 0 || !key) return;
+  const user = await ensureWalletUser(userId);
+  const users = db.collection("users");
+  await users.updateOne(
+    { _id: user._id, levelGiftExpTransfers: { $ne: key } },
+    [{
+      $set: {
+        _levelGiftExpTotal: { $add: [{ $ifNull: ["$levelGiftCoinRemainder", 0] }, amount] },
+        levelGiftExpTransfers: {
+          $slice: [{ $concatArrays: [{ $ifNull: ["$levelGiftExpTransfers", []] }, [key]] }, -5000]
+        }
+      }
+    }, {
+      $set: {
+        levelExp: {
+          $add: [
+            { $ifNull: ["$levelExp", { $ifNull: ["$exp", 0] }] },
+            { $floor: { $divide: ["$_levelGiftExpTotal", 600] } }
+          ]
+        },
+        levelGiftCoinRemainder: { $mod: ["$_levelGiftExpTotal", 600] },
+        levelExpUpdatedAt: Date.now()
+      }
+    }, { $unset: "_levelGiftExpTotal" }]
+  );
+}
+
 async function applyCoinTransferDelta(userId, amount, transferId, markerField, balanceField, direction) {
   const value = Number(amount);
   const key = String(transferId || "").trim();
@@ -3712,6 +3742,13 @@ io.on("connection", (socket) => {
         ? await applyLuckySenderDelta(sender, Math.floor(value), luckyReturnAmount, eventId)
         : await applyCoinTransferDelta(sender, Math.floor(value), eventId,
             "coinTransferDebits", "coins", -1);
+      if (paid) {
+        try {
+          await applyGiftSpendLevelExp(sender, Math.floor(value), eventId);
+        } catch (levelExpError) {
+          console.error("gift spend level EXP update failed:", levelExpError.message);
+        }
+      }
       if (!paid) {
         let balance = -1;
         try { balance = await walletBalance(sender); } catch (_) {}
