@@ -412,7 +412,7 @@ fun PublicProfileScreen(
             coroutineScope.launch {
                 val uploaded = if (saved.startsWith("data:image/")) {
                     withContext(Dispatchers.IO) {
-                        ProfilePersistence.uploadImageToMongoDB(saved, "${currentUserId}-cover", "profile-cover")
+                        ProfilePersistence.uploadImageToMongoDB(saved, "${currentUserId}-cover", "user-covers")
                     }
                 } else saved
                 if (!uploaded.isNullOrBlank()) {
