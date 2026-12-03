@@ -562,7 +562,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                     <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       <th className="py-3.5 pl-5 pr-3 w-20">S.No</th>
                       <th className="py-3.5 px-3">User ID</th>
-                      <th className="py-3.5 px-3">Coins</th>
+                      <th className="py-3.5 px-3"><img src={COIN_ICON_URL} alt="Coins" className="h-5 w-5 object-contain" /></th>
                       <th className="py-3.5 pl-3 pr-5 text-right">Time</th>
                     </tr>
                   </thead>
