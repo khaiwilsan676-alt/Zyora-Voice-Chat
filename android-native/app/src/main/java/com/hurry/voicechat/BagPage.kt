@@ -88,8 +88,8 @@ fun BagPage(onBack: () -> Unit = {}) {
             Spacer(Modifier.width(12.dp))
             Text("Bag", fontSize = 20.sp, color = Color(0xFF111827), fontWeight = FontWeight.Bold)
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            listOf("Avatar Frame", "Theme", "Room Theme").forEach { tab ->
+        Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            listOf("Avatar Frame", "Entry", "Medal", "Theme", "Room Theme").forEach { tab ->
                 Column(Modifier.clickable { selectedTab = tab }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(when (tab) { "Avatar Frame" -> "Frame"; "Entry" -> "Entry"; "Medal" -> "Medal"; "Room Theme" -> "Room Theme"; else -> "Theme" }, color = if (selectedTab == tab) Color(0xFF2563EB) else Color(0xFF6B7280), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(5.dp))
