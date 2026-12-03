@@ -36,7 +36,7 @@ import java.util.TimeZone
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
 
-private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int)
+private data class CupEntry(val id:String,val name:String,val image:String,val coins:Long,val rank:Int,val level:Int=1)
 
 private fun formatCupCoins(value: Long): String {
     val amount = value.coerceAtLeast(0L).toDouble()
@@ -161,7 +161,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             try {
                 if(c.responseCode !in 200..299) null else {
                     val j=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
-                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"))
+                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"),o.optInt("level",1))
                     val a=j.optJSONArray("leaderboard")
                     (0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)?.let(::parse)} to j.optJSONObject("currentUser")?.let(::parse)
                 }
@@ -252,9 +252,9 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                         }
                                     }
                                     Box(Modifier.height(16.dp).width(36.dp),contentAlignment=Alignment.CenterEnd) {
-                                        AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(u.level),contentDescription="Level",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
                                         // 1dp Left (x=4.dp se x=3.dp)
-                                        Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=3.dp,y=(-3).dp).padding(end=5.dp))
+                                        Text("Lv." + u.level,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=3.dp,y=(-3).dp).padding(end=5.dp))
                                     }
                                 }
                             }
@@ -293,9 +293,9 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                             Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.Center) {
                                 Text(e.name,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
+                                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(e.level),contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
                                     // 1dp Right (x=-23.dp se x=-22.dp)
-                                    Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
+                                    Text("Lv." + e.level,color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
                                 }
                             }
                             Text(formatRoomCupTotal(e.coins),color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false,overflow=TextOverflow.Clip,textAlign=TextAlign.End,modifier=Modifier.width(42.dp))
@@ -324,9 +324,9 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                     Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         Text(userName.ifBlank{"User"},color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261028_004355.png",contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
+                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(mine?.level ?: 1),contentDescription="Level",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.FillBounds)
                             // 1dp Right (x=-23.dp se x=-22.dp)
-                            Text("Lv.1",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
+                            Text("Lv." + (mine?.level ?: 1),color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.offset(x=(-22).dp))
                         }
                     }
                     
