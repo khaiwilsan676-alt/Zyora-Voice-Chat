@@ -132,50 +132,8 @@ private fun loadReceivedRewardMedals(
         prefs.getStringSet("owned_medals", emptySet()).orEmpty().forEach(::extractFromRaw)
     }
 
-    // 2. App ke baaki reward/owned medal prefs se auto-detect (taaki mila hua reward sheet me show ho)
-    runCatching {
-        val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
-        val xmlFiles = prefsDir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }.orEmpty()
-        xmlFiles.forEach { file ->
-            val prefName = file.name.removeSuffix(".xml")
-            val lowerPref = prefName.lowercase()
-            if (
-                prefName == "hurry_auth" ||
-                prefName == "hurry_equipped_badges" ||
-                prefName == "hurry_reward_medals" ||
-                lowerPref.startsWith("com.google") ||
-                lowerPref.startsWith("firebase") ||
-                lowerPref.startsWith("androidx") ||
-                lowerPref.contains("webview") ||
-                lowerPref.contains("chromium")
-            ) return@forEach
-
-            val isRewardPref = lowerPref.contains("medal") ||
-                lowerPref.contains("badge") ||
-                lowerPref.contains("reward") ||
-                lowerPref.contains("owned") ||
-                lowerPref.contains("inventory") ||
-                lowerPref.contains("family")
-
-            val sp = context.getSharedPreferences(prefName, android.content.Context.MODE_PRIVATE)
-            sp.all.forEach { (key, value) ->
-                val lowerKey = key.lowercase()
-                val keyMatches = isRewardPref ||
-                    lowerKey.contains("medal") ||
-                    lowerKey.contains("badge") ||
-                    lowerKey.contains("reward") ||
-                    lowerKey.contains("owned")
-
-                if (!keyMatches) return@forEach
-                when (value) {
-                    is String -> extractFromRaw(value)
-                    is Set<*> -> value.filterIsInstance<String>().forEach(::extractFromRaw)
-                }
-            }
-        }
-    }
-
-    // 3. Jo already equipped hai wo bhi wearable list me rahe
+    // Only explicitly granted medal rewards and medal-slot equipped images are eligible.
+    // 2. Jo already equipped hai wo bhi wearable list me rahe
     equippedImages.filterNotNull().forEach(::extractFromRaw)
 
     val result = mutableListOf<MedalItem>()
