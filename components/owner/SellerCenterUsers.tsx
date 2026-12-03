@@ -318,6 +318,14 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
         localOfficialTx = [];
       }
 
+      const apiOfficialIds = new Set(
+        rawApiTx
+          .filter((tx: any) => Boolean(tx?.masterWallet || tx?.isOfficial) ||
+            /official|master|owner/i.test(String(tx?.type || tx?.source || tx?.category || '')))
+          .map((tx: any) => String(tx?.id || tx?._id || tx?.transferId || ''))
+          .filter(Boolean)
+      );
+
       const apiTx: SellerTransaction[] = rawApiTx.map((tx: any, idx: number) => {
         const typeStr = String(tx?.type || tx?.source || tx?.category || '').toLowerCase();
         const isOfficial =
@@ -335,19 +343,18 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
 
         return {
           id: String(tx?.id || tx?._id || tx?.transferId || `tx_${idx}_${fallbackTime}`),
-          userId:
-            valueOf(
-              tx?.recipientAccountId,
-              tx?.targetAccountId,
-              tx?.targetUid,
-              tx?.receiverAccountId,
-              tx?.receiverId,
-              tx?.toAccountId,
-              tx?.toUserId,
-              tx?.accountId,
-              tx?.userId,
-              tx?.uid
-            ) || '—',
+          userId: valueOf(
+            isOfficial ? tx?.senderAccountId : tx?.recipientAccountId,
+            tx?.targetAccountId,
+            tx?.targetUid,
+            tx?.receiverAccountId,
+            tx?.receiverId,
+            tx?.toAccountId,
+            tx?.toUserId,
+            tx?.accountId,
+            tx?.userId,
+            tx?.uid
+          ) || '—',
           coins: Math.max(0, Number(tx?.amount ?? tx?.coins ?? tx?.value ?? 0)),
           time: fallbackTime,
           isOfficial,
@@ -361,12 +368,11 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
       });
       const mergedTransactions = Array.from(txMap.values()).sort((a, b) => b.time - a.time);
 
+      const legacyOfficialRecharge = localOfficialTx
+        .filter((tx) => !apiOfficialIds.has(tx.id))
+        .reduce((sum, tx) => sum + tx.coins, 0);
       const computedOfficialRecharge =
-        wallet?.officialRecharge !== undefined && wallet?.officialRecharge !== null
-          ? Math.max(0, Number(wallet.officialRecharge))
-          : mergedTransactions
-              .filter((tx) => tx.isOfficial)
-              .reduce((sum, tx) => sum + tx.coins, 0);
+        Math.max(0, Number(wallet?.officialRecharge || 0)) + legacyOfficialRecharge;
 
       const computedTotalRecharge =
         wallet?.totalRecharge !== undefined && wallet?.totalRecharge !== null
