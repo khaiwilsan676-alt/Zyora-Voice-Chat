@@ -1873,16 +1873,17 @@ private fun PaySheet(
 
 @Composable
 private fun BackArrowWhite() {
-    Canvas(Modifier.size(22.dp)) {
-        val p = Path().apply {
-            moveTo(size.width * .68f, size.height * .12f)
-            lineTo(size.width * .30f, size.height * .50f)
-            lineTo(size.width * .68f, size.height * .88f)
-        }
-        drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+        val c = Color.White
+        val w = 2.4.dp.toPx()
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .5f),
+            androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f), w)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
+            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .22f), w)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .18f, size.height * .5f),
+            androidx.compose.ui.geometry.Offset(size.width * .46f, size.height * .78f), w)
     }
 }
-
 @Composable
 private fun BackArrowBlack() {
     Canvas(Modifier.size(22.dp)) {
@@ -1897,12 +1898,33 @@ private fun BackArrowBlack() {
 
 @Composable
 private fun HistoryIconWhite() {
-    Canvas(Modifier.size(21.dp)) {
-        val stroke = 1.8.dp.toPx()
-        drawCircle(Color.White, radius = size.minDimension * .40f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
-        drawLine(Color.White, Offset(size.width * .50f, size.height * .25f),
-            Offset(size.width * .50f, size.height * .52f), strokeWidth = stroke)
-        drawLine(Color.White, Offset(size.width * .50f, size.height * .52f),
-            Offset(size.width * .70f, size.height * .64f), strokeWidth = stroke)
+    androidx.compose.foundation.Canvas(Modifier.size(23.dp)) {
+        val c = Color.White
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 2.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * .58f, size.height * .08f)
+            lineTo(size.width * .27f, size.height * .08f)
+            cubicTo(size.width * .18f, size.height * .08f, size.width * .14f, size.height * .13f,
+                    size.width * .14f, size.height * .23f)
+            lineTo(size.width * .14f, size.height * .87f)
+            cubicTo(size.width * .14f, size.height * .96f, size.width * .19f, size.height * .99f,
+                    size.width * .28f, size.height * .99f)
+            lineTo(size.width * .79f, size.height * .99f)
+            cubicTo(size.width * .88f, size.height * .99f, size.width * .92f, size.height * .94f,
+                    size.width * .92f, size.height * .85f)
+            lineTo(size.width * .92f, size.height * .34f)
+            close()
+        }
+        drawPath(p, c, style = st)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .08f),
+            androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .34f), st.width)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .58f, size.height * .34f),
+            androidx.compose.ui.geometry.Offset(size.width * .92f, size.height * .34f), st.width)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .51f),
+            androidx.compose.ui.geometry.Offset(size.width * .70f, size.height * .51f), st.width)
+        drawLine(c, androidx.compose.ui.geometry.Offset(size.width * .36f, size.height * .68f),
+            androidx.compose.ui.geometry.Offset(size.width * .70f, size.height * .68f), st.width)
     }
 }
