@@ -4242,7 +4242,7 @@ private fun RoomInviteSheet(
                                     if (flagCountry.isNotBlank()) CountryFlagImage(flagCountry, Modifier.size(18.dp, 12.dp))
                                 }
                                 Box(Modifier.height(16.dp).width(36.dp), contentAlignment = Alignment.CenterEnd) {
-                                    AsyncImage(model = "https://zyora-voice-chat.vercel.app/IMG_20261028_004355.png",
+                                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(user.level),
                                         contentDescription = "Level", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
                                     Text("Lv." + user.level, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 2.dp, y = (-3).dp).padding(end = 5.dp))
                                 }
@@ -4543,7 +4543,7 @@ private object NativeRoomMessageProfileRefresh {
                     AsyncImage(model = "https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png", contentDescription = "Purple ID", contentScale = ContentScale.Fit, modifier = Modifier.height(16.dp).widthIn(min = 14.dp, max = 22.dp))
                 }
                 Box(modifier = Modifier.height(16.dp).width(36.dp), contentAlignment = Alignment.CenterEnd) {
-                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(user.level), contentDescription = "Level", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(backendRoomUsers.firstOrNull { it.accountId == m.senderAccountId }?.level ?: 1), contentDescription = "Level", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
                     Text("Lv." + (backendRoomUsers.firstOrNull { it.accountId == m.senderAccountId }?.level ?: 1), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(x = 2.dp, y = (-3).dp).padding(end = 5.dp))
                 }
             }
