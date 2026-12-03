@@ -27,7 +27,6 @@ export default function OwnerBan() {
   const [description, setDescription] = useState('')
   const [banType, setBanType] = useState('Illegal')
   const [banBy, setBanBy] = useState('Official staff')
-  const [memberName, setMemberName] = useState('') 
   const [timeOption, setTimeOption] = useState('2Hours')
   const [customTime, setCustomTime] = useState('')
   const [unbanTimeStr, setUnbanTimeStr] = useState('')
@@ -81,7 +80,6 @@ export default function OwnerBan() {
     setDescription('')
     setBanType('Illegal')
     setBanBy('Official staff')
-    setMemberName('')
     setTimeOption('2Hours')
     setCustomTime('')
     setOpenDropdown('')
@@ -143,7 +141,6 @@ export default function OwnerBan() {
             userImage: tUser.image || tUser.avatar,
             type: banType,
             banBy: banBy,
-            memberName: memberName,
             timeOption: timeOption,
             customTime: customTime,
             banTime: now.getTime(),
@@ -202,7 +199,6 @@ export default function OwnerBan() {
       userImage: targetUser.image || targetUser.avatar,
       type: banType,
       banBy: banBy,
-      memberName: memberName,
       timeOption: timeOption,
       customTime: customTime,
       banTime: now.getTime(),
@@ -282,43 +278,22 @@ export default function OwnerBan() {
           />
         </div>
 
-        {/* CUSTOM DROPDOWN: Member */}
-        <div>
-          <div className="font-semibold mb-1">Member</div>
-          <div className="relative">
-            <div 
-              onClick={() => setOpenDropdown(openDropdown === 'inline-member' ? '' : 'inline-member')}
-              className="w-full p-2 bg-slate-100 rounded-md flex justify-between items-center cursor-pointer select-none"
-            >
-              <span>{banBy}</span>
-              <ChevronDown className="w-4 h-4 text-slate-500" />
-            </div>
-            {openDropdown === 'inline-member' && (
-              <div className="absolute top-full left-0 w-full mt-1 bg-slate-200 rounded-md z-50 overflow-hidden">
-                {['Head', 'Official staff'].map(opt => (
-                  <div 
-                    key={opt} 
-                    onClick={() => { setBanBy(opt); setOpenDropdown(''); }}
-                    className="p-2 hover:bg-slate-300 cursor-pointer"
-                  >
-                    {opt}
-                  </div>
-                ))}
-              </div>
-            )}
+        <div className="grid grid-cols-2 gap-3 items-end">
+          <div className="min-w-0">
+            <div className="font-semibold mb-1">Unban Time</div>
+            <div className="w-full min-h-10 p-2 bg-slate-100 rounded-md text-slate-500 text-sm flex items-center">{unbanTimeStr || 'N/A'}</div>
           </div>
-        </div>
-
-        {/* Name of the member Input */}
-        <div>
-          <div className="font-semibold mb-1">Name of the member</div>
-          <input
-            type="text"
-            value={memberName}
-            onChange={(e) => setMemberName(e.target.value)}
-            className="w-full p-2 bg-slate-100 rounded-md shadow-none border-none outline-none"
-            placeholder="Enter member name"
-          />
+          <div className="min-w-0">
+            <div className="font-semibold mb-1 whitespace-nowrap">Ban by</div>
+            <div className="relative">
+              <div onClick={() => setOpenDropdown(openDropdown === 'inline-member' ? '' : 'inline-member')} className="w-full min-h-10 p-2 bg-slate-100 rounded-md flex justify-between items-center cursor-pointer select-none">
+                <span className="truncate">{banBy}</span><ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+              </div>
+              {openDropdown === 'inline-member' && <div className="absolute top-full left-0 w-full mt-1 bg-slate-200 rounded-md z-50 overflow-hidden">
+                {['Head', 'Official staff'].map(opt => <div key={opt} onClick={() => { setBanBy(opt); setOpenDropdown(''); }} className="p-2 hover:bg-slate-300 cursor-pointer">{opt}</div>)}
+              </div>}
+            </div>
+          </div>
         </div>
 
         {/* CUSTOM DROPDOWN: Types */}
@@ -383,13 +358,6 @@ export default function OwnerBan() {
               className="w-full p-2 mt-2 bg-slate-100 rounded-md shadow-none border-none outline-none"
             />
           )}
-        </div>
-
-        <div>
-          <div className="font-semibold mb-1">Unban Time</div>
-          <div className="w-full p-2 bg-slate-100 rounded-md shadow-none border-none outline-none text-slate-500">
-            {unbanTimeStr || 'N/A'}
-          </div>
         </div>
 
         <button
@@ -504,42 +472,22 @@ export default function OwnerBan() {
                 />
               </div>
 
-              {/* Modal CUSTOM DROPDOWN: Member */}
-              <div>
-                <div className="font-semibold mb-1">Member</div>
-                <div className="relative">
-                  <div 
-                    onClick={() => setOpenDropdown(openDropdown === 'modal-member' ? '' : 'modal-member')}
-                    className="w-full p-2 bg-slate-100 rounded-md flex justify-between items-center cursor-pointer select-none"
-                  >
-                    <span>{banBy}</span>
-                    <ChevronDown className="w-4 h-4 text-slate-500" />
-                  </div>
-                  {openDropdown === 'modal-member' && (
-                    <div className="absolute top-full left-0 w-full mt-1 bg-slate-200 rounded-md z-50 overflow-hidden">
-                      {['Head', 'Official staff'].map(opt => (
-                        <div 
-                          key={opt} 
-                          onClick={() => { setBanBy(opt); setOpenDropdown(''); }}
-                          className="p-2 hover:bg-slate-300 cursor-pointer"
-                        >
-                          {opt}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+              <div className="grid grid-cols-2 gap-3 items-end">
+                <div className="min-w-0">
+                  <div className="font-semibold mb-1">Unban Time</div>
+                  <div className="w-full min-h-10 p-2 bg-slate-100 rounded-md text-slate-500 text-sm flex items-center">{unbanTimeStr || 'N/A'}</div>
                 </div>
-              </div>
-
-              <div>
-                <div className="font-semibold mb-1">Name of the member</div>
-                <input
-                  type="text"
-                  value={memberName}
-                  onChange={(e) => setMemberName(e.target.value)}
-                  className="w-full p-2 bg-slate-100 rounded-md shadow-none border-none outline-none"
-                  placeholder="Enter member name"
-                />
+                <div className="min-w-0">
+                  <div className="font-semibold mb-1 whitespace-nowrap">Ban by</div>
+                  <div className="relative">
+                    <div onClick={() => setOpenDropdown(openDropdown === 'modal-member' ? '' : 'modal-member')} className="w-full min-h-10 p-2 bg-slate-100 rounded-md flex justify-between items-center cursor-pointer select-none">
+                      <span className="truncate">{banBy}</span><ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                    </div>
+                    {openDropdown === 'modal-member' && <div className="absolute top-full left-0 w-full mt-1 bg-slate-200 rounded-md z-50 overflow-hidden">
+                      {['Head', 'Official staff'].map(opt => <div key={opt} onClick={() => { setBanBy(opt); setOpenDropdown(''); }} className="p-2 hover:bg-slate-300 cursor-pointer">{opt}</div>)}
+                    </div>}
+                  </div>
+                </div>
               </div>
 
               {/* Modal CUSTOM DROPDOWN: Types */}
@@ -605,13 +553,6 @@ export default function OwnerBan() {
                 )}
               </div>
 
-              <div>
-                <div className="font-semibold mb-1">Unban Time</div>
-                <div className="w-full p-2 bg-slate-100 rounded-md shadow-none border-none outline-none text-slate-500">
-                  {unbanTimeStr || 'N/A'}
-                </div>
-              </div>
-
               <button 
                 onClick={submitBan} 
                 className="w-full bg-[#197477] text-white font-bold py-3 rounded-md mt-4 shadow-none border-none"
@@ -643,7 +584,7 @@ export default function OwnerBan() {
             <div className="space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">Type:</span> <span className="font-medium">{selectedBan.type}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Description:</span> <span className="font-medium text-right max-w-[200px]">{selectedBan.description || 'N/A'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Ban By:</span> <span className="font-medium">{selectedBan.banBy} {selectedBan.memberName ? `(${selectedBan.memberName})` : ''}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Ban By:</span> <span className="font-medium">{selectedBan.banBy}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Time Option:</span> <span className="font-medium">{selectedBan.timeOption} {selectedBan.customTime ? `(${selectedBan.customTime}h)` : ''}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Ban Date:</span> <span className="font-medium">{new Date(selectedBan.banTime).toLocaleString()}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Unban Date:</span> <span className="font-medium">{selectedBan.unbanTime === -1 ? 'Never' : new Date(selectedBan.unbanTime).toLocaleString()}</span></div>
