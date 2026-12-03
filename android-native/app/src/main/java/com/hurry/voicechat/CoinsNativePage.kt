@@ -447,7 +447,8 @@ private fun WalletNativePage(onBack: () -> Unit, initialTab: Int, onChat: (Strin
             .apply()
 
         // Update only the balance fields; the rest of the wallet UI stays mounted.
-        if (coins != displayedBalance) coins = displayedBalance        if (diamonds != serverDiamonds) diamonds = serverDiamonds
+        if (coins != displayedBalance) coins = displayedBalance
+        if (diamonds != serverDiamonds) diamonds = serverDiamonds
     }
 
     if (showDetails != null) {
@@ -1801,3 +1802,101 @@ private fun PaymentSheet(
                     Text(String.format(java.util.Locale.US, "%,d", coins), Modifier.padding(start = 4.dp),
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827))
                 }
+
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Cancel",
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFF3F4F6)).clickable { onClose() }
+                        .padding(vertical = 14.dp),
+                    textAlign = TextAlign.Center,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF374151)
+                )
+                Text(
+                    "Continue",
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF2563EB)).clickable { onRecharge() }
+                        .padding(vertical = 14.dp),
+                    textAlign = TextAlign.Center,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaySheet(
+    onClose: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(Color.White)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            Text("Choose payment method", fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+            listOf("Google Pay", "PhonePe", "Paytm").forEach { method ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect(method) }
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(method, Modifier.weight(1f), fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium, color = Color(0xFF1F2937))
+                    Text("Select", fontSize = 13.sp, color = Color(0xFF2563EB),
+                        fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text("Cancel", Modifier.fillMaxWidth().clickable { onClose() }
+                .padding(vertical = 12.dp), textAlign = TextAlign.Center,
+                fontSize = 14.sp, color = Color(0xFF6B7280))
+        }
+    }
+}
+
+@Composable
+private fun BackArrowWhite() {
+    Canvas(Modifier.size(22.dp)) {
+        val p = Path().apply {
+            moveTo(size.width * .68f, size.height * .12f)
+            lineTo(size.width * .30f, size.height * .50f)
+            lineTo(size.width * .68f, size.height * .88f)
+        }
+        drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.StrokedPathEffectCompat.stroke(2.dp.toPx()))
+    }
+}
+
+@Composable
+private fun BackArrowBlack() {
+    Canvas(Modifier.size(22.dp)) {
+        val p = Path().apply {
+            moveTo(size.width * .68f, size.height * .12f)
+            lineTo(size.width * .30f, size.height * .50f)
+            lineTo(size.width * .68f, size.height * .88f)
+        }
+        drawPath(p, Color(0xFF111827), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun HistoryIconWhite() {
+    Canvas(Modifier.size(21.dp)) {
+        val stroke = 1.8.dp.toPx()
+        drawCircle(Color.White, radius = size.minDimension * .40f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+        drawLine(Color.White, Offset(size.width * .50f, size.height * .25f),
+            Offset(size.width * .50f, size.height * .52f), strokeWidth = stroke)
+        drawLine(Color.White, Offset(size.width * .50f, size.height * .52f),
+            Offset(size.width * .70f, size.height * .64f), strokeWidth = stroke)
+    }
+}
