@@ -51,12 +51,17 @@ internal fun zyoraLevelProgress(totalExp: Long): ZyoraLevelProgress {
     return ZyoraLevelProgress(100, 0L, 0L, 0L)
 }
 
-internal fun zyoraFormatExp(value: Long): String = when {
-    value >= 1_000_000_000_000L -> "${value / 1_000_000_000_000L}T"
-    value >= 1_000_000_000L -> "${value / 1_000_000_000L}B"
-    value >= 1_000_000L -> "${value / 1_000_000L}M"
-    value >= 1_000L -> "${value / 1_000L}K"
-    else -> value.toString()
+internal fun zyoraFormatExp(value: Long): String {
+    val amount = value.coerceAtLeast(0L)
+    val (divisor, suffix) = when {
+        amount >= 1_000_000_000_000L -> 1_000_000_000_000.0 to "T"
+        amount >= 1_000_000_000L -> 1_000_000_000.0 to "B"
+        amount >= 1_000_000L -> 1_000_000.0 to "M"
+        amount >= 1_000L -> 1_000.0 to "K"
+        else -> return amount.toString()
+    }
+    val formatted = java.lang.String.format(java.util.Locale.US, "%.1f", amount.toDouble() / divisor)
+    return (if (formatted.endsWith(".0")) formatted.dropLast(2) else formatted) + suffix
 }
 
 internal fun zyoraLevelBadgeAsset(level: Int): String = when (level.coerceIn(1, 100)) {
