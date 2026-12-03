@@ -139,6 +139,9 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     }
     val account = assignedSpecialId ?: savedAccount.ifBlank { nativeMeAccountNumber(uid) }
     val visitorUserId = prefs.getString("accountId", "").orEmpty().ifBlank { uid }
+    var sellerCenterActive by remember(uid, cachedProfile) {
+        mutableStateOf(cachedProfile?.optBoolean("coinSellerTag", false) == true || cachedProfile?.optBoolean("coinSeller", false) == true || cachedProfile?.optBoolean("sellerTag", false) == true)
+    }
     val initialFollowSnapshot = remember(visitorUserId) { SocialFollowApi.cachedSnapshot(context, visitorUserId) }
     // Visitor totals are hydrated from the local cache asynchronously below.
     var visitorCount by remember(visitorUserId, uid) { mutableIntStateOf(0) }
@@ -209,12 +212,39 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
                 visitorCount = count
             }
         }
+        val sellerStatusListener = Emitter.Listener { args ->
+            val event = args.firstOrNull() as? JSONObject ?: return@Listener
+            val targetIds = listOf(
+                event.optString("uid"), event.optString("userId"),
+                event.optString("accountId"), event.optString("accountNumber")
+            ).filter { it.isNotBlank() }.toSet()
+            val currentIds = listOf(uid, visitorUserId, account, savedAccount)
+                .filter { it.isNotBlank() }.toSet()
+            if (targetIds.isEmpty() || targetIds.none { it in currentIds }) return@Listener
+            val active = event.optBoolean("active", false)
+            followScope.launch {
+                sellerCenterActive = active
+                val updatedProfile = JSONObject((cachedProfile ?: JSONObject()).toString())
+                    .put("coinSellerTag", active)
+                    .put("coinSeller", active)
+                    .put("sellerTag", active)
+                cachedProfile = updatedProfile
+                withContext(Dispatchers.IO) {
+                    val profileDb = NativeIndexDatabase(context)
+                    profileDb.saveProfileIfChanged(uid, updatedProfile)
+                    if (visitorUserId.isNotBlank() && visitorUserId != uid) {
+                        profileDb.saveProfileIfChanged(visitorUserId, updatedProfile)
+                    }
+                }
+            }
+        }
         val register = Emitter.Listener {
             socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId }).put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
         }
         socket.on("follow_updated", followListener)
         socket.on("profile_follow_updated", followListener)
         socket.on("profile_visitor_updated", visitorListener)
+        socket.on("seller_center_status_updated", sellerStatusListener)
         socket.on(Socket.EVENT_CONNECT, register)
         socket.connect()
         if (socket.connected()) socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId }).put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
@@ -222,6 +252,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
             socket.off("follow_updated", followListener)
             socket.off("profile_follow_updated", followListener)
             socket.off("profile_visitor_updated", visitorListener)
+            socket.off("seller_center_status_updated", sellerStatusListener)
             socket.off(Socket.EVENT_CONNECT, register)
             socket.disconnect()
             socket.close()
@@ -277,10 +308,6 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     val phone = prefs.getString("phone", "") ?: ""
     val displayPhoto = photo
     var profileCountry by remember(uid, cachedProfile) { mutableStateOf(sequenceOf(cachedProfile?.optString("countryName", ""), cachedProfile?.optString("country", ""), cachedProfile?.optString("countryCode", "")).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
-    var sellerCenterActive by remember(uid, cachedProfile) {
-        mutableStateOf(cachedProfile?.optBoolean("coinSellerTag", false) == true || cachedProfile?.optBoolean("coinSeller", false) == true || cachedProfile?.optBoolean("sellerTag", false) == true)
-    }
-
     LaunchedEffect(uid, account) {
         if (uid.isBlank()) return@LaunchedEffect
         val profileDb = NativeIndexDatabase(context)
