@@ -343,8 +343,8 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
 
         return {
           id: String(tx?.id || tx?._id || tx?.transferId || `tx_${idx}_${fallbackTime}`),
-          userId: valueOf(
-            isOfficial ? tx?.senderAccountId : tx?.recipientAccountId,
+          userId: isOfficial ? 'Master Wallet' : valueOf(
+            tx?.recipientAccountId,
             tx?.targetAccountId,
             tx?.targetUid,
             tx?.receiverAccountId,
@@ -497,7 +497,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                   
                 </div>
                 <p className="mt-3 text-[11px] font-medium text-slate-400">
-                  Total seller recharge volume
+                  Total coins transferred by this seller
                 </p>
               </div>
 
