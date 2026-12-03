@@ -3,6 +3,8 @@ package com.hurry.voicechat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +60,7 @@ fun BagPage(onBack: () -> Unit = {}) {
                         for (i in 0 until array.length()) {
                             val item = array.optJSONObject(i) ?: continue
                             val tab = item.optString("tab")
-                            if (tab == "Avatar Frame" || tab == "Theme" || tab == "Room Theme") {
+                            if (tab == "Avatar Frame" || tab == "Theme" || tab == "Room Theme" || tab == "Medal" || tab == "Entry") {
                                 add(BagRewardItem(
                                     item.optString("itemId"),
                                     item.optString("name", "Reward"),
@@ -89,7 +91,7 @@ fun BagPage(onBack: () -> Unit = {}) {
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf("Avatar Frame", "Theme", "Room Theme").forEach { tab ->
                 Column(Modifier.clickable { selectedTab = tab }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(when (tab) { "Avatar Frame" -> "Frame"; "Room Theme" -> "Room Theme"; else -> "Theme" }, color = if (selectedTab == tab) Color(0xFF2563EB) else Color(0xFF6B7280), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(when (tab) { "Avatar Frame" -> "Frame"; "Entry" -> "Entry"; "Medal" -> "Medal"; "Room Theme" -> "Room Theme"; else -> "Theme" }, color = if (selectedTab == tab) Color(0xFF2563EB) else Color(0xFF6B7280), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(42.dp).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if (selectedTab == tab) Color(0xFF2563EB) else Color.Transparent))
                 }
@@ -100,7 +102,7 @@ fun BagPage(onBack: () -> Unit = {}) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading...", color = Color.Gray) }
         } else if (visibleItems.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(when (selectedTab) { "Avatar Frame" -> "No frames yet"; "Room Theme" -> "No room themes yet"; else -> "No themes yet" }, color = Color(0xFF9CA3AF), fontSize = 14.sp)
+                Text(when (selectedTab) { "Avatar Frame" -> "No frames yet"; "Entry" -> "No entries yet"; "Medal" -> "No medals yet"; "Room Theme" -> "No room themes yet"; else -> "No themes yet" }, color = Color(0xFF9CA3AF), fontSize = 14.sp)
             }
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
