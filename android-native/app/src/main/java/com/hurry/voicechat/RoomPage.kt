@@ -1213,6 +1213,8 @@ fun RoomPage(
                     val user = usersJson.optJSONObject(index) ?: continue
                     val userId = user.optString("accountId", user.optString("userId"))
                     if (userId.isNotBlank()) {
+                        val liveLevel = user.optInt("level", 1).coerceIn(1, 100)
+                        if (userId == accountId) appContext.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).edit().putInt("level", liveLevel).apply()
                         val roomCountry = sequenceOf("flag", "countryName", "country", "countryCode", "country_code")
                             .map { user.optString(it, "").trim() }
                             .firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
@@ -1221,7 +1223,7 @@ fun RoomPage(
                             name=user.optString("name","User").ifBlank{"User"},
                             image=sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { user.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty(),
                             country=roomCountry,
-                            level=user.optInt("level", 1).coerceIn(1, 100)
+                            level=liveLevel
                         ))
                     }
                 }
@@ -1978,7 +1980,7 @@ fun RoomPage(
             // Join the room immediately after the WebSocket handshake. Profile cache
             // persistence is useful metadata work, but must never sit on the critical
             // room-entry path and delay the authoritative seat/presence snapshots.
-            val joinPayload = JSONObject().put("roomId",roomId).put("userId",currentUser.uid.ifBlank{currentUser.id.ifBlank{accountId}}).put("accountId",accountId).put("roomOwnerId",roomOwner.uid.ifBlank{roomOwner.id.ifBlank{roomOwner.accountId.ifBlank{roomId}}}).put("name",latestRoomDisplayName).put("dp",latestRoomDisplayImage).put("roomName",latestRoomName).put("roomImage",latestRoomImage).put("suppressEntry", joinMessageSent)
+            val joinPayload = JSONObject().put("roomId",roomId).put("userId",currentUser.uid.ifBlank{currentUser.id.ifBlank{accountId}}).put("accountId",accountId).put("roomOwnerId",roomOwner.uid.ifBlank{roomOwner.id.ifBlank{roomOwner.accountId.ifBlank{roomId}}}).put("name",latestRoomDisplayName).put("dp",latestRoomDisplayImage).put("roomName",latestRoomName).put("roomImage",latestRoomImage).put("level", appContext.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).getInt("level", 1)).put("suppressEntry", joinMessageSent)
             roomSocket.emit("room_join",joinPayload)
             roomIoScope.launch {
                 runCatching {
