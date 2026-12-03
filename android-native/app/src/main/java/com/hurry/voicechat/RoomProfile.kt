@@ -656,7 +656,7 @@ fun RoomProfile(
                                         }
                                 ) {
                                     AsyncImage(
-                                        model = (if (isFollowing) "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261105_125204.png" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261105_125259.png"),
+                                        model = (if (isFollowing) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261105_125204.png" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261105_125259.png"),
                                         contentDescription = if (isFollowing) "Followed" else "Follow",
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.size(28.dp) 
@@ -681,7 +681,7 @@ fun RoomProfile(
                                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onMessage() }
                                 ) {
                                     AsyncImage(
-                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261105_125330.png",
+                                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261105_125330.png",
                                         contentDescription = "Chat",
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.size(28.dp) 
@@ -917,6 +917,6 @@ fun TimeOptionItem(text: String, isSelected: Boolean, modifier: Modifier = Modif
 }
 
 private fun String.fullUrl(): String {
-    val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
     return if (this.startsWith("http")) this else baseUrl + this.removePrefix("/")
 }
