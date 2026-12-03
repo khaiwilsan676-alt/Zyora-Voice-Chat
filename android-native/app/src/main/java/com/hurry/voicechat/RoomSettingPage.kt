@@ -235,6 +235,29 @@ fun RoomSettingPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
+    var currentUserLevel by remember { mutableIntStateOf(1) }
+    LaunchedEffect(currentUserId) {
+        val accountId = currentUserId.ifBlank { authPrefs.getString("accountId", "").orEmpty() }
+        if (accountId.isNotBlank()) {
+            val profile = withContext(Dispatchers.IO) {
+                runCatching {
+                    ProfilePersistence.load(
+                        TargetUser(
+                            id = authPrefs.getString("id", "").orEmpty().ifBlank { accountId },
+                            uid = authPrefs.getString("uid", "").orEmpty().ifBlank { accountId },
+                            name = authPrefs.getString("name", ""),
+                            accountId = accountId,
+                            displayAccountNumber = accountId,
+                            photo = authPrefs.getString("image", "").orEmpty(),
+                            image = authPrefs.getString("image", "").orEmpty()
+                        )
+                    )
+                }.getOrNull()
+            }
+            currentUserLevel = zyoraLevelProgress(profile?.optLong("levelExp", 0L) ?: 0L).level
+        }
+    }
     var state by remember(initial, roomOwnerId) {
         val cached = readRoomSettingsCache(context, roomOwnerId)
         mutableStateOf(
@@ -768,9 +791,13 @@ fun RoomSettingPage(
             onBack = { sheet = "" },
             onPick = { id -> performSave(state.copy(theme = id)); sheet = "" },
             onUploadCustom = {
-                pendingCustomThemeImage = ""
-                pendingCustomThemeName = ""
-                sheet = "customized-theme"
+                if (currentUserLevel >= 30) {
+                    pendingCustomThemeImage = ""
+                    pendingCustomThemeName = ""
+                    sheet = "customized-theme"
+                } else {
+                    android.widget.Toast.makeText(context, "Reach Lv.30 to upload a custom theme", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         )
 
