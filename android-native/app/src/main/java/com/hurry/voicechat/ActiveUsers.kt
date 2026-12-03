@@ -146,7 +146,7 @@ fun ActiveUsers(
       }
       if(inviteMode) {
        AsyncImage(
-        model="https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261107_153857.png",
+        model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261107_153857.png",
         contentDescription="Invite",
         modifier=Modifier.size(width=58.dp, height=30.dp).clickable { onInvite(user) },
         contentScale=ContentScale.Fit
