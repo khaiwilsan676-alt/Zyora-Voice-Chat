@@ -1873,7 +1873,7 @@ private fun BackArrowWhite() {
             lineTo(size.width * .30f, size.height * .50f)
             lineTo(size.width * .68f, size.height * .88f)
         }
-        drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.StrokedPathEffectCompat.stroke(2.dp.toPx()))
+        drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
