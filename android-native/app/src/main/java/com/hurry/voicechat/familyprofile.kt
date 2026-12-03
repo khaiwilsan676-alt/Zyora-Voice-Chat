@@ -42,7 +42,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 private const val FAMILY_API = "https://zyora-server-emo9.onrender.com"
-private const val FAMILY_ASSETS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val FAMILY_ASSETS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 internal data class FamilyMemberRow(val uid:String,val accountId:String,val name:String,val image:String,val gender:String,val coins:Long,val tag:String="",val role:String="member")
 internal data class FamilyRecord(val id:String,val name:String,val image:String,val announcement:String,val ownerUid:String,val members:List<FamilyMemberRow>,val totalCoinsSent:Long=0L,val ownerAccountId:String="")
 
