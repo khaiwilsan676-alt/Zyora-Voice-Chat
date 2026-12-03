@@ -62,8 +62,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 // GitHub Raw URLs for your images
-private const val ROOM_SUPPORT_HEADER = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261018_165235.png"
-private const val ROOM_SUPPORT_BACK_ICON = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000006ad88211b52616418e319e94.png"
+private const val ROOM_SUPPORT_HEADER = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261018_165235.png"
+private const val ROOM_SUPPORT_BACK_ICON = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000006ad88211b52616418e319e94.png"
 
 @Composable
 fun RoomSupport(onBack: () -> Unit) {
