@@ -207,7 +207,7 @@ private suspend fun fetchDragonWallet(userId: String): Long? = withContext(Dispa
 }
 
 private const val BASE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/"
 
 private const val DRAGON_BATTLE_BG =
     "${BASE_URL}public/file_00000000f3248211a67433d26cac032b.png"
