@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -27,13 +28,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -53,7 +54,8 @@ data class MedalItem(
     val sheetVideoSize: Int,
     val sheetVideoTop: Float,
     val tierGroup: String? = null,
-    val giftText: String
+    val giftText: String,
+    val descriptionText: String = ""
 )
 
 val TIER_TAB_IMAGES = listOf(
@@ -80,6 +82,149 @@ fun grantRewardMedal(
     val updated = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
     updated.add(medalIdOrImage.trim())
     prefs.edit().putStringSet(key, updated).apply()
+}
+
+private fun loadReceivedRewardMedals(
+    context: android.content.Context,
+    userId: String,
+    catalog: List<MedalItem>,
+    equippedImages: List<String?>
+): List<MedalItem> {
+    val ignoredAssets = (
+        TIER_TAB_IMAGES.map { it.removePrefix("/") } + listOf(
+            "file_000000008f6c82109aa9c53c85841c5b.png",
+            "file_00000000a8e08210a8a24219461e3ce6.png",
+            "IMG_20261120_123855.png"
+        )
+    ).toSet()
+
+    val foundTokens = linkedSetOf<String>()
+    val catalogIds = catalog.map { it.id }.toSet()
+    val imgRegex = Regex(
+        """(?:https?://[^\s"'<>\\,}\]]+|/?[A-Za-z0-9_\-./]+)\.(?:png|webp|jpg|jpeg)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractFromRaw(raw: String) {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return
+        if (trimmed in catalogIds) {
+            foundTokens.add(trimmed)
+        }
+        imgRegex.findAll(trimmed).forEach { match ->
+            val value = match.value.trim()
+            val fileName = value.substringAfterLast('/').removePrefix("/")
+            if (fileName.isNotEmpty() && fileName !in ignoredAssets) {
+                foundTokens.add(if (value.startsWith("http")) value else fileName)
+            }
+        }
+        catalogIds.forEach { id ->
+            if (trimmed.contains("\"$id\"") || trimmed == id) {
+                foundTokens.add(id)
+            }
+        }
+    }
+
+    // 1. Direct reward prefs
+    runCatching {
+        val prefs = context.getSharedPreferences("hurry_reward_medals", android.content.Context.MODE_PRIVATE)
+        prefs.getStringSet("owned_medals_$userId", emptySet()).orEmpty().forEach(::extractFromRaw)
+        prefs.getStringSet("owned_medals", emptySet()).orEmpty().forEach(::extractFromRaw)
+    }
+
+    // 2. App ke baaki reward/owned medal prefs se auto-detect (taaki mila hua reward sheet me show ho)
+    runCatching {
+        val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
+        val xmlFiles = prefsDir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }.orEmpty()
+        xmlFiles.forEach { file ->
+            val prefName = file.name.removeSuffix(".xml")
+            val lowerPref = prefName.lowercase()
+            if (
+                prefName == "hurry_auth" ||
+                prefName == "hurry_equipped_badges" ||
+                prefName == "hurry_reward_medals" ||
+                lowerPref.startsWith("com.google") ||
+                lowerPref.startsWith("firebase") ||
+                lowerPref.startsWith("androidx") ||
+                lowerPref.contains("webview") ||
+                lowerPref.contains("chromium")
+            ) return@forEach
+
+            val isRewardPref = lowerPref.contains("medal") ||
+                lowerPref.contains("badge") ||
+                lowerPref.contains("reward") ||
+                lowerPref.contains("owned") ||
+                lowerPref.contains("inventory") ||
+                lowerPref.contains("family")
+
+            val sp = context.getSharedPreferences(prefName, android.content.Context.MODE_PRIVATE)
+            sp.all.forEach { (key, value) ->
+                val lowerKey = key.lowercase()
+                val keyMatches = isRewardPref ||
+                    lowerKey.contains("medal") ||
+                    lowerKey.contains("badge") ||
+                    lowerKey.contains("reward") ||
+                    lowerKey.contains("owned")
+
+                if (!keyMatches) return@forEach
+                when (value) {
+                    is String -> extractFromRaw(value)
+                    is Set<*> -> value.filterIsInstance<String>().forEach(::extractFromRaw)
+                }
+            }
+        }
+    }
+
+    // 3. Jo already equipped hai wo bhi wearable list me rahe
+    equippedImages.filterNotNull().forEach(::extractFromRaw)
+
+    val result = mutableListOf<MedalItem>()
+    val addedImages = mutableSetOf<String>()
+
+    // Catalog ke matched medals
+    catalog.forEach { medal ->
+        val normImg = medal.video.removePrefix("/")
+        val full = medal.video.fullUrl
+        if (
+            medal.id in foundTokens ||
+            normImg in foundTokens ||
+            full in foundTokens
+        ) {
+            if (addedImages.add(normImg)) {
+                result.add(medal)
+            }
+        }
+    }
+
+    // Extra reward medals (jo catalog me nahi hain, jaise custom event/family rewards)
+    var extraIdx = 0
+    foundTokens.forEach { token ->
+        if (token in catalogIds) return@forEach
+        val normKey = if (token.startsWith("http")) token else token.removePrefix("/")
+        if (normKey in ignoredAssets) return@forEach
+        if (addedImages.add(normKey)) {
+            val imagePath = if (token.startsWith("http")) token else "/$normKey"
+            result.add(
+                MedalItem(
+                    id = "reward_owned_${extraIdx++}",
+                    name = "Reward Badge",
+                    video = imagePath,
+                    previewVideo = imagePath,
+                    stars = 1,
+                    category = "activity",
+                    variant = "black",
+                    cardVideoSize = 120,
+                    cardVideoTop = 0.5f,
+                    sheetVideoSize = 200,
+                    sheetVideoTop = 0.5f,
+                    tierGroup = null,
+                    giftText = "Event reward"
+                )
+            )
+        }
+    }
+
+    return result
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,47 +270,14 @@ fun MedalScreen(onBack: () -> Unit) {
         familyTierMedals.first()
     }
 
-    // Sirf wahi medals jo rewards me receive hue hain (Wear Badge sheet me saare show nahi honge)
-    val receivedRewardKeys = remember(medalUserId, showUnequipped) {
-        val prefs = context.getSharedPreferences("hurry_reward_medals", android.content.Context.MODE_PRIVATE)
-        val userOwned = prefs.getStringSet("owned_medals_$medalUserId", emptySet()).orEmpty()
-        val globalOwned = prefs.getStringSet("owned_medals", emptySet()).orEmpty()
-        (userOwned + globalOwned)
-            .map { it.trim().removePrefix("/") }
-            .filter { it.isNotEmpty() }
-            .toSet()
-    }
-
-    // Jo badges rewards me receive hue hain sirf wahi Wear Badge sheet me available rahenge
-    val wearableMedals = remember(medals, receivedRewardKeys) {
-        val matchedFromCatalog = medals.filter { medal ->
-            val normalizedVideo = medal.video.removePrefix("/")
-            receivedRewardKeys.contains(medal.id) || receivedRewardKeys.contains(normalizedVideo)
-        }
-        val matchedKeys = matchedFromCatalog
-            .flatMap { listOf(it.id, it.video.removePrefix("/")) }
-            .toSet()
-        val extraRewardMedals = receivedRewardKeys
-            .filter { it !in matchedKeys && (it.contains(".") || it.startsWith("http")) }
-            .mapIndexed { idx, img ->
-                val imagePath = if (img.startsWith("http")) img else "/$img"
-                MedalItem(
-                    id = "reward_owned_$idx",
-                    name = "Reward Badge",
-                    video = imagePath,
-                    previewVideo = imagePath,
-                    stars = 1,
-                    category = "activity",
-                    variant = "black",
-                    cardVideoSize = 120,
-                    cardVideoTop = 0.5f,
-                    sheetVideoSize = 200,
-                    sheetVideoTop = 0.5f,
-                    tierGroup = null,
-                    giftText = "Event reward"
-                )
-            }
-        matchedFromCatalog + extraRewardMedals
+    // Sirf wahi medals jo rewards me receive hue hain Wear Badge sheet me show honge
+    val wearableMedals = remember(medalUserId, showUnequipped, equippedSlots.toList()) {
+        loadReceivedRewardMedals(
+            context = context,
+            userId = medalUserId,
+            catalog = medals,
+            equippedImages = equippedSlots.toList()
+        )
     }
 
     val honorWearCount = remember(wearableMedals) {
@@ -223,7 +335,7 @@ fun MedalScreen(onBack: () -> Unit) {
             )
         }
 
-        // 2. Main Fixed Layout
+        // 2. Main Fixed Layout (No animation on main page)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -397,17 +509,35 @@ fun MedalScreen(onBack: () -> Unit) {
                             .clipToBounds()
                     ) {
                         if (activeTab == "event") {
-                            // 1st Row, 1st Column: Family badge (Colorless, bina transparent hue)
+                            // 1st Row, 1st Column: Family badge (Colorless, bina animation)
                             item(key = familyCardMedal.id) {
-                                MedalGridCardItem(
-                                    imageUrl = familyCardMedal.video.fullUrl,
-                                    name = "Family",
-                                    colorFilter = colorlessFilter,
-                                    onClick = {
-                                        activeTier = 0
-                                        selectedMedal = familyCardMedal
-                                    }
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            activeTier = 0
+                                            selectedMedal = familyCardMedal
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    AsyncImage(
+                                        model = familyCardMedal.video.fullUrl,
+                                        contentDescription = "Family",
+                                        contentScale = ContentScale.Fit,
+                                        colorFilter = colorlessFilter,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(108.dp)
+                                    )
+                                    Text(
+                                        text = "Family",
+                                        color = Color(0xFFE5EEFA),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(bottom = 8.dp)
+                                    )
+                                }
                             }
                             // 1st Row, 2nd Column (full original size me, bilkul chota nahi hoga)
                             item(
@@ -418,16 +548,6 @@ fun MedalScreen(onBack: () -> Unit) {
                                     content = {
                                         Box {
                                             NativeOwnedMedalShowcase(userId = medalUserId)
-                                        }
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            MedalShiningOverlay(
-                                                modifier = Modifier.fillMaxSize(),
-                                                shineAlpha = 0.28f
-                                            )
-                                            MedalSparkleOverlay(
-                                                modifier = Modifier.fillMaxSize(),
-                                                sparkleCount = 5
-                                            )
                                         }
                                     }
                                 ) { measurables, constraints ->
@@ -441,36 +561,41 @@ fun MedalScreen(onBack: () -> Unit) {
                                             maxWidth = fullGridWidth
                                         )
                                     )
-                                    val totalHeight = showcasePlaceable.height
-                                    val fxPlaceable = if (totalHeight > 0 && measurables.size > 1) {
-                                        measurables[1].measure(
-                                            Constraints.fixed(
-                                                width = singleColWidth,
-                                                height = totalHeight
-                                            )
-                                        )
-                                    } else {
-                                        null
-                                    }
-
-                                    layout(width = span2Width, height = totalHeight) {
+                                    layout(width = span2Width, height = showcasePlaceable.height) {
                                         showcasePlaceable.placeRelative(0, 0)
-                                        fxPlaceable?.placeRelative(0, 0)
                                     }
                                 }
                             }
                         } else {
-                            // Honor Badges: Rich, Charm, Game, Lucky (Colorless, bina transparent hue)
+                            // Honor Badges: Rich, Charm, Game, Lucky (Colorless, bina animation)
                             items(honorCards, key = { it.id }) { cardMedal ->
-                                MedalGridCardItem(
-                                    imageUrl = cardMedal.video.fullUrl,
-                                    name = cardMedal.name,
-                                    colorFilter = colorlessFilter,
-                                    onClick = {
-                                        activeTier = 0
-                                        selectedMedal = cardMedal
-                                    }
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            activeTier = 0
+                                            selectedMedal = cardMedal
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    AsyncImage(
+                                        model = cardMedal.video.fullUrl,
+                                        contentDescription = cardMedal.name,
+                                        contentScale = ContentScale.Fit,
+                                        colorFilter = colorlessFilter,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(108.dp)
+                                    )
+                                    Text(
+                                        text = cardMedal.name,
+                                        color = Color(0xFFE5EEFA),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(bottom = 8.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -478,7 +603,7 @@ fun MedalScreen(onBack: () -> Unit) {
             }
         }
 
-        // FULL SCREEN MEDAL DETAIL DIALOG (POPUP + GOLDEN SHINE + SPARKLE ANIMATION)
+        // FULL SCREEN BLACK DETAIL DIALOG (POPUP + IMAGE-ONLY SHINE + SPARKLE ON IMAGE)
         if (selectedMedal != null && displayMedal != null) {
             MedalDetailDialog(
                 displayMedal = displayMedal,
@@ -524,68 +649,6 @@ fun MedalScreen(onBack: () -> Unit) {
 
     if (showRules) {
         RulesBottomSheet(onDismiss = { showRules = false })
-    }
-}
-
-@Composable
-private fun MedalGridCardItem(
-    imageUrl: String,
-    name: String,
-    colorFilter: ColorFilter?,
-    onClick: () -> Unit
-) {
-    val popScale = remember { Animatable(0.85f) }
-    LaunchedEffect(imageUrl) {
-        popScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = popScale.value
-                scaleY = popScale.value
-            }
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(108.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = name,
-                contentScale = ContentScale.Fit,
-                colorFilter = colorFilter,
-                modifier = Modifier.fillMaxSize()
-            )
-            MedalShiningOverlay(
-                modifier = Modifier.fillMaxSize(),
-                durationMillis = 3000,
-                shineAlpha = 0.22f
-            )
-            MedalSparkleOverlay(
-                modifier = Modifier.fillMaxSize(),
-                sparkleCount = 4
-            )
-        }
-        Text(
-            text = name,
-            color = Color(0xFFE5EEFA),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
     }
 }
 
@@ -644,7 +707,7 @@ fun WearBadgeBottomSheet(
                     )
                 }
             } else {
-                // Top se 1st row, 2nd row, 3rd row... (sirf received reward medals)
+                // Sirf rewards me mile hue medals (click par koi blue square border nahi, sirf circle tick)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
@@ -656,30 +719,16 @@ fun WearBadgeBottomSheet(
                 ) {
                     items(selectableMedals, key = { it.id }) { medal ->
                         val isSelected = selectedImage == medal.video
-                        val itemScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.04f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMedium
-                            ),
-                            label = "wearItemScale"
-                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
-                                .graphicsLayer {
-                                    scaleX = itemScale
-                                    scaleY = itemScale
-                                }
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(0xFF081F42).copy(alpha = 0.65f))
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) Color(0xFF1A8CFF) else Color(0xFF1B3B6B).copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable {
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
                                     selectedImage = if (isSelected) null else medal.video
                                 }
                                 .padding(8.dp)
@@ -693,17 +742,7 @@ fun WearBadgeBottomSheet(
                                     .align(Alignment.Center)
                             )
 
-                            MedalShiningOverlay(
-                                modifier = Modifier.fillMaxSize(),
-                                durationMillis = 2400,
-                                shineAlpha = 0.28f
-                            )
-                            MedalSparkleOverlay(
-                                modifier = Modifier.fillMaxSize(),
-                                sparkleCount = 4
-                            )
-
-                            // Top-right corner Circle Blue Tick
+                            // Sirf Top-right corner Circle Blue Tick (Koi blue square border nahi)
                             if (isSelected) {
                                 Box(
                                     modifier = Modifier
@@ -764,9 +803,9 @@ fun MedalDetailDialog(
     onSelectTier: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Popup spring scale + fade animation
+    // Popup spring scale + fade animation (sirf black page par)
     val dialogAlpha = remember { Animatable(0f) }
-    val popupScale = remember { Animatable(0.58f) }
+    val popupScale = remember { Animatable(0.60f) }
 
     LaunchedEffect(Unit) {
         launch {
@@ -783,7 +822,7 @@ fun MedalDetailDialog(
         }
     }
 
-    // Tier change par bhi smooth medal pop animation
+    // Tier change par smooth medal popup bounce
     val medalSwitchScale = remember { Animatable(1f) }
     LaunchedEffect(displayMedal.id) {
         medalSwitchScale.snapTo(0.76f)
@@ -796,16 +835,16 @@ fun MedalDetailDialog(
         )
     }
 
-    // Subtle breathing float pulse
-    val pulseTransition = rememberInfiniteTransition(label = "medalPulse")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 0.985f,
-        targetValue = 1.035f,
+    // Shining sweep progress (sirf medal PNG ke pixels par - koi square nahi)
+    val shineTransition = rememberInfiniteTransition(label = "medalImageShine")
+    val shineProgress by shineTransition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.6f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 2300, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "medalPulseScale"
+        label = "medalImageShineProgress"
     )
 
     Dialog(
@@ -839,25 +878,19 @@ fun MedalDetailDialog(
             ) {
                 Spacer(modifier = Modifier.height(64.dp))
 
-                // Medal Image with Golden Sunburst + Shining + Sparkle + Popup Animation
+                // Medal Image with Golden Sunburst behind + Image-only Shining + Sparkle directly on Image
                 Box(
                     modifier = Modifier.size(310.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     GoldenSunburstEffect(modifier = Modifier.fillMaxSize())
 
-                    MedalSparkleOverlay(
-                        modifier = Modifier.fillMaxSize(),
-                        sparkleCount = 8
-                    )
-
                     Box(
                         modifier = Modifier
                             .size(215.dp)
                             .graphicsLayer {
-                                val combined = medalSwitchScale.value * pulseScale
-                                scaleX = combined
-                                scaleY = combined
+                                scaleX = medalSwitchScale.value
+                                scaleY = medalSwitchScale.value
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -871,18 +904,45 @@ fun MedalDetailDialog(
                                 loop = true
                             )
                         } else {
+                            // SrcAtop ensures shine SIRF medal image ke opaque pixels pe chale, square box pe bilkul nahi
                             AsyncImage(
                                 model = displayMedal.video.fullUrl,
                                 contentDescription = displayMedal.name,
                                 contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                                    .drawWithContent {
+                                        drawContent()
+                                        val w = size.width
+                                        val h = size.height
+                                        if (w > 0f && h > 0f) {
+                                            val bandWidth = w * 0.30f
+                                            val startX = shineProgress * (w + bandWidth) - bandWidth
+                                            val shineBrush = Brush.linearGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    Color(0xFFFFF3C4).copy(alpha = 0.25f),
+                                                    Color.White.copy(alpha = 0.58f),
+                                                    Color(0xFFFFE082).copy(alpha = 0.25f),
+                                                    Color.Transparent
+                                                ),
+                                                start = Offset(startX, 0f),
+                                                end = Offset(startX + bandWidth, h * 0.78f)
+                                            )
+                                            drawRect(
+                                                brush = shineBrush,
+                                                blendMode = BlendMode.SrcAtop
+                                            )
+                                        }
+                                    }
                             )
                         }
 
-                        MedalShiningOverlay(
+                        // Sparkle direct image ke upar
+                        MedalSparkleOverlay(
                             modifier = Modifier.fillMaxSize(),
-                            durationMillis = 2200,
-                            shineAlpha = 0.42f
+                            sparkleCount = 6
                         )
                     }
                 }
@@ -900,7 +960,7 @@ fun MedalDetailDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Subtitle / Gift Text
+                // Progress / Gift Text
                 Text(
                     text = displayMedal.giftText,
                     color = Color(0xFFB8BCC4),
@@ -908,6 +968,18 @@ fun MedalDetailDialog(
                     fontWeight = FontWeight.Normal,
                     textAlign = TextAlign.Center
                 )
+
+                // Niche wala text (Charm / Game / Lucky ke liye)
+                if (displayMedal.descriptionText.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = displayMedal.descriptionText,
+                        color = Color(0xFFD1D5DB),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 // Tier Images Row (Original Color, Centered for 3/4 tiers & Horizontal Scroll for 10 tiers)
                 if (tierMedals.size > 1) {
@@ -970,7 +1042,7 @@ fun MedalDetailDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // "Not Obtained" Grey Pill Button (Same as Screenshot)
+                // "Not Obtained" Grey Pill Button
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -987,85 +1059,36 @@ fun MedalDetailDialog(
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
-
-                // Bottom Text
-                Text(
-                    text = "The event has ended",
-                    color = Color(0xFF8E8E93),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                    modifier = Modifier.padding(bottom = 26.dp)
-                )
             }
         }
     }
 }
 
 @Composable
-fun MedalShiningOverlay(
-    modifier: Modifier = Modifier,
-    durationMillis: Int = 2600,
-    shineAlpha: Float = 0.35f
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "medalShine")
-    val progress by infiniteTransition.animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = durationMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shineProgress"
-    )
-
-    Canvas(modifier = modifier.clipToBounds()) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-
-        val bandWidth = w * 0.34f
-        val startX = progress * (w + bandWidth) - bandWidth
-        val brush = Brush.linearGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xFFFFF3C4).copy(alpha = shineAlpha * 0.55f),
-                Color.White.copy(alpha = shineAlpha),
-                Color(0xFFFFE082).copy(alpha = shineAlpha * 0.55f),
-                Color.Transparent
-            ),
-            start = Offset(startX, 0f),
-            end = Offset(startX + bandWidth, h * 0.78f)
-        )
-        drawRect(brush = brush)
-    }
-}
-
-@Composable
 fun MedalSparkleOverlay(
     modifier: Modifier = Modifier,
-    sparkleCount: Int = 8
+    sparkleCount: Int = 6
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "medalSparkle")
     val phase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sparklePhase"
     )
 
+    // Sparkle coordinates strictly inside the medal image area
     val points = remember(sparkleCount) {
         listOf(
-            Triple(0.18f, 0.22f, 0.0f),
-            Triple(0.84f, 0.18f, 1.1f),
-            Triple(0.12f, 0.62f, 2.2f),
-            Triple(0.88f, 0.58f, 3.3f),
-            Triple(0.28f, 0.84f, 4.4f),
-            Triple(0.76f, 0.82f, 5.2f),
-            Triple(0.50f, 0.10f, 1.7f),
-            Triple(0.52f, 0.90f, 3.9f)
+            Triple(0.32f, 0.28f, 0.0f),
+            Triple(0.68f, 0.26f, 1.3f),
+            Triple(0.28f, 0.58f, 2.5f),
+            Triple(0.72f, 0.54f, 3.7f),
+            Triple(0.46f, 0.38f, 4.8f),
+            Triple(0.54f, 0.70f, 1.9f)
         ).take(sparkleCount)
     }
 
@@ -1073,13 +1096,13 @@ fun MedalSparkleOverlay(
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
-        val baseRadius = (minOf(w, h) * 0.055f).coerceIn(3.5.dp.toPx(), 13.dp.toPx())
+        val baseRadius = (minOf(w, h) * 0.055f).coerceIn(4.dp.toPx(), 12.dp.toPx())
 
         points.forEachIndexed { idx, (fx, fy, offset) ->
             val twinkle = ((sin((phase + offset).toDouble()) + 1.0) / 2.0).toFloat()
-            val alpha = (0.12f + twinkle * 0.88f).coerceIn(0f, 1f)
+            val alpha = (0.10f + twinkle * 0.90f).coerceIn(0f, 1f)
             val r = baseRadius * (0.45f + twinkle * 0.75f)
-            val inner = r * 0.25f
+            val inner = r * 0.24f
             val cx = w * fx
             val cy = h * fy
             val starColor = if (idx % 2 == 0) Color(0xFFFFF4C2) else Color.White
@@ -1091,9 +1114,9 @@ fun MedalSparkleOverlay(
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
-                    radius = r * 1.5f
+                    radius = r * 1.45f
                 ),
-                radius = r * 1.5f,
+                radius = r * 1.45f,
                 center = Offset(cx, cy)
             )
 
@@ -1125,15 +1148,6 @@ fun GoldenSunburstEffect(modifier: Modifier = Modifier) {
         ),
         label = "sunburstRotation"
     )
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunburstGlowPulse"
-    )
 
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -1144,14 +1158,14 @@ fun GoldenSunburstEffect(modifier: Modifier = Modifier) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFDF7A).copy(alpha = (0.48f * glowPulse).coerceAtMost(0.70f)),
-                    Color(0xFFD9A12B).copy(alpha = (0.22f * glowPulse).coerceAtMost(0.35f)),
+                    Color(0xFFFFDF7A).copy(alpha = 0.45f),
+                    Color(0xFFD9A12B).copy(alpha = 0.20f),
                     Color.Transparent
                 ),
                 center = center,
-                radius = radius * 0.85f * glowPulse
+                radius = radius * 0.85f
             ),
-            radius = radius * 0.85f * glowPulse,
+            radius = radius * 0.85f,
             center = center
         )
 
@@ -1211,17 +1225,6 @@ fun MedalSlot(
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
-        if (equippedImage != null) {
-            MedalShiningOverlay(
-                modifier = Modifier.fillMaxSize(),
-                durationMillis = 2500,
-                shineAlpha = 0.32f
-            )
-            MedalSparkleOverlay(
-                modifier = Modifier.fillMaxSize(),
-                sparkleCount = 3
-            )
-        }
     }
 }
 
@@ -1285,22 +1288,6 @@ fun MedalGridBottomSheet(title: String, items: List<Pair<String, String>>, onDis
 
 @Composable
 fun RulesBottomSheet(onDismiss: () -> Unit) {
-    val popupScale = remember { Animatable(0.75f) }
-    val popupAlpha = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        launch { popupAlpha.animateTo(1f, animationSpec = tween(200)) }
-        launch {
-            popupScale.animateTo(
-                1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
-        }
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -1314,7 +1301,6 @@ fun RulesBottomSheet(onDismiss: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = popupAlpha.value }
                 .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
@@ -1322,10 +1308,6 @@ fun RulesBottomSheet(onDismiss: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.86f)
-                    .graphicsLayer {
-                        scaleX = popupScale.value
-                        scaleY = popupScale.value
-                    }
                     .clip(cardShape)
                     .background(
                         Brush.verticalGradient(
@@ -1439,15 +1421,15 @@ fun getMedalsData(): List<MedalItem> = listOf(
     MedalItem("rich_10", "Rich", "/IMG_20261123_235841.png", "/IMG_20261123_235841.png", 10, "achievement", "black", 120, 0.5f, 200, 0.5f, "rich", "Send gifts to earn"),
 
     // Honor: Charm (3 Tier Medal Images)
-    MedalItem("charm_1", "Charm", "/IMG_20261202_200251.png", "/IMG_20261202_200251.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/30000000000"),
-    MedalItem("charm_2", "Charm", "/IMG_20261202_200342.png", "/IMG_20261202_200342.png", 2, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/20000000000"),
-    MedalItem("charm_3", "Charm", "/IMG_20261202_200322.png", "/IMG_20261202_200322.png", 3, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/10000000000"),
+    MedalItem("charm_1", "Charm", "/IMG_20261202_200251.png", "/IMG_20261202_200251.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/30000000000", "Receive Gift & Obtained Medal"),
+    MedalItem("charm_2", "Charm", "/IMG_20261202_200342.png", "/IMG_20261202_200342.png", 2, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/20000000000", "Receive Gift & Obtained Medal"),
+    MedalItem("charm_3", "Charm", "/IMG_20261202_200322.png", "/IMG_20261202_200322.png", 3, "achievement", "black", 120, 0.5f, 200, 0.5f, "charm", "0/10000000000", "Receive Gift & Obtained Medal"),
 
     // Honor: Game
-    MedalItem("game_1", "Game", "/IMG_20261202_200400.png", "/IMG_20261202_200400.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/50000000000"),
+    MedalItem("game_1", "Game", "/IMG_20261202_200400.png", "/IMG_20261202_200400.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/50000000000", "Play any games Win the coins & obtained Medal"),
 
     // Honor: Lucky
-    MedalItem("lucky_1", "Lucky", "/IMG_20261202_200417.png", "/IMG_20261202_200417.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/300000000000"),
+    MedalItem("lucky_1", "Lucky", "/IMG_20261202_200417.png", "/IMG_20261202_200417.png", 1, "achievement", "black", 120, 0.5f, 200, 0.5f, null, "0/300000000000", "Send Lucky gift and Win rewards In lucky gift & Obtained"),
 
     // Event: Family (4 Tier Medal Images)
     MedalItem("family_1", "Family", "/IMG_20261117_210225.png", "/IMG_20261117_210225.png", 1, "activity", "black", 120, 0.5f, 200, 0.5f, "family", "Family event reward"),
