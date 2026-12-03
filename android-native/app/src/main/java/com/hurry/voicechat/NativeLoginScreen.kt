@@ -115,6 +115,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
     var registeredDeviceEmail by remember { mutableStateOf("") }
     var registeredDeviceMethod by remember { mutableStateOf("Google") }
     var error by remember { mutableStateOf("") }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
 
     var pendingLoginAction by remember { mutableStateOf<String?>(null) }
 
@@ -462,7 +463,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         )
 
-        // Privacy Policy is hosted as a separate public webpage.
+        if (!showPrivacyPolicy) {
             // Pure White Bottom Sheet overlapping on top of background image
             Column(
                 modifier = Modifier
@@ -554,7 +555,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Spacer(Modifier.height(26.dp))
 
-                        PolicyFooterText(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
+                        PolicyFooterText(onClick = { showPrivacyPolicy = true }, onWebClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
                     } else {
                         // Account Bottom Sheet (UID Login / Mail Login)
                         Box(
@@ -701,13 +702,308 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
 
                         Spacer(Modifier.height(22.dp))
 
-                        PolicyFooterText(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
+                        PolicyFooterText(onClick = { showPrivacyPolicy = true }, onWebClick = { uriHandler.openUri(PRIVACY_POLICY_URL) })
                     }
                 }
 
                 // Bottom Blue Wave + Glossy 3D Blue Heart Decoration
                 BottomBlueWaveDecoration()
             }
+        } else {
+        if (showPrivacyPolicy) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color(0xFF374151),
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { showPrivacyPolicy = false }
+                    )
+                    Text(
+                        "Privacy Policy",
+                        color = Color(0xFF111827),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+                Text("Privacy Policy", color = Color(0xFF111827), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Last updated: October 14, 2026", color = Color(0xFF6B7280), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 22.dp))
+                PrivacySection("1. About Zyora", "Zyora is a social voice-chat application where people can create profiles, join voice rooms, meet others, chat, and enjoy social features together.")
+                PrivacySection("2. Information We Collect", "When you use Zyora, we may handle the details you choose to share, such as your profile name, photo, account details, messages, and activity in the app. Microphone access is used when you participate in live voice rooms. We only describe information that is needed to provide and support the app’s features.")
+                PrivacySection("3. How We Use Information", "Your information helps you access your account, maintain your profile, connect with other users, participate in rooms and chats, improve your experience, and help keep Zyora safe. Zyora does not sell your personal information.")
+                PrivacySection("4. Your Account and Data", "Your account information and content associated with your account are retained to help keep your Zyora experience consistent over time, including when you return to the app. Deleting the app from your phone does not automatically delete information associated with your account. If you want to request access, correction, or deletion of your account information, contact Zyora Support. Some information may need to be retained where required for safety, security, or legal reasons.")
+                PrivacySection("5. App Permissions", "Zyora may request internet access to provide online features and microphone access when you use live voice chat. You can manage app permissions through your device settings.")
+                PrivacySection("6. Keeping Your Information Safe", "We take reasonable steps to protect accounts and information and to support a safer community. Keep your sign-in details private and be careful about sharing sensitive information in public rooms. No online service can promise absolute security.")
+                PrivacySection("7. Sharing Information", "We do not sell your personal information. Information may be used when necessary to provide Zyora’s features, protect users and the service, respond to support requests, or meet applicable legal obligations.")
+                PrivacySection("8. Policy Updates and Contact", "We may update this policy as Zyora evolves. If you have questions or a privacy-related request, reach out to the Zyora team through the support option in the app.")
+                Spacer(Modifier.height(30.dp))
+            }
+        } else {
+            // Pure White Bottom Sheet overlapping on top of background image
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(Color.White)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (page == "welcome") {
+                        Spacer(Modifier.height(8.dp))
+
+                        // Google Button - Black Outline Only
+                        OutlinedButton(
+                            onClick = {
+                                if (loading || googleLoading) return@OutlinedButton
+                                error = ""
+                                // If already known banned, show bottom pill immediately and do NOT open card/picker
+                                if (cachedDeviceBanned == true) {
+                                    triggerBanPill()
+                                    scope.launch(Dispatchers.IO) {
+                                        cachedDeviceBanned = checkPreLoginBan(context)
+                                    }
+                                    return@OutlinedButton
+                                }
+                                pendingLoginAction = "google"
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.2.dp, Color.Black),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = Color.Black,
+                                disabledContainerColor = Color.White,
+                                disabledContentColor = Color.Black
+                            ),
+                            contentPadding = PaddingValues(horizontal = 20.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                GoogleLoginIcon(Modifier.size(23.dp).align(Alignment.CenterStart))
+                                Text(
+                                    "Google",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.Black,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        // Account Button - Same Black Outline Border + Black Outline Icon
+                        OutlinedButton(
+                            onClick = {
+                                page = "account"
+                                accountTab = "uid"
+                                error = ""
+                            },
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.2.dp, Color.Black),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = Color.Black
+                            ),
+                            contentPadding = PaddingValues(horizontal = 20.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize()) {
+                                SimpleUserOutlineIcon(Modifier.size(23.dp).align(Alignment.CenterStart))
+                                Text(
+                                    "Account",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.Black,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(26.dp))
+
+                        PolicyFooterText(onClick = { showPrivacyPolicy = true })
+                    } else {
+                        // Account Bottom Sheet (UID Login / Mail Login)
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BackChevronIcon(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .size(24.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        page = "welcome"
+                                        userId = ""
+                                        email = ""
+                                        password = ""
+                                        showPassword = false
+                                        error = ""
+                                    }
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .width(248.dp)
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .border(1.dp, Color(0xFF4B5563), RoundedCornerShape(50))
+                                    .background(Color.White)
+                                    .padding(3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (accountTab == "uid") Color(0xFF1A1A1A) else Color.Transparent)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            accountTab = "uid"
+                                            error = ""
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "UID Login",
+                                        color = if (accountTab == "uid") Color.White else Color(0xFF111827),
+                                        fontSize = 14.sp,
+                                        fontWeight = if (accountTab == "uid") FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (accountTab == "mail") Color(0xFF1A1A1A) else Color.Transparent)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            accountTab = "mail"
+                                            error = ""
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Mail Login",
+                                        color = if (accountTab == "mail") Color.White else Color(0xFF111827),
+                                        fontSize = 14.sp,
+                                        fontWeight = if (accountTab == "mail") FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(24.dp))
+
+                        if (accountTab == "uid") {
+                            SheetAuthField(
+                                label = "User ID",
+                                value = userId,
+                                onValueChange = { userId = it },
+                                placeholder = "Please enter your user ID",
+                                hideText = false,
+                                keyboardType = KeyboardType.Number
+                            )
+                        } else {
+                            SheetAuthField(
+                                label = "Email Address",
+                                value = email,
+                                onValueChange = { email = it },
+                                placeholder = "Please enter the email address",
+                                hideText = false,
+                                keyboardType = KeyboardType.Email
+                            )
+                        }
+
+                        Spacer(Modifier.height(16.dp))
+
+                        SheetAuthField(
+                            label = "Password",
+                            value = password,
+                            onValueChange = { password = it },
+                            placeholder = "Please enter your password",
+                            hideText = !showPassword,
+                            keyboardType = KeyboardType.Password,
+                            showEyeToggle = true,
+                            passwordVisible = showPassword,
+                            onTogglePassword = { showPassword = !showPassword }
+                        )
+
+                        Spacer(Modifier.height(24.dp))
+
+                        val canSubmit = !loading && password.isNotBlank() &&
+                            if (accountTab == "uid") userId.isNotBlank() else email.isNotBlank()
+
+                        Button(
+                            onClick = {
+                                error = ""
+                                pendingLoginAction = if (accountTab == "uid") "uid" else "mail"
+                            },
+                            enabled = canSubmit,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF2563EB),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFF2563EB).copy(alpha = 0.5f),
+                                disabledContentColor = Color.White
+                            )
+                        ) {
+                            if (loading) {
+                                CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                            } else {
+                                Text("Login", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+
+                        Spacer(Modifier.height(22.dp))
+
+                        PolicyFooterText(onClick = { showPrivacyPolicy = true })
+                    }
+                }
+
+                // Bottom Blue Wave + Glossy 3D Blue Heart Decoration
+                BottomBlueWaveDecoration()
+            }
+        }
+
+        }
 
         if (pendingLoginAction != null) {
             WelcomeAgreementDialog(
@@ -726,7 +1022,7 @@ fun NativeLoginScreen(onLoginSuccess: () -> Unit) {
                 },
                 onOpenPolicy = {
                     pendingLoginAction = null
-                    uriHandler.openUri(PRIVACY_POLICY_URL)
+                    showPrivacyPolicy = true
                 }
             )
         }
@@ -1190,29 +1486,22 @@ private fun BottomBlueWaveDecoration() {
 }
 
 @Composable
-private fun PolicyFooterText(onClick: () -> Unit) {
-    Text(
-        text = buildAnnotatedString {
-            append("Read and agree the ")
-            withStyle(SpanStyle(color = Color(0xFF111827), fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)) {
-                append("User Agreement")
-            }
-            append(" and ")
-            withStyle(SpanStyle(color = Color(0xFF111827), fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)) {
-                append("Privacy Policy")
-            }
-        },
-        color = Color(0xFF6B7280),
-        fontSize = 12.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 2.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onClick() }
-    )
+private fun PolicyFooterText(onClick: () -> Unit, onWebClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = buildAnnotatedString {
+                append("Read and agree the ")
+                withStyle(SpanStyle(color = Color(0xFF111827), fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)) { append("User Agreement") }
+                append(" and ")
+                withStyle(SpanStyle(color = Color(0xFF111827), fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)) { append("Privacy Policy") }
+            },
+            color = Color(0xFF6B7280), fontSize = 12.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("Web", color = Color(0xFF2563EB), fontSize = 12.sp, textDecoration = TextDecoration.Underline,
+            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onWebClick() })
+    }
 }
 
 @Composable
@@ -1752,6 +2041,15 @@ private fun authErrorText(raw: String): String = when {
     raw.contains("TOO_MANY_ATTEMPTS_TRY_LATER") -> "Too many attempts. Please try again later."
     raw.contains("OPERATION_NOT_ALLOWED") -> "Email/password sign-in is not enabled for this Firebase project."
     else -> raw
+}
+
+@Composable
+private fun PrivacySection(title: String, body: String) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
+        Text(title, color = Color(0xFF111827), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(body, color = Color(0xFF374151), fontSize = 14.sp, lineHeight = 21.sp)
+    }
 }
 
 @Composable
