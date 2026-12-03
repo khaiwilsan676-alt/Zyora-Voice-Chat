@@ -110,7 +110,7 @@ fun BagPage(onBack: () -> Unit = {}) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AsyncImage(
-                            model = if (item.image.startsWith("http")) item.image else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + item.image.removePrefix("/"),
+                            model = if (item.image.startsWith("http")) item.image else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + item.image.removePrefix("/"),
                             contentDescription = item.name,
                             modifier = Modifier.size(64.dp),
                             contentScale = ContentScale.Fit
