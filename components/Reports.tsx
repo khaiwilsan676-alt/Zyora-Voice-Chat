@@ -75,10 +75,10 @@ const resolveAppId = (value: unknown, users: any[]) => {
   const rawId = textValue(value);
   if (!rawId) return 'N/A';
   const matched = users.find(user => identityKeys.some(key => textValue(user?.[key]) === rawId));
-  if (matched) return textValue(...appIdKeys.map(key => matched?.[key])) || (/^\\d+$/.test(rawId) ? rawId : 'N/A');
+  if (matched) return textValue(...appIdKeys.map(key => matched?.[key])) || (/^[0-9]+$/.test(rawId) ? rawId : 'N/A');
   // A numeric report ID can already be a public Zyora ID. Never expose an
   // unmatched Firebase UID or internal document ID in the Owner Panel.
-  return /^\\d+$/.test(rawId) ? rawId : 'N/A';
+  return /^[0-9]+$/.test(rawId) ? rawId : 'N/A';
 };
 const getReporterId = (report: any, users: any[]) => resolveAppId(report.senderId || report.reporterId || report.reporter, users);
 const getTargetId = (report: any, users: any[]) => resolveAppId(report.reportedId || report.targetId || report.target, users);
