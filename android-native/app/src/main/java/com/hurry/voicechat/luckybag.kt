@@ -57,7 +57,7 @@ private fun luckyBagClaimImage(claim: JSONObject): String {
             .firstOrNull { it.isNotBlank() }
         ?: "")
     return when {
-        value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/default-avatar.png"
+        value.isBlank() -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png"
         value.startsWith("/") -> "https://zyora-server-emo9.onrender.com$value"
         else -> value
     }
@@ -159,7 +159,7 @@ fun LuckyBag(senderId: String, senderName: String, senderImage: String, roomId: 
                 
                 // Base Image
                 AsyncImage(
-                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_000000008aec8230a4f2d1854cb19882.png",
+                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000008aec8230a4f2d1854cb19882.png",
                     contentDescription = null,
                     modifier = Modifier.fillMaxWidth(),
                     contentScale = ContentScale.FillWidth 
