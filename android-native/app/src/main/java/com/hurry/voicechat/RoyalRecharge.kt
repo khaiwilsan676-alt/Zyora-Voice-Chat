@@ -106,9 +106,9 @@ private fun frameAssetForLevel(level: Int): String? = when (level) {
 }
 
 private fun frameVideoForLevel(level: Int): String? = when (level) {
-    6 -> "VID_20261130_100409_443_bsl.mp4"
+    6 -> "VID_20261130_100242_462_bsl.mp4"
     7 -> "VID_20261130_100326_863_bsl.mp4"
-    8 -> "VID_20261130_100242_462_bsl.mp4"
+    8 -> "VID_20261130_100326_863_bsl.mp4"
     else -> null
 }
 
