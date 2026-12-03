@@ -45,7 +45,7 @@ import io.socket.client.IO
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
 
-private const val RAW_ME = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val RAW_ME = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 private data class MeMenu(val label: String, val asset: String)
 
