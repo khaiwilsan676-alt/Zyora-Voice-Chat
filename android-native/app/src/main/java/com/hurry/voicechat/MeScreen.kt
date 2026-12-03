@@ -674,7 +674,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     }
 }
 
-private fun nativeMeAccountNumber(uid: String): String {
+internal fun nativeMeAccountNumber(uid: String): String {
     if (uid.isBlank()) return ""
     val special = when (uid) {
         "HUSxCrossnabgU029dWYt1TUV04hd2" -> "100002"
