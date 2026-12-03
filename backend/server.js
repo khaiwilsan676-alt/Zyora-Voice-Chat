@@ -135,6 +135,7 @@ function publicDiscoverPost(post) {
   return {
     id: post.id, authorId: post.authorId, authorName: post.authorName,
     authorAvatar: post.authorAvatar, authorGender: post.authorGender,
+    medal: String(post.medal || ''),
     text: post.text, createdAt: post.createdAt,
     images: (post.imagesBase64 || []).map((_, index) =>
       `https://zyora-server-emo9.onrender.com/api/discover-image/${encodeURIComponent(post.id)}/${index}`),
@@ -2713,6 +2714,7 @@ io.on("connection", (socket) => {
       authorName: String(payload.authorName || "Zyora User").trim().slice(0, 80),
       authorAvatar: String(payload.authorAvatar || "").slice(0, 2048),
       authorGender: String(payload.authorGender || "male").slice(0, 20),
+      medal: String(payload.medal || payload.authorMedal || '').trim().slice(0, 120),
       text, createdAt: Number(payload.createdAt) || Date.now(),
       imagesBase64, likedBy: new Set(), comments: []
     };
