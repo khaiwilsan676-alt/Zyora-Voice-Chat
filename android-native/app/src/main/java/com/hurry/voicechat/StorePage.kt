@@ -96,7 +96,7 @@ private val StoreBg = Color(0xFFF5F6F8)
 private val StoreCyan = Color(0xFF00B4D8)
 private val CardGrey = Color(0xFF242424) // Halka grey for cards
 private const val StoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
-private const val ZyoraStoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+private const val ZyoraStoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 internal val nativeAvatarFrameRefreshVersions = mutableStateMapOf<String, Long>()
 internal val nativeVoiceWaveRefreshVersions = mutableStateMapOf<String, Long>()
 
@@ -1576,7 +1576,7 @@ fun NativeOwnedMedalShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)? 
     if (medals.isEmpty()) {
         if (showEmpty) {
             Column(Modifier.fillMaxWidth().fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_0000000047308211a02722299d1fda2e.png", contentDescription = "No Badge", contentScale = ContentScale.Fit, modifier = Modifier.size(135.dp))
+                AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000047308211a02722299d1fda2e.png", contentDescription = "No Badge", contentScale = ContentScale.Fit, modifier = Modifier.size(135.dp))
                 Spacer(Modifier.height(12.dp))
                 Text("No Badge", color = Color(0xFF7D92B0), fontSize = 14.sp)
             }
@@ -1588,7 +1588,7 @@ fun NativeOwnedMedalShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)? 
                     row.forEach { owned ->
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             val image = owned.optString("image")
-                            val imageUrl = if (image.startsWith("http", true)) image else "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/" + image.removePrefix("/")
+                            val imageUrl = if (image.startsWith("http", true)) image else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + image.removePrefix("/")
                             AsyncImage(model = imageUrl, contentDescription = owned.optString("name"), modifier = Modifier.fillMaxWidth().height(92.dp), contentScale = ContentScale.Fit)
                             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 repeat(owned.optInt("stars", 1).coerceIn(1, 5)) {
