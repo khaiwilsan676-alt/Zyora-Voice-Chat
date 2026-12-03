@@ -508,6 +508,7 @@ fun Level(onBack: () -> Unit = {}) {
     }
     var profileName by remember { mutableStateOf(userName.orEmpty()) }
     var profilePhoto by remember { mutableStateOf(userPhoto) }
+    var profileExp by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(profileLookupId) {
         if (profileLookupId.isNotBlank()) {
@@ -535,10 +536,12 @@ fun Level(onBack: () -> Unit = {}) {
                     .firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
                 if (canonicalName != null) profileName = canonicalName
                 if (canonicalPhoto != null) profilePhoto = canonicalPhoto
+                profileExp = profile.optLong("levelExp", profile.optLong("exp", 0L)).coerceAtLeast(0L)
             }
         }
     }
 
+    val levelProgress = zyoraLevelProgress(profileExp)
     val profilePainter = rememberAsyncImagePainter(model = rememberLevelImageRequest(levelAsset("file_0000000074a4821189d05fde51ca98f9.png")))
     val displayName = profileName.takeIf { it.isNotBlank() && it.lowercase() !in listOf("guest", "user", "null", "undefined") }
         ?: userName ?: userUid.take(8).ifBlank { "User" }
@@ -645,12 +648,12 @@ fun Level(onBack: () -> Unit = {}) {
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     AsyncImage(
-                                        model = rememberLevelImageRequest(levelAsset(levelTiers[0].badge)),
+                                        model = rememberLevelImageRequest(levelAsset(zyoraLevelBadgeAsset(levelProgress.level))),
                                         contentDescription = null,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     Text(
-                                        text = "Lv.1",
+                                        text = "Lv." + levelProgress.level,
                                         color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Normal,
@@ -663,12 +666,12 @@ fun Level(onBack: () -> Unit = {}) {
                             }
                             Spacer(Modifier.height(3.dp))
                             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .25f))) {
-                                Box(Modifier.fillMaxWidth(.38f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFFE072), Color(0xFFF4B63F))))) {
+                                Box(Modifier.fillMaxWidth(levelProgress.fraction).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFFFE072), Color(0xFFF4B63F))))) {
                                     Box(Modifier.align(Alignment.CenterEnd).offset(x = 6.dp).size(12.dp).border(2.dp, Color(0xFFF4B63F), CircleShape).clip(CircleShape).background(Color.White))
                                 }
                             }
                             Text(
-                                text = "4.5k/20.2k remaining to reach Level 5 >",
+                                text = if (levelProgress.level >= 100) "MAX LEVEL" else "Need " + zyoraFormatExp(levelProgress.expRemaining) + " Exp To reach Lv." + (levelProgress.level + 1),
                                 color = Color.White.copy(alpha = .9f),
                                 fontSize = 10.5.sp,
                                 modifier = Modifier.padding(top = 4.dp),
