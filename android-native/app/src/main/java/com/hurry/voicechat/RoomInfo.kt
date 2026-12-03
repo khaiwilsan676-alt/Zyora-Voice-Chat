@@ -297,6 +297,8 @@ fun RoomInfo(
             .takeIf { it.isNotBlank() && !it.endsWith("/default-avatar.png", true) }.orEmpty()
         val cachedCountry = cachedValue(listOf("country", "countryName", "nationality"))
         val cachedGender = cachedValue(listOf("gender", "sex"))
+        val cachedOwnerLevel = cachedValue(listOf("level")).toIntOrNull()
+            ?: cachedValue(listOf("levelExp")).toLongOrNull()?.let { zyoraLevelProgress(it).level } ?: 1
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
@@ -305,7 +307,7 @@ fun RoomInfo(
             }
             if (cachedCountry.isNotBlank()) ownerCountry = cachedCountry
             if (cachedGender.isNotBlank()) ownerGender = cachedGender
-            ownerLevel = cached.optInt("level", ownerLevel)
+            ownerLevel = cachedOwnerLevel
         }
 
         // Refresh profile and room-country independently; neither request blocks
