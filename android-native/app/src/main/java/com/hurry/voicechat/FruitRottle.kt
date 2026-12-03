@@ -76,24 +76,24 @@ import java.util.UUID
 import kotlin.math.pow
 import kotlin.random.Random
 
-private const val FR_BG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000904082118b60ee02b0204e4b.png"
-private const val FR_LOGO = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_140756.png"
-private const val FR_TABLE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_130909.png"
-private const val FR_TRAY = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132200.png"
-private const val FR_COIN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png"
-private const val FR_CROWN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122234.png"
-private const val FR_RANK_TOP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133324.png"
-private const val FR_RANK_1 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122234.png"
-private const val FR_RANK_2 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122215.png"
-private const val FR_RANK_3 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261128_122154.png"
-private const val FR_HELP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133121.png"
-private const val FR_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133235.png"
-private const val FR_CLOSE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133257.png"
-private const val FR_WIN_MARK = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261126_144416.png"
+private const val FR_BG = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000904082118b60ee02b0204e4b.png"
+private const val FR_LOGO = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_140756.png"
+private const val FR_TABLE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_130909.png"
+private const val FR_TRAY = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132200.png"
+private const val FR_COIN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
+private const val FR_CROWN = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261128_122234.png"
+private const val FR_RANK_TOP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133324.png"
+private const val FR_RANK_1 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261128_122234.png"
+private const val FR_RANK_2 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261128_122215.png"
+private const val FR_RANK_3 = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261128_122154.png"
+private const val FR_HELP = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133121.png"
+private const val FR_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133235.png"
+private const val FR_CLOSE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133257.png"
+private const val FR_WIN_MARK = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261126_144416.png"
 
-private const val FR_CHIP_CLICK_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261129_060333_539_bsl.mp4"
-private const val FR_BACKGROUND_MUSIC = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261129_060213_881_bsl.mp4"
-private const val FR_WINNER_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/VID_20261128_054730_977_bsl.mp4"
+private const val FR_CHIP_CLICK_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/VID_20261129_060333_539_bsl.mp4"
+private const val FR_BACKGROUND_MUSIC = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/VID_20261129_060213_881_bsl.mp4"
+private const val FR_WINNER_SOUND = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/VID_20261128_054730_977_bsl.mp4"
 
 private enum class FrSlotType {
     FRUIT,
@@ -1805,7 +1805,7 @@ private fun FrBottomDock(
                                 contentAlignment = Alignment.Center
                             ) {
                                 AsyncImage(
-                                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/$chip",
+                                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/$chip",
                                     contentDescription = "Bet chip",
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit
@@ -3460,14 +3460,14 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
     val fruits = remember {
         listOf(
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132222.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132241.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132303.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132323.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132342.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132408.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132430.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_132449.png"
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132222.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132241.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132303.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132323.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132342.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132408.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132430.png",
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_132449.png"
         )
     }
 
@@ -4078,7 +4078,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
 
                     // Row 2: Task Left/Right Icons + Live Result Patti in the middle
                     AsyncImage(
-                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133146.png",
+                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133146.png",
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -4095,7 +4095,7 @@ fun FruitRottle(onClose: () -> Unit = {}) {
                             .height(28.dp)
                     )
                     AsyncImage(
-                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/IMG_20261129_133209.png",
+                        model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261129_133209.png",
                         contentDescription = "Previous round winners",
                         modifier = Modifier
                             .align(Alignment.TopEnd)
