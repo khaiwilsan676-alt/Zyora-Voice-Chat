@@ -1552,6 +1552,13 @@ private fun FamilyRewardModal(url: String, title: String, isWinnerReward: Boolea
 // --------------------------------------------------------
 @Composable
 internal fun FamilyCreate(onBack:()->Unit, name:String, onName:(String)->Unit, announcement:String, onAnnouncement:(String)->Unit, image:String, onImage:()->Unit, busy:Boolean, error:String?, onCreate:()->Unit, editMode:Boolean=false) {
+    var showCannotCreate by remember { mutableStateOf(false) }
+    LaunchedEffect(showCannotCreate) {
+        if (showCannotCreate) {
+            delay(1800)
+            showCannotCreate = false
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color(0xFFF9F9F9))) {
         
         Box(Modifier.fillMaxWidth().wrapContentHeight()) {
@@ -1635,7 +1642,7 @@ internal fun FamilyCreate(onBack:()->Unit, name:String, onName:(String)->Unit, a
 
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(
-                    onClick = onCreate, enabled = !busy,
+                    onClick = { showCannotCreate = true }, enabled = !busy,
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(0.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -1656,6 +1663,21 @@ internal fun FamilyCreate(onBack:()->Unit, name:String, onName:(String)->Unit, a
                     }
                 }
                 
+            }
+        }
+        if (showCannotCreate) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    "Can't create Family",
+                    color = Color.Black.copy(alpha = 0.7f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }
