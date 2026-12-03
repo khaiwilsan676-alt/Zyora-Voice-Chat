@@ -47,7 +47,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val BASE_IMAGE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val HURRY_FALLBACK_IMAGE_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
 private const val TOP_BANNER_URL =
