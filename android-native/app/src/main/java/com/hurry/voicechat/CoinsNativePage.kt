@@ -1319,6 +1319,11 @@ private fun DiamondsContent(
 private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
+    val currentUserPublicId = remember(currentUserId) {
+        authPrefs.getString("accountNumber", null)?.takeIf { it.isNotBlank() }
+            ?: authPrefs.getString("accountId", "")?.takeIf { it.isNotBlank() }
+            ?: nativeMeAccountNumber(currentUserId)
+    }
     val currentUserName = remember(currentUserId) {
         sequenceOf("name", "username", "displayName", "nickName")
             .mapNotNull { authPrefs.getString(it, null)?.trim() }
@@ -1570,7 +1575,7 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
                 }
                 val openAgentWhatsApp = {
                     if (whatsappDigits.isNotBlank()) {
-                        val message = "Hey,\nMy Zyora ID: $currentUserId\nIM, $currentUserName\nWant an Offline Recharge"
+                        val message = "Hey,\nMy Zyora ID: $currentUserPublicId\nIM, $currentUserName\nWant an Offline Recharge"
                         runCatching {
                             context.startActivity(
                                 Intent(
