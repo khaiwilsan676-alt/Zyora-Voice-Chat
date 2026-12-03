@@ -419,8 +419,11 @@ export default function OwnerBan() {
                 <td className="p-2">{new Date(ban.banTime).toLocaleString()}</td>
                 <td className="p-2">{ban.banBy}</td>
                 <td className="p-2">
-                  <button onClick={() => { setSelectedBan(ban); setIsDetailModalOpen(true); }} className="p-1 hover:bg-slate-200 rounded-full">
-                    <MoreVertical className="w-5 h-5 text-slate-500" />
+                  <button
+                    onClick={() => { setSelectedBan(ban); setIsDetailModalOpen(true); }}
+                    className="px-3 py-1.5 rounded-md bg-[#197477] hover:bg-[#17696c] text-white text-[10px] font-semibold transition-colors"
+                  >
+                    Open
                   </button>
                 </td>
               </tr>
