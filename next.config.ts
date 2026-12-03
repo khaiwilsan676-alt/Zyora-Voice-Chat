@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
-const repositoryName = "Zyora-Voice-Chat";
+const repositoryName = "Khai-dev";
 
 const nextConfig: NextConfig = {
   ...(isGitHubPages
