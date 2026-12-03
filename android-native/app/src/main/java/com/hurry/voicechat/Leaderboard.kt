@@ -444,7 +444,7 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                     coins = item.optLong("coins"),
                     country = item.optString("country"),
                     gender = item.optString("gender").ifBlank { "Male" },
-                    level = item.optInt("level", 1)
+                    level = if (item.has("levelExp") || item.has("exp")) zyoraLevelProgress(zyoraLevelExp(item)).level else item.optInt("level", 1)
                 )
             }
             ZyoraLeaderboardData(rows, root.optLong("endsAt"))
@@ -541,7 +541,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                         id = item.optString("id"), name = item.optString("name", "User"),
                         image = item.optString("image"), coins = item.optLong("coins"),
                         country = item.optString("country"), gender = item.optString("gender"),
-                        level = item.optInt("level", 1)
+                        level = if (item.has("levelExp") || item.has("exp")) zyoraLevelProgress(zyoraLevelExp(item)).level else item.optInt("level", 1)
                     )
                 }
                 rows to leaderboardPrefs.getLong("ends_${tab}_${period}", 0L)
