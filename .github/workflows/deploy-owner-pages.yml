@@ -9,6 +9,7 @@ on:
       - 'components/**'
       - 'public/**'
       - 'privacy-policy.html'
+      - '.github/workflows/deploy-owner-pages.yml'
       - 'package.json'
       - 'package-lock.json'
       - 'next.config.*'
