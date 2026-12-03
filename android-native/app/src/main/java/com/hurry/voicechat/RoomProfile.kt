@@ -149,7 +149,27 @@ fun RoomProfile(
         ?: user.uid?.takeIf { it.isNotBlank() }
         ?: user.id.orEmpty()
     var roomProfileLevel by remember(roomProfileIdentity) { mutableIntStateOf(user.level.coerceIn(1, 100)) }
-    LaunchedEffect(roomProfileIdentity) {
+    var roomLevelRefreshSignal by remember(roomProfileIdentity) { mutableIntStateOf(0) }
+    DisposableEffect(roomProfileIdentity) {
+        if (roomProfileIdentity.isBlank()) return@DisposableEffect onDispose { }
+        val socket = io.socket.client.IO.socket(SocketIOConfig.BASE_URL)
+        val listener = io.socket.emitter.Emitter.Listener { args ->
+            val payload = args.firstOrNull() as? org.json.JSONObject ?: return@Listener
+            val aliases = payload.optJSONArray("recipientAliases")
+            val matches = roomProfileIdentity == payload.optString("recipientId") ||
+                roomProfileIdentity == payload.optString("userId") ||
+                (0 until (aliases?.length() ?: 0)).any { aliases?.optString(it) == roomProfileIdentity }
+            if (matches) roomLevelRefreshSignal++
+        }
+        socket.on("profile_gifts_updated", listener)
+        socket.connect()
+        onDispose {
+            socket.off("profile_gifts_updated", listener)
+            socket.disconnect()
+            socket.close()
+        }
+    }
+    LaunchedEffect(roomProfileIdentity, roomLevelRefreshSignal) {
         if (roomProfileIdentity.isNotBlank()) {
             while (true) {
                 val profile = withContext(Dispatchers.IO) {
