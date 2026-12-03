@@ -125,7 +125,7 @@ data class GiftPickerRoomUser(
 enum class RecipientMode { MIC, ROOM, SINGLE }
 
 private const val GITHUB_PUBLIC_BASE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 private fun giftAssetUrl(path: String): String {
     if (path.startsWith("https://") || path.startsWith("http://") || path.startsWith("file:") || path.startsWith("content:")) return path
