@@ -47,7 +47,7 @@ import java.io.File
 import java.net.URL
 
 private const val GITHUB_PUBLIC_BASE =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val SEAT_BANNER_BASE_IMAGE = "${GITHUB_PUBLIC_BASE}IMG_20261121_210809.png"
 private const val WELCOME_BANNER_IMAGE = "${GITHUB_PUBLIC_BASE}IMG_20261121_210639.png"
 private const val THANKS_BANNER_IMAGE = "${GITHUB_PUBLIC_BASE}IMG_20261121_210722.png"
