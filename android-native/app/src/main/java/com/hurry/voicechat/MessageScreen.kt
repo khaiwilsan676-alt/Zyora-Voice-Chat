@@ -872,6 +872,27 @@ fun NativeChatScreen(
         authPrefs.getString("name", "").orEmpty()
     ).firstOrNull { it.isNotBlank() && it != "null" } ?: "Zyora User"
     val currentAccountId = currentAccountIdOverride.ifBlank { authPrefs.getString("accountId", prefs.getString("accountId", currentUserId)).orEmpty() }.ifBlank { currentUserId }
+    var currentLevel by remember(currentAccountId) { mutableIntStateOf(1) }
+    LaunchedEffect(currentAccountId, currentUserId) {
+        if (currentAccountId.isNotBlank()) {
+            val profile = withContext(Dispatchers.IO) {
+                runCatching {
+                    ProfilePersistence.load(
+                        TargetUser(
+                            id = currentUserId.ifBlank { currentAccountId },
+                            uid = currentUserId.ifBlank { currentAccountId },
+                            name = currentName,
+                            accountId = currentAccountId,
+                            displayAccountNumber = currentAccountId,
+                            photo = currentPhoto,
+                            image = currentPhoto
+                        )
+                    )
+                }.getOrNull()
+            }
+            currentLevel = zyoraLevelProgress(profile?.optLong("levelExp", 0L) ?: 0L).level
+        }
+    }
     val isOfficial = name == "Zyora Team" || name == "Zyora System"
     var directSocket by remember(receiverId, currentUserId) { mutableStateOf<Socket?>(null) }
     var chatRegistered by remember(receiverId, currentUserId) { mutableStateOf(false) }
@@ -900,7 +921,7 @@ fun NativeChatScreen(
     if (showImageLevelHint) {
         Popup(alignment = Alignment.Center, onDismissRequest = { showImageLevelHint = false }) {
             Surface(color = Color.Black.copy(alpha = 0.7f), shape = RoundedCornerShape(10.dp), shadowElevation = 0.dp) {
-                Text("Reach Lv-5", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                Text("Reach Lv.5", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
@@ -1007,7 +1028,9 @@ fun NativeChatScreen(
     var imageUploadInProgress by remember(receiverId) { mutableStateOf(false) }
     val imagePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && !imageUploadInProgress) {
-            if (isOfficial) {
+            if (currentLevel < 5) {
+                showImageLevelHint = true
+            } else if (isOfficial) {
                 android.widget.Toast.makeText(context, "Image sending is unavailable here.", android.widget.Toast.LENGTH_SHORT).show()
             } else if (blockStateReady && (isUserBlocked || blockedByPeer)) {
                 blockPopupText = if (isUserBlocked) "You blocked this person" else "You are blocked"
@@ -2020,7 +2043,7 @@ fun NativeChatScreen(
 
                         // Keep the existing image action visible; only the direct-chat Gift Picker was requested to be removed.
                         IconButton(
-                            onClick = { showImageLevelHint = true },
+                            onClick = { if (currentLevel >= 5) imagePickerLauncher.launch("image/*") else showImageLevelHint = true },
                             enabled = !isVoiceMode,
                             modifier = Modifier.size(28.dp)
                         ) {
