@@ -4,14 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
-  BadgeCheck,
   Clock,
-  Coins,
   RefreshCw,
   Search,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
   X,
 } from 'lucide-react';
 import { apiUrl } from '@/src/lib/api';
@@ -41,6 +36,16 @@ type SellerDashboardData = {
   officialRecharge: number;
   transactions: SellerTransaction[];
 };
+
+const COIN_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000b2d481fd8cd233482dbeb9ef.png";
+
+function formatCoins(value: number): string {
+  const amount = Math.max(0, Number(value) || 0);
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace(/\\.0$/, "")}B`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\\.0$/, "")}M`;
+  if (amount >= 1_000) return `${(amount / 1_000).toFixed(1).replace(/\\.0$/, "")}K`;
+  return Math.floor(amount).toLocaleString("en-IN");
+}
 
 const valueOf = (...values: unknown[]) => {
   const value = values.find(
@@ -399,8 +404,6 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
     return users;
   }, [users, statusFilter]);
 
-  const activeCount = useMemo(() => users.filter((u) => u.active).length, [users]);
-
   // ==============================================================
   // SELLER DASHBOARD VIEW (On click Open)
   // ==============================================================
@@ -420,8 +423,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
             </button>
 
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-[#197477] via-teal-400 to-rose-400 shrink-0">
-                <div className="w-full h-full rounded-full overflow-hidden bg-white flex items-center justify-center text-sm font-black text-[#197477]">
+              <div className="w-11 h-11 rounded-full shrink-0 overflow-hidden bg-slate-100 flex items-center justify-center text-sm font-black text-[#197477]">
                   {selectedSeller.image ? (
                     <img
                       src={selectedSeller.image}
@@ -431,23 +433,11 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                   ) : (
                     selectedSeller.name.charAt(0).toUpperCase()
                   )}
-                </div>
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base md:text-lg font-extrabold text-slate-900 truncate">
-                    {selectedSeller.name}
-                  </h2>
-                  {selectedSeller.active && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700 shrink-0">
-                      <BadgeCheck className="w-3 h-3" />
-                      Active Seller
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs font-semibold text-slate-500">
-                  User ID: <span className="font-mono text-slate-700">{selectedSeller.accountId || '—'}</span>
-                </p>
+                <h2 className="text-base md:text-lg font-extrabold text-slate-900 truncate">
+                  {selectedSeller.name}
+                </h2>
               </div>
             </div>
           </div>
@@ -495,12 +485,10 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                     <p className="mt-2.5 text-2xl md:text-3xl font-black tracking-tight text-slate-900 tabular-nums">
                       {dashboardLoading
                         ? '—'
-                        : dashboardData.totalRecharge.toLocaleString()}
+                        : formatCoins(dashboardData.totalRecharge)}
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/15 to-pink-500/15 text-rose-600">
-                    <Sparkles className="w-5 h-5" />
-                  </span>
+                  
                 </div>
                 <p className="mt-3 text-[11px] font-medium text-slate-400">
                   Total seller recharge volume
@@ -516,12 +504,10 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                     <p className="mt-2.5 text-2xl md:text-3xl font-black tracking-tight text-slate-900 tabular-nums">
                       {dashboardLoading
                         ? '—'
-                        : dashboardData.officialRecharge.toLocaleString()}
+                        : formatCoins(dashboardData.officialRecharge)}
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/15 to-violet-500/15 text-indigo-600">
-                    <ShieldCheck className="w-5 h-5" />
-                  </span>
+                  
                 </div>
                 <p className="mt-3 text-[11px] font-medium text-slate-400">
                   Credited from Master Wallet
@@ -537,12 +523,10 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                     <p className="mt-2.5 text-2xl md:text-3xl font-black tracking-tight text-white tabular-nums">
                       {dashboardLoading
                         ? '—'
-                        : dashboardData.sellerWallet.toLocaleString()}
+                        : formatCoins(dashboardData.sellerWallet)}
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-white backdrop-blur-sm">
-                    <Wallet className="w-5 h-5" />
-                  </span>
+                  
                 </div>
                 <p className="mt-3 text-[11px] font-medium text-teal-100/80">
                   Current available seller balance
@@ -609,8 +593,8 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                           </td>
                           <td className="py-3.5 px-3">
                             <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-700 tabular-nums">
-                              <Coins className="w-3.5 h-3.5 text-amber-500" />
-                              {tx.coins.toLocaleString()}
+                              <img src={COIN_ICON_URL} alt="" className="h-4 w-4 object-contain" />
+                              {formatCoins(tx.coins)}
                             </span>
                           </td>
                           <td className="py-3.5 pl-3 pr-5 text-right text-slate-500 font-medium whitespace-nowrap">
@@ -645,14 +629,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
               <h2 className="text-xl md:text-2xl font-black tracking-tight text-slate-900">
                 Seller Center
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {activeCount} Active
-              </span>
             </div>
-            <p className="text-xs font-medium text-slate-400 mt-1">
-              Manage official coin sellers, toggle status &amp; track recharge wallets
-            </p>
           </div>
 
           {/* Filter Pills */}
@@ -745,14 +722,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
 
                         <td className="py-3.5 px-3">
                           <div className="flex items-center gap-3">
-                            <div
-                              className={`w-10 h-10 rounded-full p-[2px] shrink-0 ${
-                                user.active
-                                  ? 'bg-gradient-to-tr from-[#197477] via-teal-400 to-rose-400'
-                                  : 'bg-slate-200'
-                              }`}
-                            >
-                              <div className="w-full h-full rounded-full overflow-hidden bg-white flex items-center justify-center text-[#197477] font-extrabold text-sm">
+                            <div className="w-10 h-10 rounded-full shrink-0 overflow-hidden bg-slate-100 flex items-center justify-center text-[#197477] font-extrabold text-sm">
                                 {user.image ? (
                                   <img
                                     src={user.image}
@@ -762,7 +732,6 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
                                 ) : (
                                   user.name.charAt(0).toUpperCase()
                                 )}
-                              </div>
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-bold text-slate-900 truncate max-w-[200px]">
