@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Send } from 'lucide-react';
 import { apiUrl } from '@/src/lib/api';
 import {
@@ -14,6 +14,20 @@ type MasterWalletTabProps = {
   setMasterWalletHistory: React.Dispatch<React.SetStateAction<any[]>>;
 };
 
+const HISTORY_PAGE_SIZE = 15;
+
+function formatCompactNumber(value: number): string {
+  const num = Number(value || 0);
+  if (!Number.isFinite(num)) return '0';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  const clean = (n: number) => n.toFixed(1).replace(/\.0$/, '');
+  if (abs >= 1_000_000_000) return `${sign}${clean(abs / 1_000_000_000)}B`;
+  if (abs >= 1_000_000) return `${sign}${clean(abs / 1_000_000)}M`;
+  if (abs >= 1_000) return `${sign}${clean(abs / 1_000)}K`;
+  return num.toLocaleString();
+}
+
 export default function MasterWalletTab({
   masterWalletHistory,
   setMasterWalletHistory,
@@ -25,6 +39,7 @@ export default function MasterWalletTab({
   const [masterWalletAmount, setMasterWalletAmount] = useState('');
   const [masterWalletDestination, setMasterWalletDestination] = useState<'seller' | 'coins'>('seller');
   const [masterWalletTransferring, setMasterWalletTransferring] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -147,6 +162,24 @@ export default function MasterWalletTab({
     };
   }, [masterWalletSearch, masterWalletSelectedUser]);
 
+  const creditedSellersCount = useMemo(
+    () => new Set(masterWalletHistory.map((item) => item.userId)).size,
+    [masterWalletHistory]
+  );
+
+  const distributedCoinsTotal = useMemo(
+    () => masterWalletHistory.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [masterWalletHistory]
+  );
+
+  const totalHistoryPages = Math.max(1, Math.ceil(masterWalletHistory.length / HISTORY_PAGE_SIZE));
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+
+  const paginatedHistory = useMemo(() => {
+    const start = (safeHistoryPage - 1) * HISTORY_PAGE_SIZE;
+    return masterWalletHistory.slice(start, start + HISTORY_PAGE_SIZE);
+  }, [masterWalletHistory, safeHistoryPage]);
+
   return (
     <div className="h-full w-full overflow-y-auto bg-[#f5f6f8] p-4 md:p-6">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -154,78 +187,103 @@ export default function MasterWalletTab({
           <h1 className="text-2xl font-black tracking-tight text-slate-900 md:text-3xl">Master Wallet</h1>
         </div>
 
+        {/* 3 Stat Cards - No bottom grey line, K / M / B compact format */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
             <div className="text-xs font-bold text-slate-500">Seller Wallets credited</div>
             <div className="mt-2 text-2xl font-black text-slate-900">
-              {new Set(masterWalletHistory.map((item) => item.userId)).size.toLocaleString()}
+              {formatCompactNumber(creditedSellersCount)}
             </div>
-            <div className="mt-1 text-[11px] text-slate-400">Saved on this Owner Panel device</div>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
             <div className="text-xs font-bold text-slate-500">Coins distributed</div>
             <div className="mt-2 text-2xl font-black text-slate-900">
-              {masterWalletHistory.reduce((sum, item) => sum + Number(item.amount || 0), 0).toLocaleString()}
+              {formatCompactNumber(distributedCoinsTotal)}
             </div>
-            <div className="mt-1 text-[11px] text-slate-400">Completed local history total</div>
           </div>
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
             <div className="text-xs font-bold text-slate-500">Transactions</div>
-            <div className="mt-2 text-2xl font-black text-slate-900">{masterWalletHistory.length.toLocaleString()}</div>
-            <div className="mt-1 text-[11px] text-slate-400">Master wallet history entries</div>
+            <div className="mt-2 text-2xl font-black text-slate-900">
+              {formatCompactNumber(masterWalletHistory.length)}
+            </div>
           </div>
         </div>
 
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm md:p-6">
           <div className="mb-5">
-            <h2 className="text-lg font-black text-slate-900">Add Seller Wallet Coins</h2>
-            <p className="mt-1 text-xs text-slate-500">Credit coins only to the selected user’s separate Seller Wallet</p>
+            <h2 className="text-lg font-black text-slate-900">Coins</h2>
           </div>
-          <label className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-            Search by Zyora ID
-          </label>
-          <div className="relative">
-            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-            <input
-              value={masterWalletSearch}
-              onChange={(e) => {
-                setMasterWalletSearch(e.target.value);
-                setMasterWalletSelectedUser(null);
-              }}
-              placeholder="Enter user ID..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#197477] focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
-            />
-          </div>
-          {masterWalletSearching && <p className="mt-2 text-xs text-slate-400">Searching users...</p>}
-          {masterWalletResults.length > 0 && !masterWalletSelectedUser && (
-            <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-              {masterWalletResults.slice(0, 7).map((user) => (
-                <button
-                  key={user.uid + ':' + user.accountId}
-                  type="button"
-                  onClick={() => {
-                    setMasterWalletSelectedUser(user);
-                    setMasterWalletSearch(user.accountId);
-                    setMasterWalletResults([]);
+
+          {/* ID & Add To Wallet - Same Row */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 items-start">
+            <div className="relative">
+              <label className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                ID
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                <input
+                  value={masterWalletSearch}
+                  onChange={(e) => {
+                    setMasterWalletSearch(e.target.value);
+                    setMasterWalletSelectedUser(null);
                   }}
-                  className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-3 text-left last:border-0 hover:bg-[#197477]/10"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">
-                    {user.image ? (
-                      <img src={ownerUserImageUrl(user.image)} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      user.name.slice(0, 1).toUpperCase()
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-800">{user.name}</span>
-                    <span className="text-xs text-slate-500">ID: {user.accountId}</span>
-                  </span>
-                  <span className="text-xs font-bold text-[#197477]">Select</span>
-                </button>
-              ))}
+                  placeholder="Enter user ID..."
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#197477] focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
+                />
+              </div>
+              {masterWalletSearching && <p className="mt-2 text-xs text-slate-400">Searching users...</p>}
+              {masterWalletResults.length > 0 && !masterWalletSelectedUser && (
+                <div className="absolute left-0 right-0 z-20 mt-2 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+                  {masterWalletResults.slice(0, 7).map((user) => (
+                    <button
+                      key={user.uid + ':' + user.accountId}
+                      type="button"
+                      onClick={() => {
+                        setMasterWalletSelectedUser(user);
+                        setMasterWalletSearch(user.accountId);
+                        setMasterWalletResults([]);
+                      }}
+                      className="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-3 text-left last:border-0 hover:bg-[#197477]/10"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">
+                        {user.image ? (
+                          <img src={ownerUserImageUrl(user.image)} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          user.name.slice(0, 1).toUpperCase()
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-slate-800">{user.name}</span>
+                        <span className="text-xs text-slate-500">ID: {user.accountId}</span>
+                      </span>
+                      <span className="text-xs font-bold text-[#197477]">Select</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+
+            <div>
+              <label className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                Add To Wallet
+              </label>
+              <select
+                value={masterWalletDestination}
+                onChange={(e) => setMasterWalletDestination(e.target.value as 'seller' | 'coins')}
+                className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-900 outline-none focus:border-[#197477]"
+              >
+                <option value="seller">Seller Wallet</option>
+                <option value="coins">Coins Wallet</option>
+              </select>
+              {masterWalletDestination === 'seller' && masterWalletSelectedUser && !masterWalletSelectedUser.isSeller && (
+                <p className="mt-2 text-xs font-bold text-rose-600">
+                  This user is not an active Seller. Seller Wallet credit is not allowed.
+                </p>
+              )}
+            </div>
+          </div>
+
           {masterWalletSelectedUser && (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white text-base font-black text-emerald-700 shadow-sm">
@@ -251,24 +309,7 @@ export default function MasterWalletTab({
               </button>
             </div>
           )}
-          <div className="mt-5">
-            <label className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-              Add To Wallet
-            </label>
-            <select
-              value={masterWalletDestination}
-              onChange={(e) => setMasterWalletDestination(e.target.value as 'seller' | 'coins')}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-bold text-slate-900 outline-none focus:border-[#197477]"
-            >
-              <option value="seller">Seller Wallet</option>
-              <option value="coins">Coins Wallet</option>
-            </select>
-            {masterWalletDestination === 'seller' && masterWalletSelectedUser && !masterWalletSelectedUser.isSeller && (
-              <p className="mt-2 text-xs font-bold text-rose-600">
-                This user is not an active Seller. Seller Wallet credit is not allowed.
-              </p>
-            )}
-          </div>
+
           <div className="mt-5">
             <label className="mb-2 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
               Coins amount
@@ -284,6 +325,7 @@ export default function MasterWalletTab({
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-lg font-black text-slate-900 outline-none focus:border-[#197477] focus:bg-white focus:ring-4 focus:ring-indigo-500/10"
             />
           </div>
+
           <button
             type="button"
             disabled={
@@ -340,6 +382,7 @@ export default function MasterWalletTab({
                   timestamp: data.transfer?.completedAt || Date.now(),
                 });
                 setMasterWalletHistory(await loadMasterWalletHistory());
+                setHistoryPage(1);
                 setMasterWalletAmount('');
                 alert(
                   `Successfully added ${amount.toLocaleString()} coins to ${
@@ -363,23 +406,25 @@ export default function MasterWalletTab({
             <h2 className="text-lg font-black text-slate-900">Master Wallet Credit History</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left">
+            <table className="w-full min-w-[820px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-3">S.No</th>
-                  <th className="px-4 py-3">Avatar</th>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Zyora ID</th>
-                  <th className="px-4 py-3">Wallet</th>
-                  <th className="px-4 py-3 text-right">Coins</th>
-                  <th className="px-5 py-3 text-right">Date Time</th>
+                  <th className="px-5 py-3 whitespace-nowrap">S.No</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Avatar</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Name</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Zyora ID</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Wallet</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Coins</th>
+                  <th className="px-5 py-3 text-right whitespace-nowrap">Date Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {masterWalletHistory.length > 0 ? (
-                  masterWalletHistory.map((item, idx) => (
+                {paginatedHistory.length > 0 ? (
+                  paginatedHistory.map((item, idx) => (
                     <tr key={item.id} className="transition-colors hover:bg-slate-50">
-                      <td className="px-5 py-3 text-xs font-bold text-slate-500">{idx + 1}</td>
+                      <td className="px-5 py-3 text-xs font-bold text-slate-500 whitespace-nowrap tabular-nums">
+                        {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + idx + 1}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">
                           {item.avatar ? (
@@ -389,15 +434,19 @@ export default function MasterWalletTab({
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm font-bold text-slate-800">{item.name || 'User'}</td>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-700">{item.accountId || item.userId}</td>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-700">
+                      <td className="px-4 py-3 text-sm font-bold text-slate-800 whitespace-nowrap">
+                        {item.name || 'User'}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-bold text-slate-700 whitespace-nowrap">
+                        {item.accountId || item.userId}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-bold text-slate-700 whitespace-nowrap">
                         {item.destinationWallet === 'coins' ? 'Coins Wallet' : 'Seller Wallet'}
                       </td>
-                      <td className="px-4 py-3 text-right text-sm font-black tabular-nums text-emerald-700">
+                      <td className="px-4 py-3 text-right text-sm font-black tabular-nums text-emerald-700 whitespace-nowrap">
                         +{Number(item.amount || 0).toLocaleString()}
                       </td>
-                      <td className="px-5 py-3 text-right text-xs font-semibold text-slate-500">
+                      <td className="px-5 py-3 text-right text-xs font-semibold text-slate-500 whitespace-nowrap">
                         {item.timestamp
                           ? new Date(item.timestamp).toLocaleString([], {
                               month: 'short',
@@ -412,7 +461,7 @@ export default function MasterWalletTab({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-5 py-14 text-center text-sm font-medium text-slate-400">
+                    <td colSpan={7} className="px-5 py-14 text-center text-sm font-medium text-slate-400">
                       No transfer history yet
                     </td>
                   </tr>
@@ -420,6 +469,38 @@ export default function MasterWalletTab({
               </tbody>
             </table>
           </div>
+
+          {/* Pagination (15 per page - Previous / Next) */}
+          {masterWalletHistory.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 md:px-6">
+              <span className="text-xs font-medium text-slate-500">
+                Showing {(safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1}–
+                {Math.min(safeHistoryPage * HISTORY_PAGE_SIZE, masterWalletHistory.length)} of{' '}
+                {masterWalletHistory.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeHistoryPage <= 1}
+                  onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="px-2 text-xs font-semibold text-slate-600">
+                  Page {safeHistoryPage} of {totalHistoryPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeHistoryPage >= totalHistoryPages}
+                  onClick={() => setHistoryPage((page) => Math.min(totalHistoryPages, page + 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </div>
