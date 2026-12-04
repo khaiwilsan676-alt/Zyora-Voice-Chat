@@ -269,7 +269,11 @@ export default function SellerCenterUsers({ ownerSessionToken, onOpenUser }: Sel
         apiUrl(`/api/seller/wallet/${encodeURIComponent(user.uid || user.accountId)}`),
         {
           cache: 'no-store',
-          headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+          headers: {
+            Accept: 'application/json',
+            'Cache-Control': 'no-cache',
+            Authorization: `Bearer ${ownerSessionToken}`,
+          },
         }
       );
       const wallet = await readApiResponse(response);
