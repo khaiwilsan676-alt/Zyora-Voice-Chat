@@ -511,14 +511,14 @@ export const WILD_DETAILS: Record<number, { name: string; emoji: string; img: st
 };
 
 // ==============================================================
-export function OwnerCustomRoomThemes({ ownerKey }: { ownerKey: string }) {
+export function OwnerCustomRoomThemes({ ownerSessionToken }: { ownerSessionToken: string }) {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
   const load = async () => {
     try {
-      const response = await fetch(`${ROOM_API_BASE}/api/owner/custom-room-themes`, { headers: { "x-owner-key": ownerKey }, cache: "no-store" });
+      const response = await fetch(`${ROOM_API_BASE}/api/owner/custom-room-themes`, { headers: { Authorization: `Bearer ${ownerSessionToken}` }, cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load theme requests");
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -526,13 +526,13 @@ export function OwnerCustomRoomThemes({ ownerKey }: { ownerKey: string }) {
     } catch (e: any) { setError(e?.message || "Theme requests unavailable"); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [ownerSessionToken]);
   const approve = async (id: string) => {
     if (busy) return;
     setBusy(id);
     try {
       const response = await fetch(`${ROOM_API_BASE}/api/owner/custom-room-themes/${encodeURIComponent(id)}/approve`, {
-        method: "POST", headers: { "Content-Type": "application/json", "x-owner-key": ownerKey }, body: "{}"
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerSessionToken}` }, body: "{}"
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "Approval failed");
