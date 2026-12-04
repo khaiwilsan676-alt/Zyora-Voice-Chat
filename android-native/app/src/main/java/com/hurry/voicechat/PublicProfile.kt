@@ -452,6 +452,10 @@ fun PublicProfileScreen(
     LaunchedEffect(targetUser?.uid, targetUser?.id, targetUser?.accountId, profileCacheKey, profileRefreshTick) {
         // Always fetch the latest public profile from the main server on open and every 15 seconds.
         val remote = ProfilePersistence.load(targetUser)
+        // Level progress is stored/read through the dedicated MongoDB level endpoint.
+        // /api/users may omit these fields, so relying on that response alone silently
+        // forces every public profile to display Lv.1.
+        val levelSnapshot = runCatching { ProfilePersistence.loadLevelProfile(targetUser) }.getOrNull()
         // Restore membership from MongoDB even if the public profile family fields were deleted.
         if (!isOtherUser) runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
             if (myFamily.id.isNotBlank()) {
@@ -494,6 +498,9 @@ fun PublicProfileScreen(
             }
         }
         if (remote == null) {
+            // Keep the independently loaded MongoDB level snapshot visible even if
+            // the broader public-profile lookup is temporarily unavailable.
+            if (levelSnapshot != null) liveProfileTags = levelSnapshot
             val localFamilyCode = familyPrefs.getString("familyCode", "").orEmpty().ifBlank { familyPrefs.getString("familyId", "").orEmpty() }
             if (!isOtherUser && (localFamilyCode.isNotBlank() || familyPrefs.getBoolean("familyCreated", false))) {
                 ownFamilyCode = localFamilyCode
@@ -538,6 +545,15 @@ fun PublicProfileScreen(
         // silently discarded fields outside the small allowlist below (including newer
         // profile metadata), causing public profiles to show partial/stale data.
         val merged = org.json.JSONObject(remote.toString())
+        // The dedicated level endpoint is the authoritative source for EXP and
+        // level aliases. Prefer it over a partial /api/users profile document.
+        levelSnapshot?.let { snapshot ->
+            listOf("levelExp", "exp", "level", "userLevel", "lv").forEach { key ->
+                if (snapshot.has(key) && !snapshot.isNull(key)) {
+                    merged.put(key, snapshot.opt(key))
+                }
+            }
+        }
         val rewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
         val rewardTagRank = merged.optInt("familyRewardTagRank", 0)
         ownFamilyRewardTagExpiresAt = rewardTagExpiry
