@@ -250,11 +250,11 @@ fun DiscoverPage(
             .firstOrNull { it.isNotBlank() && !it.equals("null", true) }
             ?: "Zyora User"
     }
-    val currentUserAvatar = remember {
-        sequenceOf("image", "avatar", "photoUrl", "profileImage")
+    var currentUserAvatar by remember {
+        mutableStateOf(sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture", "profilePic", "profilePicture", "avatar_url")
             .mapNotNull { authPrefs.getString(it, null)?.trim() }
-            .firstOrNull { it.isNotBlank() && !it.equals("null", true) }
-            .orEmpty()
+            .firstOrNull { it.isNotBlank() && !it.equals("null", true) && !it.equals("undefined", true) }
+            .orEmpty())
     }
     val currentUserGender = remember {
         sequenceOf("gender", "sex")
@@ -264,7 +264,30 @@ fun DiscoverPage(
     }
 
     val discoverSocket = remember { runCatching { IO.socket(SocketIOConfig.BASE_URL) }.getOrNull() }
-    LaunchedEffect(currentUserId) { DiscoverPostStore.load(context, currentUserId) }
+    LaunchedEffect(currentUserId) {
+        DiscoverPostStore.load(context, currentUserId)
+        val remote = runCatching {
+            ProfilePersistence.load(TargetUser(id = currentUserId, uid = currentUserId, accountId = currentUserId, name = currentUserName, image = currentUserAvatar))
+        }.getOrNull()
+        if (remote != null) {
+            val nested = remote.optJSONObject("profile") ?: remote.optJSONObject("userData") ?: remote.optJSONObject("user") ?: JSONObject()
+            val latestAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture", "profilePic", "profilePicture", "avatar_url")
+                .flatMap { key -> sequenceOf(remote.optString(key, "").trim(), nested.optString(key, "").trim()) }
+                .firstOrNull { it.isNotBlank() && !it.equals("null", true) && !it.equals("undefined", true) }
+                .orEmpty()
+            if (latestAvatar.isNotBlank()) {
+                currentUserAvatar = latestAvatar
+                authPrefs.edit().putString("image", latestAvatar).apply()
+                DiscoverPostStore.posts.indices.forEach { index ->
+                    val post = DiscoverPostStore.posts[index]
+                    if (post.authorId == currentUserId && post.authorAvatar != latestAvatar) {
+                        DiscoverPostStore.posts[index] = post.copy(authorAvatar = latestAvatar)
+                    }
+                }
+                DiscoverPostStore.save(context)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
