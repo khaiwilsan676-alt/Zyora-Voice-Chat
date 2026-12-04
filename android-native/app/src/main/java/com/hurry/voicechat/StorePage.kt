@@ -1801,8 +1801,9 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                         }
                     }
                 }
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
                 val walletEncoded = URLEncoder.encode(storeUserId, "UTF-8")
-                val walletConn = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$walletEncoded").openConnection() as HttpURLConnection).apply { connectTimeout=12000; readTimeout=12000; useCaches=false; setRequestProperty("Cache-Control", "no-cache, no-store"); setRequestProperty("Pragma", "no-cache") }
+                val walletConn = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$walletEncoded").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken"); connectTimeout=12000; readTimeout=12000; useCaches=false; setRequestProperty("Cache-Control", "no-cache, no-store"); setRequestProperty("Pragma", "no-cache") }
                 val walletCode = walletConn.responseCode
                 val walletJson = JSONObject((if (walletCode in 200..299) walletConn.inputStream else walletConn.errorStream).bufferedReader().use { it.readText() })
                 walletConn.disconnect()
@@ -1845,8 +1846,9 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
             delay(5000L)
             val latest = withContext(Dispatchers.IO) {
                 runCatching {
+                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
                     val encoded = URLEncoder.encode(storeUserId, "UTF-8")
-                    val c = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+                    val c = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken")
                         connectTimeout = 8000; readTimeout = 8000; useCaches = false
                         setRequestProperty("Cache-Control", "no-cache, no-store")
                     }
@@ -2197,7 +2199,8 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                         purchaseBusy = true
                                                         storeScope.launch {
                                                             val result = withContext(Dispatchers.IO) { runCatching {
-                                                                val c = (URL("https://zyora-server-emo9.onrender.com/api/store/equip").openConnection() as HttpURLConnection).apply {
+                                                                val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                                                                val c = (URL("https://zyora-server-emo9.onrender.com/api/store/equip").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken")
                                                                     requestMethod="POST"; doOutput=true; connectTimeout=10000; readTimeout=10000
                                                                     setRequestProperty("Content-Type", "application/json")
                                                                 }
@@ -2231,7 +2234,8 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                                                     storeScope.launch {
                                                         val result = withContext(Dispatchers.IO) {
                                                             runCatching {
-                                                                val c = (URL("https://zyora-server-emo9.onrender.com/api/store/purchase").openConnection() as HttpURLConnection).apply {
+                                                                 val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                                                                val c = (URL("https://zyora-server-emo9.onrender.com/api/store/purchase").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken")
                                                                     requestMethod = "POST"; doOutput = true; connectTimeout = 12000; readTimeout = 12000
                                                                     setRequestProperty("Content-Type", "application/json")
                                                                 }
@@ -2682,7 +2686,8 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
                         giftBusy = true
                         storeScope.launch {
                             val sent = withContext(Dispatchers.IO) { runCatching {
-                                val connection = (URL("https://zyora-server-emo9.onrender.com/api/store/gift").openConnection() as HttpURLConnection).apply {
+                                 val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                                val connection = (URL("https://zyora-server-emo9.onrender.com/api/store/gift").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken")
                                     requestMethod = "POST"; doOutput = true; connectTimeout = 15000; readTimeout = 15000
                                     setRequestProperty("Content-Type", "application/json")
                                 }

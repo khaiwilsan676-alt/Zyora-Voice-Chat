@@ -472,7 +472,8 @@ fun LuckyBagOpenConfirmCards(
                                             val payload = JSONObject().put("bagId", luckyBagId).put("userId", canonicalWalletUserId)
                                                 .put("accountId", claimantAccountId)
                                                 .put("userName", claimantName).put("userImage", claimantImage)
-                                            val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/claim").openConnection() as java.net.HttpURLConnection).apply {
+                                            val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                                            val connection = (java.net.URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/claim").openConnection() as java.net.HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken");
                                                 requestMethod = "POST"
                                                 connectTimeout = 12000
                                                 readTimeout = 15000

@@ -1902,7 +1902,8 @@ private fun DragonBattleMainOverlay(
             }
             if (transactions.length() == 0) return@withLock
             val response = withContext(Dispatchers.IO) {
-                val connection = (URL("${SocketIOConfig.BASE_URL}/api/wallet/game-batch").openConnection() as HttpURLConnection).apply {
+                 val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                val connection = (URL("${SocketIOConfig.BASE_URL}/api/wallet/game-batch").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken");
                     requestMethod = "POST"
                     connectTimeout = 12000
                     readTimeout = 20000

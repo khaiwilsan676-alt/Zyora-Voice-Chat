@@ -223,7 +223,8 @@ fun LuckyBag(senderId: String, senderName: String, senderImage: String, roomId: 
                                             .put("roomName", roomName)
                                             .put("amount", selectedCoins)
                                             .put("recipients", recipients)
-                                        val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/send").openConnection() as HttpURLConnection).apply {
+                                        val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
+                                        val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/send").openConnection() as HttpURLConnection).apply { setRequestProperty("Authorization", "Bearer $idToken");
                                             requestMethod = "POST"
                                             connectTimeout = 12000
                                             readTimeout = 15000
