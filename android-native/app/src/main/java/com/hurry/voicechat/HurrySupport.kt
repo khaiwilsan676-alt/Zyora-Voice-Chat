@@ -63,13 +63,19 @@ fun HurrySupport(onBack: () -> Unit) {
     val supportUserName = remember { authPrefs.getString("name", "User").orEmpty().ifBlank { "User" } }
     val supportUserPhoto = remember { authPrefs.getString("image", "").orEmpty() }
     val supportUserAccountId = remember { authPrefs.getString("accountId", "").orEmpty().ifBlank { supportUserId } }
+    val registerScope = rememberCoroutineScope()
     var supportSocket by remember { mutableStateOf<Socket?>(null) }
     DisposableEffect(supportUserId) {
         var socket: Socket? = null
         runCatching {
             socket = IO.socket(DAISY_SUPPORT_SOCKET_URL)
             socket?.on(Socket.EVENT_CONNECT) {
-                socket?.emit("register", JSONObject().put("userId", supportUserId).put("accountId", supportUserAccountId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+                registerScope.launch {
+                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                    socket?.emit("register", JSONObject().put("userId", supportUserId)
+                        .put("accountId", supportUserAccountId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                        .put("idToken", idToken))
+                }
             }
             supportSocket = socket
         }
