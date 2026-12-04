@@ -393,10 +393,29 @@ fun DiscoverPage(
                                 DiscoverPostStore.posts[idx] = updated
                                 DiscoverPostStore.save(context)
                                 scope.launch {
-                                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: run {
+                                        val currentIndex = DiscoverPostStore.posts.indexOfFirst { it.id == current.id }
+                                        if (currentIndex >= 0) DiscoverPostStore.posts[currentIndex] = current
+                                        DiscoverPostStore.save(context)
+                                        return@launch
+                                    }
                                     discoverSocket?.emit("discover_post_like", JSONObject()
                                         .put("postId", current.id).put("userId", currentUserId)
-                                        .put("liked", nextLiked).put("idToken", idToken))
+                                        .put("liked", nextLiked).put("idToken", idToken), Ack { args ->
+                                            val response = args.firstOrNull() as? JSONObject ?: return@Ack
+                                            val serverPost = response.optJSONObject("post")
+                                            mainHandler.post {
+                                                if (response.optBoolean("ok", false) && serverPost != null) {
+                                                    runCatching {
+                                                        DiscoverPostStore.upsert(DiscoverPostStore.fromJson(serverPost, currentUserId, context))
+                                                    }
+                                                } else {
+                                                    val currentIndex = DiscoverPostStore.posts.indexOfFirst { it.id == current.id }
+                                                    if (currentIndex >= 0) DiscoverPostStore.posts[currentIndex] = current
+                                                }
+                                                DiscoverPostStore.save(context)
+                                            }
+                                        })
                                 }
                             }
                         },
@@ -436,7 +455,13 @@ fun DiscoverPage(
                     DiscoverPostStore.upsert(localPost)
                     DiscoverPostStore.save(context)
                     scope.launch {
-                        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                        val idToken = SocketIOConfig.getFirebaseIdToken() ?: run {
+                            mainHandler.post {
+                                DiscoverPostStore.posts.removeAll { it.id == postId }
+                                DiscoverPostStore.save(context)
+                            }
+                            return@launch
+                        }
                         val encodedImages = withContext(Dispatchers.IO) {
                             imagePaths.mapNotNull { discoverEncodeImage(it) }.take(4)
                         }
@@ -448,13 +473,15 @@ fun DiscoverPage(
                         discoverSocket?.emit("discover_post_publish", payload, Ack { args ->
                             val response = args.firstOrNull() as? JSONObject
                             val serverPost = response?.optJSONObject("post")
-                            if (response?.optBoolean("ok") == true && serverPost != null) {
-                                mainHandler.post {
+                            mainHandler.post {
+                                if (response?.optBoolean("ok") == true && serverPost != null) {
                                     runCatching {
                                         DiscoverPostStore.upsert(DiscoverPostStore.fromJson(serverPost, currentUserId, context))
-                                        DiscoverPostStore.save(context)
                                     }
+                                } else {
+                                    DiscoverPostStore.posts.removeAll { it.id == postId }
                                 }
+                                DiscoverPostStore.save(context)
                             }
                         })
                     }
@@ -541,11 +568,30 @@ fun DiscoverPage(
                         )
                         DiscoverPostStore.save(context)
                         scope.launch {
-                            val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                            val idToken = SocketIOConfig.getFirebaseIdToken() ?: run {
+                                val currentIndex = DiscoverPostStore.posts.indexOfFirst { it.id == current.id }
+                                if (currentIndex >= 0) DiscoverPostStore.posts[currentIndex] = current
+                                DiscoverPostStore.save(context)
+                                return@launch
+                            }
                             discoverSocket?.emit("discover_post_comment", JSONObject()
                                 .put("postId", current.id).put("id", newComment.id)
                                 .put("authorId", currentUserId).put("idToken", idToken)
-                                .put("text", commentText))
+                                .put("text", commentText), Ack { args ->
+                                    val response = args.firstOrNull() as? JSONObject ?: return@Ack
+                                    val serverPost = response.optJSONObject("post")
+                                    mainHandler.post {
+                                        if (response.optBoolean("ok", false) && serverPost != null) {
+                                            runCatching {
+                                                DiscoverPostStore.upsert(DiscoverPostStore.fromJson(serverPost, currentUserId, context))
+                                            }
+                                        } else {
+                                            val currentIndex = DiscoverPostStore.posts.indexOfFirst { it.id == current.id }
+                                            if (currentIndex >= 0) DiscoverPostStore.posts[currentIndex] = current
+                                        }
+                                        DiscoverPostStore.save(context)
+                                    }
+                                })
                         }
                     }
                 }
