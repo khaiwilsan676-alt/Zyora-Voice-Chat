@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { MoreVertical, X, ChevronDown } from 'lucide-react'
 import { apiUrl } from "@/src/lib/api"
+import { socket } from "@/src/lib/socket"
 
 export default function OwnerBan() {
   const [bans, setBans] = useState<any[]>([])
@@ -33,6 +34,13 @@ export default function OwnerBan() {
 
   useEffect(() => {
     fetchBans()
+    const refreshBans = () => { void fetchBans() }
+    socket.on('banned_logout', refreshBans)
+    socket.on('ban_lifted', refreshBans)
+    return () => {
+      socket.off('banned_logout', refreshBans)
+      socket.off('ban_lifted', refreshBans)
+    }
   }, [])
 
   useEffect(() => {
@@ -155,9 +163,11 @@ export default function OwnerBan() {
             body: JSON.stringify(payload)
           })
           if (resBan.ok) {
+            const result = await resBan.json().catch(() => ({}))
+            if (result.ban) setBans(previous => [result.ban, ...previous.filter(item => item.accountId !== result.ban.accountId)])
             setInlineUserId('')
             setDescription('')
-            fetchBans()
+            void fetchBans()
             alert("Banned successfully")
           } else {
             alert("Failed to ban user")
@@ -214,8 +224,10 @@ export default function OwnerBan() {
         body: JSON.stringify(payload)
       })
       if (res.ok) {
+        const result = await res.json().catch(() => ({}))
+        if (result.ban) setBans(previous => [result.ban, ...previous.filter(item => item.accountId !== result.ban.accountId)])
         setIsBanFormOpen(false)
-        fetchBans()
+        void fetchBans()
       } else {
         alert("Failed to ban user")
       }
