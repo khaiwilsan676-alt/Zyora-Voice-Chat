@@ -534,7 +534,10 @@ fun PublicProfileScreen(
             return@LaunchedEffect
         }
 
-        val merged = org.json.JSONObject()
+        // Start from the complete MongoDB profile snapshot. Building an empty object here
+        // silently discarded fields outside the small allowlist below (including newer
+        // profile metadata), causing public profiles to show partial/stale data.
+        val merged = org.json.JSONObject(remote.toString())
         val rewardTagExpiry = merged.optLong("familyRewardTagExpiresAt", 0L)
         val rewardTagRank = merged.optInt("familyRewardTagRank", 0)
         ownFamilyRewardTagExpiresAt = rewardTagExpiry
