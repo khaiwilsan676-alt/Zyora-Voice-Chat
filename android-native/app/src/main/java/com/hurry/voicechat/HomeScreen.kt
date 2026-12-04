@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
 // ═══════════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════════
-private const val RAW = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+private const val RAW = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val HONOUR_BG  = RAW + "IMG_20260912_144404.png"
 private const val CHARM_BG   = RAW + "IMG_20260912_144324.png"
 private const val ROOM_BG    = RAW + "IMG_20260912_144347.png"
