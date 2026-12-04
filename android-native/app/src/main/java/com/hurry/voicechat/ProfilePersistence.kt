@@ -7,6 +7,10 @@ import android.net.Uri
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import com.google.firebase.auth.FirebaseAuth
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -17,10 +21,28 @@ import java.net.URLEncoder
 internal object ProfilePersistence {
     private const val API = "https://zyora-server-emo9.onrender.com"
 
+    internal suspend fun firebaseIdToken(): String? {
+        val user = FirebaseAuth.getInstance().currentUser ?: return null
+        return suspendCancellableCoroutine { continuation ->
+            user.getIdToken(false)
+                .addOnSuccessListener { result ->
+                    if (continuation.isActive) continuation.resume(result.token)
+                }
+                .addOnFailureListener { error ->
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+        }
+    }
 
-    suspend fun uploadImageToMongoDB(dataUri: String, userId: String, folder: String = "user-dp"): String? = withContext(Dispatchers.IO) {
-        if ((!dataUri.startsWith("data:image/") && !dataUri.startsWith("data:video/")) || userId.isBlank()) return@withContext null
-        val payload = JSONObject().put("userId", userId).put("folder", folder).put("imageData", dataUri).toString().toByteArray(Charsets.UTF_8)
+    suspend fun uploadImageToMongoDB(
+        dataUri: String,
+        userId: String,
+        folder: String = "user-dp",
+        mediaKey: String = userId
+    ): String? = withContext(Dispatchers.IO) {
+        if ((!dataUri.startsWith("data:image/") && !dataUri.startsWith("data:video/")) || userId.isBlank() || mediaKey.isBlank()) return@withContext null
+        val idToken = firebaseIdToken() ?: throw IllegalStateException("Please sign in again.")
+        val payload = JSONObject().put("userId", userId).put("mediaKey", mediaKey).put("folder", folder).put("imageData", dataUri).toString().toByteArray(Charsets.UTF_8)
         var endpoint = URL("$API/api/upload-image")
         var attempt = 0
         while (attempt < 3) {
@@ -31,6 +53,7 @@ internal object ProfilePersistence {
                 readTimeout = 60000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Authorization", "Bearer $idToken")
                 setFixedLengthStreamingMode(payload.size)
             }
             try {
@@ -223,10 +246,11 @@ internal object ProfilePersistence {
 internal suspend fun uploadChatImage(
     context: Context,
     uri: Uri,
+    userId: String,
     messageId: String,
     folder: String
 ): String? = withContext(Dispatchers.IO) {
-    if (messageId.isBlank()) return@withContext null
+    if (userId.isBlank() || messageId.isBlank()) return@withContext null
     val mimeType = context.contentResolver.getType(uri)
         ?.takeIf { it in setOf("image/jpeg", "image/png", "image/webp", "image/gif") }
         ?: "image/jpeg"
@@ -247,12 +271,12 @@ internal suspend fun uploadChatImage(
     }.getOrNull() ?: return@withContext null
     if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) return@withContext null
     val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-    ProfilePersistence.uploadImageToMongoDB("data:$mimeType;base64,$encoded", messageId, folder)
+    ProfilePersistence.uploadImageToMongoDB("data:$mimeType;base64,$encoded", userId, folder, messageId)
 }
 
 
-internal suspend fun uploadDaisySupportMedia(context: Context, uri: Uri, messageId: String): String? = withContext(Dispatchers.IO) {
-    if (messageId.isBlank()) return@withContext null
+internal suspend fun uploadDaisySupportMedia(context: Context, uri: Uri, userId: String, messageId: String): String? = withContext(Dispatchers.IO) {
+    if (userId.isBlank() || messageId.isBlank()) return@withContext null
     val mimeType = context.contentResolver.getType(uri)?.lowercase()
         ?.takeIf { it in setOf("image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime") }
         ?: return@withContext null
@@ -273,5 +297,5 @@ internal suspend fun uploadDaisySupportMedia(context: Context, uri: Uri, message
     }.getOrNull() ?: return@withContext null
     if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) return@withContext null
     val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-    ProfilePersistence.uploadImageToMongoDB("data:$mimeType;base64,$encoded", messageId, "daisy-support-media")
+    ProfilePersistence.uploadImageToMongoDB("data:$mimeType;base64,$encoded", userId, "daisy-support-media", messageId)
 }
