@@ -147,8 +147,9 @@ fun SellerCenter(
         if (userId.isBlank()) return@LaunchedEffect
         runCatching {
             val encoded = URLEncoder.encode(userId, "UTF-8")
-            val profile = sellerRequest("/api/users?uid=$encoded").optJSONObject("user")
-                ?: sellerRequest("/api/users?uid=$encoded").optJSONArray("users")?.optJSONObject(0)
+            val profileResponse = sellerRequest("/api/users?uid=$encoded")
+            val profile = profileResponse.optJSONObject("user")
+                ?: profileResponse.optJSONArray("users")?.optJSONObject(0)
             if (profile != null) {
                 owner = SellerUser(
                     uid = profile.optString("uid", userId),
