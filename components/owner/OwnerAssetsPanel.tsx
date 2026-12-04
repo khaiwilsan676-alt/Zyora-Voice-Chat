@@ -244,7 +244,7 @@ export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: s
 
   const assetUrl = (asset: Asset) =>
     (asset.source === 'zyora'
-      ? 'https://raw.githubusercontent.com/khaiwilsan676-alt/Zyora-Voice-Chat/main/public/'
+      ? 'https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/'
       : ASSET_BASE) + asset.image;
 
   // Match across ALL assets when typing in Title input
