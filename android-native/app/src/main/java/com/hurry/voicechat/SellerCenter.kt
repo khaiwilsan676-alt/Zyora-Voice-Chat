@@ -225,7 +225,7 @@ fun SellerCenter(
                             Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(record.createdAt)), fontSize = 12.sp, color = SellerMuted)
                         }
                         Row(Modifier.padding(top = 62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
+                            AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
                             Text("%,d".format(-record.amount), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SellerText)
                         }
                     }
@@ -266,7 +266,7 @@ fun SellerCenter(
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(24.dp))
+                                AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(24.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("%,d".format(balance), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = SellerText)
                             }
@@ -283,7 +283,7 @@ fun SellerCenter(
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Total Balance:", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF6B7280))
                         Spacer(Modifier.weight(1f))
-                        AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
+                        AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png", contentDescription = "Coins", modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("%,d".format(balance), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SellerText)
                     }
@@ -448,9 +448,9 @@ private fun SellerPaymentMethodSheet(
 @Composable
 private fun SellerPaymentMethodValue(method: String) {
     when (method.trim().lowercase()) {
-        "gpay", "google pay", "googlepay" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/IMG_20261030_135231.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
-        "phonepe", "phone pe" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/IMG_20261030_135211.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
-        "paytm" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/IMG_20261030_135245.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
+        "gpay", "google pay", "googlepay" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261030_135231.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
+        "phonepe", "phone pe" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261030_135211.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
+        "paytm" -> AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261030_135245.jpg", null, Modifier.size(22.dp), contentScale = ContentScale.Fit)
         else -> Text(method.ifBlank { "—" }, fontSize = 13.sp, color = SellerText)
     }
 }
