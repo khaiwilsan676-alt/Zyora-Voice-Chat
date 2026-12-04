@@ -536,7 +536,7 @@ fun Level(onBack: () -> Unit = {}) {
             while (true) {
                 val profile = withContext(Dispatchers.IO) {
                     runCatching {
-                        ProfilePersistence.load(
+                        ProfilePersistence.loadLevelProfile(
                             TargetUser(
                                 id = authPrefs.getString("id", "")?.trim().orEmpty().ifBlank { userUid },
                                 uid = userUid.ifBlank { profileLookupId },
