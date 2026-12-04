@@ -1290,7 +1290,7 @@ fun RoomPage(
             if (user.isBlank() || video.isBlank() || vehicle.optLong("expiresAt") <= System.currentTimeMillis()) return@Listener
             val entryId = payload.optString("entryId").trim()
             if (entryId.isBlank()) return@Listener
-            val videoUrl = if (video.startsWith("http", true)) video else "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/" + video
+            val videoUrl = if (video.startsWith("http", true)) video else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + video
             val itemId = vehicle.optString("itemId").trim()
             mainHandler.post {
                 if (!seenRoomVehicleEntryIds.contains(entryId)) {
@@ -1963,7 +1963,7 @@ fun RoomPage(
                 if (equipped != null && latestEntryEffectEnabled) {
                     val video = equipped.optString("video").trim()
                     val videoUrl = if (video.startsWith("http://", true) || video.startsWith("https://", true)) video
-                        else "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/" + video
+                        else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + video
                     val itemId = equipped.optString("itemId").trim()
                     mainHandler.post {
                         // The server excludes the joining socket from room_vehicle_entry.
@@ -2158,7 +2158,7 @@ fun RoomPage(
             "moon-light-new" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000050288211aecacc1c105240c7.png"
             "dark-night-flower" -> "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000006ec4821182b483795db2d94c.png"
             "custom" -> roomCustomThemeUrl.takeIf { it.startsWith("https://") } ?: "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
-            else -> if (purchasedRoomThemeImage.isNotBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/$purchasedRoomThemeImage" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
+            else -> if (purchasedRoomThemeImage.isNotBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/$purchasedRoomThemeImage" else "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1784875884052~2.jpg"
         },contentDescription="Room theme background",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
 
         // Keep the existing Cup and Music pills in their original left-side row.
@@ -2580,7 +2580,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                             if(selfSeatIndex>=0) RoomFooterButton(onClick={showEmoji=true},description="Emoji",icon=R.drawable.ic_hurry_emoji)
                         }
                         AsyncImage(
-                            model="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_0000000019c4821180028eebae10dbfc.png",
+                            model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000019c4821180028eebae10dbfc.png",
                             contentDescription="Gift",
                             modifier=Modifier.size(56.dp).onGloballyPositioned { coordinates ->
                                 luckyGiftOrigin = coordinates.positionInRoot() + Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
@@ -2737,7 +2737,7 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
 
         val sideBannerImages = listOf(
             "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261018_165235.png",
-            "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/1788339681679~2.jpg"
+            "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1788339681679~2.jpg"
         )
         val sideBannerPager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { sideBannerImages.size })
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); if (!sideBannerPager.isScrollInProgress) sideBannerPager.animateScrollToPage((sideBannerPager.currentPage + 1) % sideBannerImages.size) } }
@@ -2858,9 +2858,9 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
             
             // Task Image reverted back to bottom right above games
             if (accountId == roomOwnerAccountId) {
-                TransparentGreenImage(url="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/IMG-20260902-WA0066.jpg",modifier=Modifier.offset(y = 12.dp).padding(top=1.dp).size(52.dp).clickable { showRoomTask=true })
+                TransparentGreenImage(url="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG-20260902-WA0066.jpg",modifier=Modifier.offset(y = 12.dp).padding(top=1.dp).size(52.dp).clickable { showRoomTask=true })
             }
-            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_000000002a8c81fab8232bebeeeb45cc.png",contentDescription="Games",modifier=Modifier.size(50.dp).clickable { showGames=true },contentScale=ContentScale.Fit)
+            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000002a8c81fab8232bebeeeb45cc.png",contentDescription="Games",modifier=Modifier.size(50.dp).clickable { showGames=true },contentScale=ContentScale.Fit)
         }
         
         RoomPageBlock {
@@ -4366,7 +4366,7 @@ private fun RoomSeatInviteDialog(
             label = "voice-wave-progress"
         ).value
     } else 0f
-    val raw="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    val raw="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
     
     var showGif by remember(seat.gifTimestamp) { mutableStateOf(seat.gifSrc.isNotBlank()) }
     LaunchedEffect(seat.gifTimestamp) {
@@ -4695,7 +4695,7 @@ private object NativeRoomMessageProfileRefresh {
     }
 }
 @Composable private fun RoomExitMenu(onKeep:()->Unit,onExit:()->Unit,onDismiss:()->Unit){
-    val raw="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    val raw="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
     Box(Modifier.fillMaxSize().background(Color.Transparent).clickable{onDismiss()},contentAlignment=Alignment.TopCenter){
         Box(modifier = Modifier.fillMaxWidth().height(48.percentHeight).background(Brush.verticalGradient(listOf(Color.Black,Color.Black,Color.Black.copy(alpha=.5f),Color.Transparent))).clickable(enabled=false){})
         Column(modifier = Modifier.fillMaxWidth().height(32.percentHeight),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
