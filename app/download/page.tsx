@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 };
 
 const APK_URL =
-  "https://github.com/khaiwilsan676-alt/Zyora-Voice-Chat/releases/latest/download/app-debug.apk";
+  "https://github.com/khaiwilsan676-alt/Khai-dev/releases/latest/download/app-debug.apk";
 
-const BASE = "/Zyora-Voice-Chat";
+const BASE = "/Khai-dev";
 
 export default function DownloadPage() {
   return (
