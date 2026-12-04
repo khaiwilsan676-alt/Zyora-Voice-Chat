@@ -310,9 +310,9 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     var profileCountry by remember(uid, cachedProfile) { mutableStateOf(sequenceOf(cachedProfile?.optString("countryName", ""), cachedProfile?.optString("country", ""), cachedProfile?.optString("countryCode", "")).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
     // Do not wait for the full profile endpoint (which also aggregates gift history)
     // to decide whether the Seller Center row belongs below Bag.
-    LaunchedEffect(uid, savedAccount) {
+    LaunchedEffect(uid, account) {
         if (uid.isBlank()) return@LaunchedEffect
-        ProfilePersistence.loadSellerCenterStatus(uid, savedAccount)?.let { active ->
+        ProfilePersistence.loadSellerCenterStatus(uid, account)?.let { active ->
             sellerCenterActive = active
         }
     }
@@ -327,6 +327,12 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
         val profile = ProfilePersistence.load(
             TargetUser(id = uid, uid = uid, accountId = account, displayAccountNumber = account)
         ) ?: cached ?: return@LaunchedEffect
+        // Use the same persisted seller flags consumed by Wallet Agent as a
+        // fallback when an older account has a legacy UID/account alias.
+        val profileSellerActive = profile.optBoolean("coinSellerTag", false) ||
+            profile.optBoolean("coinSeller", false) ||
+            profile.optBoolean("sellerTag", false)
+        sellerCenterActive = profileSellerActive
         withContext(Dispatchers.IO) {
             // Persist only when server data actually changed; avoid repeated SQLite writes.
             profileDb.saveProfileIfChanged(uid, profile)
