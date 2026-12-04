@@ -15,9 +15,9 @@ object SocketIOConfig {
     const val BASE_URL = "https://zyora-server-emo9.onrender.com"
     const val GAME_URL = "${BASE_URL}/game"
 
-    suspend fun createAuthenticatedGameSocket(): Socket? {
+    suspend fun getFirebaseIdToken(): String? {
         val user = FirebaseAuth.getInstance().currentUser ?: return null
-        val token = runCatching {
+        return runCatching {
             suspendCancellableCoroutine<String?> { continuation ->
                 user.getIdToken(false)
                     .addOnSuccessListener { result ->
@@ -27,7 +27,11 @@ object SocketIOConfig {
                         if (continuation.isActive) continuation.resumeWithException(error)
                     }
             }
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun createAuthenticatedGameSocket(): Socket? {
+        val token = getFirebaseIdToken() ?: return null
 
         return runCatching {
             IO.socket(GAME_URL, IO.Options().apply {
