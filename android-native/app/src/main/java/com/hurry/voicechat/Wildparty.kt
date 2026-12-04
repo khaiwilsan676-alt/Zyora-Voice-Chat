@@ -1398,7 +1398,9 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
      }
     }
     val encoded=java.net.URLEncoder.encode(walletUserId,"UTF-8")
+     val idToken=SocketIOConfig.getFirebaseIdToken()?:error("Please sign in again.")
     val walletConnection=(URL("${SocketIOConfig.BASE_URL}/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply{
+        setRequestProperty("Authorization","Bearer $idToken")
      connectTimeout=12000;readTimeout=12000;setRequestProperty("Cache-Control","no-cache")
     }
     try{
@@ -1452,7 +1454,9 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
    }
    if(transactions.length()==0)return@withLock
    val response=withContext(Dispatchers.IO){
+    val idToken=SocketIOConfig.getFirebaseIdToken()?:error("Please sign in again.")
     val connection=(URL("${SocketIOConfig.BASE_URL}/api/wallet/game-batch").openConnection() as HttpURLConnection).apply{
+        setRequestProperty("Authorization","Bearer $idToken")
      requestMethod="POST";connectTimeout=12000;readTimeout=20000;doOutput=true
      setRequestProperty("Content-Type","application/json; charset=utf-8")
      setRequestProperty("Cache-Control","no-cache")
