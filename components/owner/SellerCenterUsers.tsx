@@ -37,7 +37,7 @@ type SellerDashboardData = {
   transactions: SellerTransaction[];
 };
 
-const COIN_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000b2d481fd8cd233482dbeb9ef.png";
+const COIN_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000b2d481fd8cd233482dbeb9ef.png";
 
 function formatCoins(value: number): string {
   const amount = Math.max(0, Number(value) || 0);
