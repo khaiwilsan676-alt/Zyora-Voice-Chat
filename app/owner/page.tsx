@@ -933,7 +933,7 @@ export default function StaffPanel() {
           const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
-            headers: { Accept: 'application/xml' },
+            headers: { Accept: 'application/xml', Authorization: `Bearer ${ownerSessionToken}` },
           });
           if (!response.ok) throw new Error(`Owner XML users API failed: ${response.status}`);
           rawUsers = parseOwnerUsersXml(await response.text());
