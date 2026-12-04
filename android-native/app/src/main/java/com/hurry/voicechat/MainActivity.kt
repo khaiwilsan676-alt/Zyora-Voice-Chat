@@ -1021,7 +1021,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                 modifier = Modifier.padding(start = 5.dp)
                             )
                             AsyncImage(
-                                model = "https://zyora-voice-chat.vercel.app/IMG_20261027_235537.png", contentDescription = "Owner tag",
+                                model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261027_235537.png", contentDescription = "Owner tag",
                                 modifier = Modifier.padding(start = 5.dp).height(17.dp).widthIn(max = 42.dp),
                                 contentScale = ContentScale.Fit
                             )
@@ -1033,7 +1033,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
-                                    model = "https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png",
+                                    model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
                                     contentDescription = "Owner ID badge",
                                     modifier = Modifier.height(17.dp).widthIn(max = 30.dp),
                                     contentScale = ContentScale.Fit
@@ -1202,7 +1202,7 @@ private fun KeptRoomGlobalOverlay(room: HurryRoom, onOpen: () -> Unit, onExit: (
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = room.image.ifBlank { "https://zyora-voice-chat.vercel.app/default-avatar.png" },
+                model = room.image.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" },
                 contentDescription = "Kept room",
                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                 contentScale = ContentScale.Crop
