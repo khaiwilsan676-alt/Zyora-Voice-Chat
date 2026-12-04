@@ -281,8 +281,10 @@ fun RoomPage(
         if (canonicalWalletUserId.isBlank() || canonicalWalletUserId == "guest") return@LaunchedEffect
         val serverBalance = withContext(Dispatchers.IO) {
             runCatching {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: error("Please sign in again.")
                 val encoded = java.net.URLEncoder.encode(canonicalWalletUserId, "UTF-8")
                 val conn = (java.net.URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/" + encoded).openConnection() as java.net.HttpURLConnection).apply {
+                    setRequestProperty("Authorization", "Bearer $idToken")
                     connectTimeout = 10000
                     readTimeout = 10000
                 }
