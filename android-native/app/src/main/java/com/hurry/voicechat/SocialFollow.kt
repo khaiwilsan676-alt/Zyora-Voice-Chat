@@ -79,9 +79,8 @@ object SocialFollowApi {
         if(userId.isBlank())return@withContext emptyList()
         val key="social_list:$userId:$type"
         val cachedRows=cachedList(context,userId,type)
-        val db = NativeIndexDatabase(context)
-        val cacheFresh = runCatching { db.isProfileFresh(listOf(key), maxAgeMs = 120_000L) }.getOrDefault(false)
-        if (cacheFresh) return@withContext cachedRows
+        // Always refresh lists from MongoDB on open. The local copy remains a
+        // failure fallback only; a two-minute cache-first return hid new fans/follows.
         runCatching {
             // The backend's canonical fans endpoint is targetUid + followerList.
             // The previous userId/type query was not implemented server-side and
