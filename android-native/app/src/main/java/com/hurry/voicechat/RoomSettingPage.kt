@@ -242,7 +242,7 @@ fun RoomSettingPage(
         if (accountId.isNotBlank()) {
             val profile = withContext(Dispatchers.IO) {
                 runCatching {
-                    ProfilePersistence.load(
+                    ProfilePersistence.loadLevelProfile(
                         TargetUser(
                             id = authPrefs.getString("id", "").orEmpty().ifBlank { accountId },
                             uid = authPrefs.getString("uid", "").orEmpty().ifBlank { accountId },
