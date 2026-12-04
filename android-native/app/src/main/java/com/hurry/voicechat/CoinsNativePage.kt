@@ -165,8 +165,10 @@ private suspend fun recordTransaction(context: Context, userId: String, title: S
 
 private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
+        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val encoded = URLEncoder.encode(userId, "UTF-8")
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("Authorization", "Bearer $idToken")
             connectTimeout = 12000
             readTimeout = 12000
             setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -181,7 +183,9 @@ private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withCont
 
 private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
+        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/wallet/demo-recharge").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("Authorization", "Bearer $idToken")
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
@@ -200,7 +204,9 @@ private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObj
 
 private suspend fun exchangeCanonicalWallet(userId: String, diamonds: Long): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
+        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/wallet/exchange").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("Authorization", "Bearer $idToken")
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
