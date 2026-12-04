@@ -26,7 +26,7 @@ type Asset = {
 };
 
 const RENDER_API_BASE = 'https://zyora-server-emo9.onrender.com';
-const ASSET_BASE = 'https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/';
+const ASSET_BASE = 'https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/';
 const HISTORY_PAGE_SIZE = 20;
 
 const ASSETS: Asset[] = [
