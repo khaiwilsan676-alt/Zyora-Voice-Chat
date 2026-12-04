@@ -105,7 +105,7 @@ internal suspend fun loadRoomProfileCountry(
 ): String {
     if (accountId.isBlank()) return fallbackCountry
     val remote = runCatching {
-        ProfilePersistence.load(TargetUser(
+        ProfilePersistence.loadLevelProfile(TargetUser(
             id = accountId, uid = accountId, accountId = accountId,
             name = name, image = image, country = fallbackCountry
         ))
@@ -174,7 +174,7 @@ fun RoomProfile(
             while (true) {
                 val profile = withContext(Dispatchers.IO) {
                     runCatching {
-                        ProfilePersistence.load(
+                        ProfilePersistence.loadLevelProfile(
                             TargetUser(
                                 id = user.id.orEmpty().ifBlank { roomProfileIdentity },
                                 uid = user.uid.orEmpty().ifBlank { roomProfileIdentity },
@@ -210,7 +210,7 @@ fun RoomProfile(
     var displayCountry by remember(user.uid, user.id, user.accountId, user.country) { mutableStateOf(sequenceOf(user.country, user.countryCode, user.flag).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
 
     LaunchedEffect(user.uid, user.id, user.accountId) {
-        val remote = ProfilePersistence.load(TargetUser(
+        val remote = ProfilePersistence.loadLevelProfile(TargetUser(
             id = user.id, uid = user.uid, accountId = user.accountId,
             name = user.name, photo = user.image, image = user.image,
             gender = user.gender, age = user.age, bio = user.bio, country = user.country, countryCode = user.countryCode
