@@ -332,7 +332,7 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
         val profileSellerActive = profile.optBoolean("coinSellerTag", false) ||
             profile.optBoolean("coinSeller", false) ||
             profile.optBoolean("sellerTag", false)
-        sellerCenterActive = profileSellerActive
+        if (profileSellerActive) sellerCenterActive = true
         withContext(Dispatchers.IO) {
             // Persist only when server data actually changed; avoid repeated SQLite writes.
             profileDb.saveProfileIfChanged(uid, profile)
