@@ -229,7 +229,7 @@ function UserAvatar({
   );
 }
 
-export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: string; users?: any[] }) {
+export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ownerSessionToken: string; users?: any[] }) {
   const [userQuery, setUserQuery] = useState('');
   const [user, setUser] = useState<any>(null);
   const [selected, setSelected] = useState<Asset | null>(null);
@@ -282,7 +282,7 @@ export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: s
   const loadHistory = async () => {
     try {
       const response = await fetch(apiUrl('/api/owner/assets/sent'), {
-        headers: { 'x-owner-key': ownerKey },
+        headers: { Authorization: `Bearer ${ownerSessionToken}` },
         cache: 'no-store',
       });
       if (response.ok) {
@@ -296,7 +296,7 @@ export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: s
 
   useEffect(() => {
     void loadHistory();
-  }, []);
+  }, [ownerSessionToken]);
 
   useEffect(() => {
     const query = userQuery.trim();
@@ -367,7 +367,7 @@ export default function OwnerAssetsPanel({ ownerKey, users = [] }: { ownerKey: s
 
       const response = await fetch(apiUrl('/api/owner/assets/grant'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-owner-key': ownerKey },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         body: JSON.stringify(payload),
       });
       const data = await response.json();
