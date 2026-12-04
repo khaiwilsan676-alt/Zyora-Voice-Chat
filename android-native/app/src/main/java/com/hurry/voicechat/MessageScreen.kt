@@ -736,7 +736,12 @@ fun MessageScreen(onChat: (String, String, String) -> Unit, embeddedSheet: Boole
         }
         inboxSocket.on("private_message", incomingPreview)
         inboxSocket.on(Socket.EVENT_CONNECT) {
-            inboxSocket.emit("register", JSONObject().put("userId", currentAuthUid).put("accountId", currentUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+            inboxScope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                inboxSocket.emit("register", JSONObject().put("userId", currentAuthUid).put("accountId", currentUserId)
+                    .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
         }
         inboxSocket.connect()
         onDispose {
@@ -1404,7 +1409,12 @@ fun NativeChatScreen(
         chatSocket.on("registration_ready", registrationReady)
         chatSocket.on(Socket.EVENT_CONNECT) {
             mainHandler.post { chatRegistered = false }
-            chatSocket.emit("register", JSONObject().put("userId", currentUserId).put("accountId", currentAccountId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+            chatScope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                chatSocket.emit("register", JSONObject().put("userId", currentUserId).put("accountId", currentAccountId)
+                    .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
             chatSocket.emit("check_presence", receiverId)
             chatSocket.emit("user_room_status_request", JSONObject().put("userId", receiverId).put("accountId", receiverId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
         }
