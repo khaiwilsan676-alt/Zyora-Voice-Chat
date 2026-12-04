@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.google.firebase.auth.FirebaseAuth
+import com.google.android.gms.tasks.Tasks
 import io.socket.client.IO
 import io.socket.client.Socket
 import io.socket.emitter.Emitter
@@ -39,6 +41,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 private const val SellerApi = "https://zyora-server-emo9.onrender.com"
 private val SellerText = Color(0xFF1F2937)
@@ -51,7 +54,13 @@ private data class SellerUser(val uid: String, val accountId: String, val name: 
 private data class SellerTransfer(val accountId: String, val name: String, val avatar: String, val amount: Long, val createdAt: Long)
 
 private suspend fun sellerRequest(path: String, method: String = "GET", body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+    val currentUser = FirebaseAuth.getInstance().currentUser
+        ?: throw IllegalStateException("Please sign in again to continue.")
+    val idToken = Tasks.await(currentUser.getIdToken(false), 30, TimeUnit.SECONDS).token
+        ?.takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("Could not verify your Zyora session.")
     val connection = (URL(SellerApi + path).openConnection() as HttpURLConnection).apply {
+        setRequestProperty("Authorization", "Bearer $idToken")
         requestMethod = method
         connectTimeout = 12000
         readTimeout = 15000

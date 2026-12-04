@@ -1418,6 +1418,7 @@ export default function StaffPanel() {
 
         {activeTab === 'wallet' && (
           <MasterWalletTab
+            ownerSessionToken={ownerSessionToken}
             masterWalletHistory={masterWalletHistory}
             setMasterWalletHistory={setMasterWalletHistory}
           />
