@@ -131,7 +131,7 @@ private data class NativeSettingMember(val accountId: String, val name: String, 
 private const val SETTINGS_API = "https://zyora-server-emo9.onrender.com"
 private const val ROOM_SETTINGS_API = "https://zyora-server-emo9.onrender.com"
 private const val RAW_SETTINGS = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
-private const val STORE_THEME_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+private const val STORE_THEME_ASSET_BASE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 private val roomThemeChoices = listOf(
     RoomThemeChoice("forest-night", "Forest Night", RAW_SETTINGS + "1784875884052~2.jpg"),
