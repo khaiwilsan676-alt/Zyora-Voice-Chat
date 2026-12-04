@@ -4873,20 +4873,22 @@ app.post("/api/bans", async (req, res) => {
       ban.timeOption === "Device Ban" ? { accountId, timeOption: "Device Ban" } : { accountId },
       { $set: ban }, { upsert: true }
     );
-    // Disconnect account sessions immediately; native clients also enforce the ban on their live session poll.
-    if (ban.timeOption !== "Device Ban") {
-      const sockets = await io.fetchSockets();
-      for (const client of sockets) {
-        const identities = [client.userId, client.accountId, client.roomUserId, client.roomAccountId, client.presenceAccountId]
-          .map(value => String(value || ""));
-        if (identities.includes(accountId) || (ban.userId && identities.includes(ban.userId))) {
-          client.emit("banned_logout", { accountId, userId: ban.userId, reason: ban.description });
-          client.disconnect(true);
-        }
-      }
+    // Publish immediately to every active connection registered under either
+    // Zyora Account ID or Firebase UID. The native root handles this event by
+    // clearing Firebase + local auth state, so logout does not wait for polling.
+    const banEvent = {
+      accountId, userId: ban.userId, type: ban.type,
+      timeOption: ban.timeOption, reason: ban.description,
+      deviceId: ban.deviceId
+    };
+    io.to("user:" + accountId).emit("banned_logout", banEvent);
+    if (ban.userId && ban.userId !== accountId) {
+      io.to("user:" + ban.userId).emit("banned_logout", banEvent);
     }
-    io.emit("banned_logout", { accountId, userId: ban.userId, type: ban.type, timeOption: ban.timeOption, reason: ban.description });
-    res.json({ success: true });
+    // Keep the broadcast for sessions whose identity socket has not registered
+    // a user room yet; clients must match accountId/userId before logging out.
+    io.emit("banned_logout", banEvent);
+    res.json({ success: true, ban });
   } catch (err) {
     console.error("POST /api/bans error:", err);
     res.status(500).json({ error: "Internal error" });
