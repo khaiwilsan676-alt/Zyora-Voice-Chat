@@ -897,7 +897,8 @@ private fun FirstRechargePackageDialog(
             )
 
             // Inner Content Overlay (4 Tight Small Cards + Original-Height Blue Shine Button + Strikethrough Price)
-            BoxWithConstraints(Modifier.matchParentSize()) {                if (maxHeight > 120.dp) {
+            BoxWithConstraints(Modifier.matchParentSize()) {
+                if (maxHeight > 120.dp) {
                     val sidePad = maxWidth * 0.122f
                     val topPad = maxHeight * 0.352f
                     val smallCardHeight = maxHeight * 0.214f
@@ -1358,7 +1359,8 @@ private fun AgentContent(onChat: (String, String, String) -> Unit, currentUserId
         // Seller IDs are owner-configured and must not vanish because a transient
         // Render/MongoDB response returned an empty or incomplete list.
         // Keep the last known-good cards and retry in the background.
-        while (true) {            val refreshed = fetchWalletAgentSellers()
+        while (true) {
+            val refreshed = fetchWalletAgentSellers()
             if (!refreshed.isNullOrEmpty()) {
                 val stableRows = refreshed.filter { it.uid.isNotBlank() && it.accountId.isNotBlank() }
                     .distinctBy { it.uid }
@@ -1651,47 +1653,51 @@ private fun PillTab(t: String, selected: Boolean, m: Modifier, onClick: () -> Un
 
 @Composable
 private fun Pack(c: String, p: String, m: Modifier, onClick: () -> Unit) {
-    Column(
+    Box(
         m.fillMaxWidth()
             .height(82.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
             .clickable { onClick() }
             .padding(horizontal = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
-        // 1st Line: Image + Value
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center
         ) {
-            AsyncImage(
-                RAW_WALLET + "file_00000000b2d481fd8cd233482dbeb9ef.png",
-                null,
-                Modifier.size(22.dp),
-                contentScale = ContentScale.Fit
-            )
+            // 1st Line: Image + Value
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AsyncImage(
+                    RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png",
+                    null,
+                    Modifier.size(26.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Text(
+                    text = c,
+                    fontSize = if (c.length >= 9) 19.sp else 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF111827),
+                    lineHeight = 22.sp,
+                    maxLines = 1
+                )
+            }
+
+            // 2nd Line: Amount (Coins Image ke niche)
             Text(
-                text = c,
-                fontSize = if (c.length >= 9) 17.sp else 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF111827),
-                lineHeight = 20.sp,
+                text = if (p.trimStart().startsWith("₹")) p else "₹$p",
+                modifier = Modifier.padding(top = 5.dp),
+                fontSize = 16.sp,
+                color = Color(0xFF4B5563),
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
                 maxLines = 1
             )
         }
-
-        // 2nd Line: Amount
-        Text(
-            text = if (p.trimStart().startsWith("₹")) p else "₹$p",
-            modifier = Modifier.padding(top = 4.dp),
-            fontSize = 14.sp,
-            color = Color(0xFF4B5563),
-            fontWeight = FontWeight.Medium,
-            lineHeight = 16.sp,
-            maxLines = 1
-        )
     }
 }
 
