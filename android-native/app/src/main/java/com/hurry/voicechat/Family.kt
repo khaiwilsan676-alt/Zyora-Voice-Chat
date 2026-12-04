@@ -286,7 +286,7 @@ fun Family(onBack: () -> Unit, onOpenFamily: (String) -> Unit = {}) {
                                         val selectedImage = familyImage.takeIf { it.startsWith("http") || it.startsWith("data:image/") }
                                             ?: familyImage.takeIf { it.startsWith("content://") }?.let { ProfilePersistence.imageDataUri(context, Uri.parse(it)) }.orEmpty()
                                         val familyPhoto = if (selectedImage.startsWith("data:image/")) {
-                                            ProfilePersistence.uploadImageToMongoDB(selectedImage, "$familyCreatorId-family", "family-dp")
+                                            ProfilePersistence.uploadImageToMongoDB(selectedImage, familyCreatorId, "family-dp", "$familyCreatorId-family")
                                                 ?: throw IllegalStateException("Family image upload failed.")
                                         } else selectedImage
                                         createdFamilyImage = familyPhoto
