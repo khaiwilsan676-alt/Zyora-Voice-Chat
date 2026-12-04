@@ -3264,18 +3264,34 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             }
         }
         val onOnlineCount = Emitter.Listener { args ->
-            val payload = args.firstOrNull() as? JSONObject ?: return@Listener
-            val count = payload.optInt("count", -1)
+            // Accept the server's supported count payload shapes: {count}, {onlineCount},
+            // {playerCount}, {players}, or a numeric scalar. Do not silently stay at zero
+            // when the event is delivered with a different but equivalent field name.
+            val raw = args.firstOrNull()
+            val count = when (raw) {
+                is Number -> raw.toInt()
+                is JSONObject -> sequenceOf("count", "onlineCount", "playerCount", "players")
+                    .map { key -> raw.optInt(key, -1) }
+                    .firstOrNull { it >= 0 } ?: -1
+                else -> -1
+            }
             if (count >= 0) {
                 scope.launch(Dispatchers.Main.immediate) {
                     onlinePlayers = count
                 }
+            } else {
+                android.util.Log.w("FruitRottle", "Ignored invalid fruitrottle_online_count payload: $raw")
             }
         }
         val onPreviousWinners = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener
             val winnerRound = payload.optInt("round", -1)
-            val array = payload.optJSONArray("winners") ?: JSONArray()
+            // Backend deployments have used both "winners" and "data" for this
+            // response. Normalize the equivalent response fields at the socket edge.
+            val array = payload.optJSONArray("winners")
+                ?: payload.optJSONArray("data")
+                ?: payload.optJSONArray("topWinners")
+                ?: JSONArray()
             val rankUrls = listOf(FR_RANK_1, FR_RANK_2, FR_RANK_3)
             val colors = listOf(
                 listOf(Color(0xFF704531), Color(0xFF331B11)),
@@ -3284,17 +3300,31 @@ fun FruitRottle(onClose: () -> Unit = {}) {
             )
             val entries = List(minOf(3, array.length())) { index ->
                 val winner = array.optJSONObject(index) ?: JSONObject()
+                val name = winner.optString("name").ifBlank {
+                    winner.optString("nickname", "Player")
+                }.ifBlank { "Player" }
+                val reward = when {
+                    winner.has("win") -> winner.optLong("win", 0L)
+                    winner.has("amount") -> winner.optLong("amount", 0L)
+                    else -> winner.optLong("reward", 0L)
+                }.coerceAtLeast(0L)
+                val avatar = winner.optString("avatar").ifBlank {
+                    winner.optString("avatarUrl")
+                }.takeIf { it.isNotBlank() && it != "null" }.orEmpty()
                 FrWinnerEntry(
                     rankIconUrl = rankUrls[index],
-                    nickname = winner.optString("name", "Player").ifBlank { "Player" },
-                    reward = frFormatAmount(winner.optLong("win", 0L).coerceAtLeast(0L)),
+                    nickname = name,
+                    reward = frFormatAmount(reward),
                     avatarColors = colors[index],
-                    avatarUrl = winner.optString("avatar").takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+                    avatarUrl = avatar
                 )
             }
             scope.launch(Dispatchers.Main.immediate) {
-                if (winnerRound == latestRound - 1) previousRoundWinners = entries
-                else if (winnerRound == latestRound) currentRoundWinners = entries
+                when (winnerRound) {
+                    latestRound - 1 -> previousRoundWinners = entries
+                    latestRound -> currentRoundWinners = entries
+                    else -> android.util.Log.d("FruitRottle", "Ignored winners for stale/future round $winnerRound")
+                }
             }
         }
         walletSocket?.on(Socket.EVENT_CONNECT, onConnect)
