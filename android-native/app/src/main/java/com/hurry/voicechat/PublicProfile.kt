@@ -596,10 +596,11 @@ fun PublicProfileScreen(
             }
             val keysToSync = listOf("coverPhotos", "coverPhoto", "albumImages", "bio", "age", "gender", "country", "countryName", "countryCode", "country_code", "nationality", "location", "officialHeadTag", "officialTag", "adminTag", "serviceTag", "csTag", "hostTag", "isHost", "coinSellerTag", "coinSeller", "sellerTag", "vipId", "vipIdDays", "vipIdAssignedAt", "vipIdExpiresAt", "vipIdBadge", "vipIdBadgeType", "ownerImageTag", "ownerImageTagExpiresAt", "familyRewardTagImage", "familyRewardTagExpiresAt", "familyRewardTagRank", "familyRewardTagWeekStart", "familyCreated", "familyName", "familyImage", "familyCreatorId", "familyCode", "familyId", "familyAnnouncement", "levelExp", "exp")
             keysToSync.forEach { key ->
-                // Add only fields not already present locally. Existing cached
-                // profile data is immutable here: a bulk server snapshot must not
-                // overwrite or clear previously saved values.
-                if (key == "levelExp" || key == "exp") {
+                // The dedicated level endpoint wins over potentially stale aliases
+                // in the generic /api/users snapshot.
+                if ((key == "levelExp" || key == "exp") && levelSnapshot?.has(key) == true && !levelSnapshot.isNull(key)) {
+                    // Keep the authoritative value already merged above.
+                } else if (key == "levelExp" || key == "exp") {
                     if (latest.has(key) && !latest.isNull(key)) merged.put(key, latest.opt(key))
                 } else if (latest.has(key) && !merged.has(key)) {
                     val value = latest.optString(key, "")
