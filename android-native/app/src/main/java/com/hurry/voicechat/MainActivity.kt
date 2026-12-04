@@ -265,6 +265,44 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
     val languagePrefs = remember { context.getSharedPreferences("zyora_settings", android.content.Context.MODE_PRIVATE) }
     var languageCode by remember { mutableStateOf(languagePrefs.getString("appLanguage", "en") ?: "en") }
     val userId = remember { authPrefs.getString("uid", "").orEmpty() }
+    val accountIdForBan = remember(userId) {
+        authPrefs.getString("accountId", "").orEmpty().ifBlank { userId }
+    }
+    DisposableEffect(userId, accountIdForBan) {
+        if (userId.isBlank() || accountIdForBan.isBlank()) return@DisposableEffect onDispose { }
+        val banSocket = runCatching {
+            IO.socket(SocketIOConfig.BASE_URL, IO.Options().apply {
+                transports = arrayOf("websocket")
+                reconnection = true
+                reconnectionAttempts = Int.MAX_VALUE
+                reconnectionDelay = 500
+                reconnectionDelayMax = 2000
+            })
+        }.getOrNull() ?: return@DisposableEffect onDispose { }
+        val banListener = io.socket.emitter.Emitter.Listener { args ->
+            val event = args.firstOrNull() as? JSONObject ?: return@Listener
+            val eventAccount = event.optString("accountId").trim()
+            val eventUser = event.optString("userId").trim()
+            if (eventAccount != accountIdForBan && eventUser != userId && eventUser != accountIdForBan) return@Listener
+            Handler(Looper.getMainLooper()).post {
+                val reason = event.optString("reason").ifBlank { "Your account has been banned." }
+                authPrefs.edit()
+                    .putString("banReason", "Your account has been banned" + if (reason.isNotBlank()) ": " + reason else ".")
+                    .remove("uid")
+                    .remove("idToken")
+                    .apply()
+                FirebaseAuth.getInstance().signOut()
+                onLogout()
+            }
+        }
+        banSocket.on("banned_logout", banListener)
+        banSocket.connect()
+        onDispose {
+            banSocket.off("banned_logout", banListener)
+            banSocket.disconnect()
+            banSocket.close()
+        }
+    }
     LaunchedEffect(userId) {
         val accountId = authPrefs.getString("accountId", "").orEmpty().ifBlank { userId }
         val pendingInviteRef = authPrefs.getString("pendingInviteRef", "").orEmpty()
