@@ -26,7 +26,14 @@ export default function DiscoverPostsTab() {
           id: String(post.id),
           authorId: String(post.authorId || ''),
           authorName: String(post.authorName || ''),
-          images: Array.isArray(post.images) ? post.images.filter((url: unknown) => typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) : [],
+          images: Array.isArray(post.images)
+            ? post.images.filter((url: unknown) =>
+                typeof url === 'string' &&
+                (url.startsWith('https://') ||
+                  url.startsWith('http://') ||
+                  /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
+              )
+            : [],
           text: String(post.text || ''),
           createdAt: Number(post.createdAt || 0),
         });
