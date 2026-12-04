@@ -278,6 +278,7 @@ fun HomeScreen(
     // Homepage room cards are driven only by the server's live Socket.IO presence.
     // A full server snapshot is sent immediately after register and refreshed on every
     // room join/leave/disconnect; never infer online members from Room DB or cache.
+    val registerScope = rememberCoroutineScope()
     LaunchedEffect(selectedTab, mine, checkInUserId) {
         if (selectedTab != HurryTab.HOME || mine || checkInUserId.isBlank()) {
             NativeRoomMemoryCache.liveRoomCounts = emptyMap()
@@ -287,10 +288,14 @@ fun HomeScreen(
         val socket = runCatching { IO.socket(SocketIOConfig.BASE_URL) }.getOrNull()
             ?: return@LaunchedEffect
         val onConnect = io.socket.emitter.Emitter.Listener {
-            socket.emit("register", JSONObject()
-                .put("userId", authPrefs.getString("uid", checkInUserId).orEmpty().ifBlank { checkInUserId })
-                .put("accountId", accountId)
-                .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+            registerScope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                socket.emit("register", JSONObject()
+                    .put("userId", authPrefs.getString("uid", checkInUserId).orEmpty().ifBlank { checkInUserId })
+                    .put("accountId", accountId)
+                    .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
         }
         val onPresence = io.socket.emitter.Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@Listener

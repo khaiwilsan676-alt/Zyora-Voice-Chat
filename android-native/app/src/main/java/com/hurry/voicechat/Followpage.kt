@@ -353,7 +353,14 @@ fun VisitorsPage(onBack:()->Unit, onOpenProfile:(RoomUser)->Unit = {}, onOpenCha
             }
         }
         live.on("profile_visitor_updated",listener)
-        live.on(Socket.EVENT_CONNECT) { live.emit("register",JSONObject().put("userId",prefs.getString("uid", "").orEmpty().ifBlank { myId }).put("accountId",myId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")) }
+        live.on(Socket.EVENT_CONNECT) {
+            scope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                live.emit("register", JSONObject().put("userId", prefs.getString("uid", "").orEmpty().ifBlank { myId })
+                    .put("accountId", myId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
+        }
         live.connect()
         onDispose { live.off("profile_visitor_updated",listener); live.disconnect(); live.close() }
     }
