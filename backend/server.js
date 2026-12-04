@@ -4878,7 +4878,8 @@ app.post("/api/bans", async (req, res) => {
     // clearing Firebase + local auth state, so logout does not wait for polling.
     const banEvent = {
       accountId, userId: ban.userId, type: ban.type,
-      timeOption: ban.timeOption, reason: ban.description
+      timeOption: ban.timeOption, reason: ban.description,
+      deviceId: ban.deviceId
     };
     io.to("user:" + accountId).emit("banned_logout", banEvent);
     if (ban.userId && ban.userId !== accountId) {
