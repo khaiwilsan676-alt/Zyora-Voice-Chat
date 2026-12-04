@@ -7,7 +7,7 @@ type DiscoverPost = {
   id: string;
   authorId?: string;
   authorName?: string;
-  medal?: string;
+  images?: string[];
   text?: string;
   createdAt?: number;
 };
@@ -26,7 +26,7 @@ export default function DiscoverPostsTab() {
           id: String(post.id),
           authorId: String(post.authorId || ''),
           authorName: String(post.authorName || ''),
-          medal: String(post.medal || post.authorMedal || ''),
+          images: Array.isArray(post.images) ? post.images.filter((url: unknown) => typeof url === 'string' && /^https?:\\/\\//.test(url)) : [],
           text: String(post.text || ''),
           createdAt: Number(post.createdAt || 0),
         });
@@ -76,7 +76,7 @@ export default function DiscoverPostsTab() {
             <thead className="bg-slate-50 text-xs uppercase text-slate-600">
               <tr>
                 <th className="px-4 py-3 font-semibold">ID</th>
-                <th className="px-4 py-3 font-semibold">Medal</th>
+                <th className="px-4 py-3 font-semibold">Media</th>
                 <th className="px-4 py-3 font-semibold">Text</th>
                 <th className="px-4 py-3 font-semibold">Time</th>
               </tr>
@@ -85,7 +85,17 @@ export default function DiscoverPostsTab() {
               {posts.map((post) => (
                 <tr key={post.id} className="align-top">
                   <td className="px-4 py-3 font-medium text-slate-700">{post.authorId || post.id}</td>
-                  <td className="px-4 py-3 text-slate-600">{post.medal || '—'}</td>
+                  <td className="px-4 py-3">
+                    {post.images?.length ? (
+                      <div className="flex max-w-[280px] flex-wrap gap-2">
+                        {post.images.map((src, index) => (
+                          <a key={src + index} href={src} target="_blank" rel="noreferrer" title="Open Discover media">
+                            <img src={src} alt="Discover post media" loading="lazy" className="h-16 w-16 rounded-lg border border-slate-200 object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    ) : <span className="text-slate-400">—</span>}
+                  </td>
                   <td className="max-w-[420px] whitespace-pre-wrap break-words px-4 py-3 text-slate-700">{post.text || '—'}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-500">{formatTime(post.createdAt)}</td>
                 </tr>
