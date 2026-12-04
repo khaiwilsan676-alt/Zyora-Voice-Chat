@@ -139,9 +139,9 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     }
     val account = assignedSpecialId ?: savedAccount.ifBlank { nativeMeAccountNumber(uid) }
     val visitorUserId = prefs.getString("accountId", "").orEmpty().ifBlank { uid }
-    var sellerCenterActive by remember(uid, cachedProfile) {
-        mutableStateOf(cachedProfile?.optBoolean("coinSellerTag", false) == true || cachedProfile?.optBoolean("coinSeller", false) == true || cachedProfile?.optBoolean("sellerTag", false) == true)
-    }
+    // Keep the seller flag stable while the rest of the profile refreshes.
+    // Its authoritative value is loaded by the lightweight seller-status endpoint.
+    var sellerCenterActive by remember(uid) { mutableStateOf(false) }
     val initialFollowSnapshot = remember(visitorUserId) { SocialFollowApi.cachedSnapshot(context, visitorUserId) }
     // Visitor totals are hydrated from the local cache asynchronously below.
     var visitorCount by remember(visitorUserId, uid) { mutableIntStateOf(0) }
@@ -308,6 +308,15 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
     val phone = prefs.getString("phone", "") ?: ""
     val displayPhoto = photo
     var profileCountry by remember(uid, cachedProfile) { mutableStateOf(sequenceOf(cachedProfile?.optString("countryName", ""), cachedProfile?.optString("country", ""), cachedProfile?.optString("countryCode", "")).map { it?.trim().orEmpty() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()) }
+    // Do not wait for the full profile endpoint (which also aggregates gift history)
+    // to decide whether the Seller Center row belongs below Bag.
+    LaunchedEffect(uid, savedAccount) {
+        if (uid.isBlank()) return@LaunchedEffect
+        ProfilePersistence.loadSellerCenterStatus(uid, savedAccount)?.let { active ->
+            sellerCenterActive = active
+        }
+    }
+
     LaunchedEffect(uid, account) {
         if (uid.isBlank()) return@LaunchedEffect
         val profileDb = NativeIndexDatabase(context)
@@ -324,7 +333,6 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
             if (account.isNotBlank() && account != uid) profileDb.saveProfileIfChanged(account, profile)
         }
         cachedProfile = profile
-        sellerCenterActive = profile.optBoolean("coinSellerTag", false) || profile.optBoolean("coinSeller", false) || profile.optBoolean("sellerTag", false)
         sequenceOf("country", "countryName", "countryCode", "country_code", "nationality", "location").map { profile.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" }?.let { profileCountry = it }
         profile.optString("name").takeIf { it.isNotBlank() && it != "null" && it.lowercase() !in listOf("guest", "user", "undefined") && it != name }?.let { name = it }
         sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture")
