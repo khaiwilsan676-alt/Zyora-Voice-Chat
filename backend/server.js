@@ -143,28 +143,11 @@ function publicDiscoverPost(post) {
     comments: post.comments.slice(-500)
   };
 }
-app.get("/api/discover-image/:postId/:index", async (req, res) => {
-  const postId = String(req.params.postId || "");
+app.get("/api/discover-image/:postId/:index", (req, res) => {
+  const post = liveDiscoverPosts.get(String(req.params.postId || ""));
   const index = Number(req.params.index);
-  if (!Number.isInteger(index) || index < 0 || index > 3) return res.status(404).end();
-
-  let post = liveDiscoverPosts.get(postId);
-  let raw = post?.imagesBase64?.[index];
-  if (!raw) {
-    try {
-      const mongo = await connectMediaMongo();
-      const stored = await mongo.collection("discoverPosts").findOne(
-        { _id: postId },
-        { projection: { imagesBase64: 1 } }
-      );
-      raw = stored?.imagesBase64?.[index];
-    } catch (error) {
-      console.error("Discover image storage read failed:", error.message);
-      return res.status(503).end();
-    }
-  }
-
-  if (!raw) return res.status(404).end();
+  const raw = post?.imagesBase64?.[index];
+  if (!raw || !Number.isInteger(index)) return res.status(404).end();
   const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
   if (!match) return res.status(404).end();
   res.setHeader("Content-Type", `image/${match[1]}`);
@@ -2698,44 +2681,15 @@ app.get("/", (_req, res) => {
 });
 
 io.on("connection", (socket) => {
-  socket.on("discover_posts_request", async (_payload = {}, acknowledge) => {
+  socket.on("discover_posts_request", (_payload = {}, acknowledge) => {
     pruneExpiredDiscoverPosts();
-    try {
-      const mongo = await connectMediaMongo();
-      const cutoff = Date.now() - DISCOVER_POST_TTL_MS;
-      const storedPosts = await mongo.collection("discoverPosts")
-        .find({ createdAt: { $gte: cutoff } })
-        .sort({ createdAt: -1 })
-        .limit(MAX_DISCOVER_POSTS)
-        .toArray();
-
-      for (const stored of storedPosts.reverse()) {
-        const id = String(stored._id || stored.id || "");
-        if (!id) continue;
-        const post = {
-          ...stored,
-          id,
-          likedBy: new Set(Array.isArray(stored.likedBy) ? stored.likedBy : []),
-          comments: Array.isArray(stored.comments) ? stored.comments : []
-        };
-        liveDiscoverPosts.delete(id);
-        liveDiscoverPosts.set(id, post);
-      }
-      pruneExpiredDiscoverPosts();
-      const posts = [...liveDiscoverPosts.values()]
-        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-        .map(publicDiscoverPost);
-      if (typeof acknowledge === "function") acknowledge({ ok: true, posts });
-    } catch (error) {
-      console.error("Discover posts storage read failed:", error.message);
-      const posts = [...liveDiscoverPosts.values()]
-        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-        .map(publicDiscoverPost);
-      if (typeof acknowledge === "function") acknowledge({ ok: posts.length > 0, posts, error: "Discover storage temporarily unavailable." });
-    }
+    const posts = [...liveDiscoverPosts.values()]
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .map(publicDiscoverPost);
+    if (typeof acknowledge === "function") acknowledge({ ok: true, posts });
   });
 
-  socket.on("discover_post_publish", async (payload = {}, acknowledge) => {
+  socket.on("discover_post_publish", (payload = {}, acknowledge) => {
     pruneExpiredDiscoverPosts();
     const ack = (value) => { if (typeof acknowledge === "function") acknowledge(value); };
     const id = String(payload.id || "").trim().slice(0, 100);
@@ -2770,28 +2724,6 @@ io.on("connection", (socket) => {
       liveDiscoverPosts.delete(liveDiscoverPosts.keys().next().value);
     }
     const result = publicDiscoverPost(post);
-    try {
-      const mongo = await connectMediaMongo();
-      await mongo.collection("discoverPosts").replaceOne(
-        { _id: id },
-        { ...post, _id: id, likedBy: [...post.likedBy] },
-        { upsert: true }
-      );
-      const cutoff = Date.now() - DISCOVER_POST_TTL_MS;
-      await mongo.collection("discoverPosts").deleteMany({ createdAt: { $lt: cutoff } });
-      const excess = await mongo.collection("discoverPosts")
-        .find({}, { projection: { _id: 1 } })
-        .sort({ createdAt: -1 })
-        .skip(MAX_DISCOVER_POSTS)
-        .toArray();
-      if (excess.length) {
-        await mongo.collection("discoverPosts").deleteMany({ _id: { $in: excess.map((item) => item._id) } });
-      }
-    } catch (error) {
-      console.error("Discover post storage write failed:", error.message);
-      ack({ ok: false, error: "Discover media storage unavailable. Please try again." });
-      return;
-    }
     io.emit("discover_post_created", result);
     ack({ ok: true, post: result });
   });
