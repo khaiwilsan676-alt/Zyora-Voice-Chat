@@ -1716,6 +1716,44 @@ fun StorePage(onBack: () -> Unit = {}, initialView: String = "store", userId: St
     var purchaseMessage by remember { mutableStateOf<String?>(null) }
     val storeScope = rememberCoroutineScope()
     var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // Hydrate the last server-confirmed inventory snapshot immediately. The
+    // network refresh below remains authoritative and replaces this snapshot;
+    // this prevents Bag from falsely showing "No data" while Render is waking
+    // up or when a temporary inventory request fails.
+    LaunchedEffect(storeInventoryUserId) {
+        if (storeInventoryUserId.isBlank()) return@LaunchedEffect
+        val cached = readNativeStoreInventoryCache(appContext, storeInventoryUserId)
+        val now = System.currentTimeMillis()
+        val activeItems = JSONArray()
+        val cachedOwned = mutableListOf<String>()
+        val cachedEquipped = mutableListOf<String>()
+        val cachedExpiries = mutableMapOf<String, Long>()
+        for (index in 0 until cached.length()) {
+            val item = cached.optJSONObject(index) ?: continue
+            val id = item.optString("itemId")
+            val expiry = item.optLong("expiresAt")
+            if (id.isBlank() || (expiry > 0L && expiry <= now) || item.optString("status", "active") == "pending") continue
+            activeItems.put(JSONObject(item.toString()))
+            cachedOwned.add(id)
+            if (expiry > 0L) cachedExpiries[id] = expiry
+            if (item.optBoolean("equipped")) cachedEquipped.add(id)
+        }
+        serverInventory = activeItems
+        ownedIds.clear()
+        ownedIds.addAll(cachedOwned)
+        equippedIds.clear()
+        equippedIds.addAll(cachedEquipped)
+        expiryById.clear()
+        expiryById.putAll(cachedExpiries)
+        if (currentView == "bag" && activeItems.length() > 0) {
+            val newestTab = (0 until activeItems.length())
+                .mapNotNull { activeItems.optJSONObject(it) }
+                .maxByOrNull { it.optLong("purchasedAt", 0L) }
+                ?.optString("tab").orEmpty()
+            if (nativeStoreTabs.any { it.id == newestTab }) activeTab = newestTab
+        }
+    }
     LaunchedEffect(sendItem, searchQuery) {
         giftSearchUsers.clear()
         giftSelectedUser = null
