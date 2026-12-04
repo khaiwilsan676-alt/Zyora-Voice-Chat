@@ -450,6 +450,54 @@ function clearUserSeatGracefully(roomId, userId, delayMs = 5000, socketId = null
 }
 
 
+function roomLevelFromProfile(profile, fallback = 1) {
+  const readExp = (value) => {
+    if (!value || typeof value !== "object") return null;
+    for (const key of ["levelExp", "exp"]) {
+      const amount = Number(value[key]);
+      if (Number.isFinite(amount) && amount >= 0 && value[key] !== null && value[key] !== "") return amount;
+    }
+    for (const key of ["profile", "userData", "stats"]) {
+      const nested = readExp(value[key]);
+      if (nested !== null) return nested;
+    }
+    return null;
+  };
+  const totalExp = readExp(profile);
+  if (totalExp === null) {
+    const legacy = Number(profile?.level);
+    return Number.isFinite(legacy) && legacy >= 1 ? Math.min(100, Math.floor(legacy)) : Math.min(100, Math.max(1, Number(fallback) || 1));
+  }
+  const requiredAtLevel = (level) => {
+    if (level === 1) return 20000;
+    if (level === 2) return 50000;
+    if (level === 3) return 80000;
+    if (level === 4) return 120000;
+    if (level === 5) return 200000;
+    if (level === 6) return 260000;
+    if (level === 7) return 320000;
+    if (level === 8) return 400000;
+    if (level === 9) return 520000;
+    if (level === 10) return 650000;
+    if (level <= 20) return 30000000;
+    if (level <= 30) return 80000000;
+    if (level <= 40) return 200000000;
+    if (level <= 50) return 800000000;
+    if (level <= 60) return 1500000000;
+    if (level <= 70) return 3000000000;
+    if (level <= 80) return 10000000000;
+    if (level <= 90) return 500000000000;
+    return 1500000000000;
+  };
+  let remaining = totalExp;
+  let level = 1;
+  while (level < 100 && remaining >= requiredAtLevel(level)) {
+    remaining -= requiredAtLevel(level);
+    level += 1;
+  }
+  return level;
+}
+
 function getRoomUsers(roomId) {
   const users = roomUsers.get(String(roomId));
   if (!users) return [];
@@ -460,6 +508,7 @@ function getRoomUsers(roomId) {
     name: data?.name || "User",
     image: data?.image || "/default-avatar.png",
     email: data?.email || "",
+    level: roomLevelFromProfile(data?.profile, data?.level || 1),
   }));
 }
 
@@ -484,6 +533,8 @@ function addUserToRoom(roomId, userId, userData = {}) {
       existing.image ||
       "/default-avatar.png";
     existing.email = userData.email || existing.email || "";
+    if (userData.level) existing.level = Math.min(100, Math.max(1, Number(userData.level) || 1));
+    if (userData.profile) existing.profile = userData.profile;
     if (userData.accountId) existing.accountId = String(userData.accountId);
     if (userData.userId) existing.userId = String(userData.userId);
   } else {
@@ -494,6 +545,8 @@ function addUserToRoom(roomId, userId, userData = {}) {
       name: userData.name || "User",
       image: userData.image || "/default-avatar.png",
       email: userData.email || "",
+      level: Math.min(100, Math.max(1, Number(userData.level) || 1)),
+      profile: userData.profile || null,
     });
   }
 }
@@ -3310,6 +3363,8 @@ io.on("connection", (socket) => {
       // after an official account has changed its nickname.
       let roomProfileName = String(name || "").trim();
       let roomProfileImage = String(dp || "").trim();
+    let roomProfileLevel = 1;
+    let roomProfileData = null;
       if (db) {
         try {
           const users = db.collection("users");
@@ -3326,6 +3381,8 @@ io.on("connection", (socket) => {
           ];
           const profile = await users.findOne({ $or: profileConditions });
           if (profile) {
+            roomProfileData = profile;
+            roomProfileLevel = roomLevelFromProfile(profile, 1);
             const savedName = [
               profile.name, profile.displayName, profile.userName, profile.nickname,
               profile.profile?.name, profile.profile?.displayName,
@@ -3435,6 +3492,8 @@ io.on("connection", (socket) => {
           email: email || "",
           userId: userId ? String(userId) : accId,
           accountId: accId,
+          level: roomProfileLevel,
+          profile: roomProfileData,
         });
 
         const users = getRoomUsers(room);
@@ -3569,6 +3628,7 @@ io.on("connection", (socket) => {
           senderName: roomProfileName,
           senderAvatar: roomProfileImage,
           senderImage: roomProfileImage,
+          senderLevel: roomProfileLevel,
           text: "Enter the Room",
           type: "join",
           createdAt: entryTimestamp,
