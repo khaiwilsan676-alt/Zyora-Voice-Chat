@@ -60,7 +60,7 @@ function HelpBadge({ title }: { title: string }) {
   );
 }
 
-export default function ManageRooms() {
+export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: string }) {
   const [rooms, setRooms] = useState<RoomRecord[]>(() => roomsCache?.rooms || []);
   const [searchQuery, setSearchQuery] = useState('');
   const [stateFilter, setStateFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -143,7 +143,7 @@ export default function ManageRooms() {
       if (editValues.password.trim()) payload.roomPassword = editValues.password.trim();
       const response = await fetch(`${ROOM_API_BASE}/api/rooms`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         body: JSON.stringify(payload)
       });
       const data = await response.json().catch(() => ({}));
@@ -167,7 +167,7 @@ export default function ManageRooms() {
     const loadRooms = async () => {
       try {
         const [response, usersResponse] = await Promise.all([
-          fetch(`${ROOM_API_BASE}/api/rooms?ownerPanel=true`, { cache: 'no-store', headers: { Accept: 'application/json' } }),
+          fetch(`${ROOM_API_BASE}/api/rooms?ownerPanel=true`, { cache: 'no-store', headers: { Accept: 'application/json', Authorization: `Bearer ${ownerSessionToken}` } }),
           fetch(apiUrl('/api/users'), { cache: 'no-store', headers: { Accept: 'application/json' } }).catch(() => null)
         ]);
         if (!response.ok) throw new Error(`Rooms API failed: ${response.status}`);
