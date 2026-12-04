@@ -10,6 +10,7 @@ import {
 } from '@/components/owner/ownerShared';
 
 type MasterWalletTabProps = {
+  ownerSessionToken: string;
   masterWalletHistory: any[];
   setMasterWalletHistory: React.Dispatch<React.SetStateAction<any[]>>;
 };
@@ -29,6 +30,7 @@ function formatCompactNumber(value: number): string {
 }
 
 export default function MasterWalletTab({
+  ownerSessionToken,
   masterWalletHistory,
   setMasterWalletHistory,
 }: MasterWalletTabProps) {
@@ -350,7 +352,11 @@ export default function MasterWalletTab({
                 const transferId = `master_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
                 const response = await fetch(apiUrl('/api/seller/transfer'), {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    Authorization: `Bearer ${ownerSessionToken}`,
+                  },
                   body: JSON.stringify({
                     transferId,
                     recipientAccountId: masterWalletSelectedUser.accountId,
