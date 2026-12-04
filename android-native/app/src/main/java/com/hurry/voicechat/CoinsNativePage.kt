@@ -65,7 +65,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-private const val RAW_WALLET = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+private const val RAW_WALLET = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
 // Real App Logos
 private const val GPAY_LOGO = RAW_WALLET + "IMG_20261030_135231.jpg"
