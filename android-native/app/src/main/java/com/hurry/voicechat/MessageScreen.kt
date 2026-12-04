@@ -390,6 +390,7 @@ fun PrivateMessageInboxSync() {
         .ifBlank { userPrefs.getString("accountId", userPrefs.getString("userId", authUid)).orEmpty() }
         .ifBlank { authUid }
     val indexDb = remember { NativeIndexDatabase(context) }
+    val registerScope = rememberCoroutineScope()
     DisposableEffect(authUid, accountId) {
         if (authUid.isBlank() || accountId.isBlank()) return@DisposableEffect onDispose { }
         val options = IO.Options().apply { transports = arrayOf("websocket"); reconnection = true; reconnectionAttempts = Int.MAX_VALUE }
@@ -509,7 +510,14 @@ fun PrivateMessageInboxSync() {
         socket.on("private_message", incoming)
         socket.on("private_message_sent", sent)
         socket.on("zyora_system_message", levelRewardMessage)
-        socket.on(Socket.EVENT_CONNECT) { socket.emit("register", JSONObject().put("userId", authUid).put("accountId", accountId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")) }
+        socket.on(Socket.EVENT_CONNECT) {
+            registerScope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                socket.emit("register", JSONObject().put("userId", authUid).put("accountId", accountId)
+                    .put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
+        }
         socket.connect()
         onDispose {
             socket.off("private_message", incoming); socket.off("private_message_sent", sent); socket.off("zyora_system_message", levelRewardMessage)
