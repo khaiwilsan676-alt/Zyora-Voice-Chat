@@ -3351,7 +3351,7 @@ io.on("connection", (socket) => {
 
   socket.on(
     "room_join",
-    async ({ roomId, userId, accountId, name, dp, email, roomOwnerId, suppressEntry } = {}) => {
+    async ({ roomId, userId, accountId, name, dp, email, roomOwnerId, level: clientLevel, suppressEntry } = {}) => {
       if (!roomId || (!userId && !accountId)) return;
 
       const room = String(roomId);
@@ -3363,7 +3363,7 @@ io.on("connection", (socket) => {
       // after an official account has changed its nickname.
       let roomProfileName = String(name || "").trim();
       let roomProfileImage = String(dp || "").trim();
-    let roomProfileLevel = 1;
+    let roomProfileLevel = Math.min(100, Math.max(1, Number(clientLevel) || 1));
     let roomProfileData = null;
       if (db) {
         try {
@@ -3382,7 +3382,7 @@ io.on("connection", (socket) => {
           const profile = await users.findOne({ $or: profileConditions });
           if (profile) {
             roomProfileData = profile;
-            roomProfileLevel = roomLevelFromProfile(profile, 1);
+            roomProfileLevel = roomLevelFromProfile(profile, clientLevel);
             const savedName = [
               profile.name, profile.displayName, profile.userName, profile.nickname,
               profile.profile?.name, profile.profile?.displayName,
