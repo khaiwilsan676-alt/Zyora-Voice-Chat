@@ -95,7 +95,7 @@ private val StoreBlue = Color(0xFF1D4ED8)
 private val StoreBg = Color(0xFFF5F6F8)
 private val StoreCyan = Color(0xFF00B4D8)
 private val CardGrey = Color(0xFF242424) // Halka grey for cards
-private const val StoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+private const val StoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val ZyoraStoreAssetBase = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 internal val nativeAvatarFrameRefreshVersions = mutableStateMapOf<String, Long>()
 internal val nativeVoiceWaveRefreshVersions = mutableStateMapOf<String, Long>()
@@ -1592,7 +1592,7 @@ fun NativeOwnedMedalShowcase(userId: String, onDataLoaded: ((Boolean) -> Unit)? 
                             AsyncImage(model = imageUrl, contentDescription = owned.optString("name"), modifier = Modifier.fillMaxWidth().height(92.dp), contentScale = ContentScale.Fit)
                             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 repeat(owned.optInt("stars", 1).coerceIn(1, 5)) {
-                                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_0000000004e881fa84e61b8616f8eaf8.png", contentDescription = "Star", modifier = Modifier.size(12.dp))
+                                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000004e881fa84e61b8616f8eaf8.png", contentDescription = "Star", modifier = Modifier.size(12.dp))
                                 }
                             }
                             val remaining = ((owned.optLong("expiresAt") - clock).coerceAtLeast(0L) / 1000L)
