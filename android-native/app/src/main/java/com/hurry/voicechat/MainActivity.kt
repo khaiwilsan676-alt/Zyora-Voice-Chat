@@ -781,12 +781,14 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                                         .put("roomAdmin", it.accountId)
                                                         .put("message", it.name + "'s Room Notice")
                                                         .put("theme", "default")
+                                                    val idToken = ProfilePersistence.firebaseIdToken() ?: error("Please sign in again.")
                                                     val connection = (URL("https://zyora-server-emo9.onrender.com/api/rooms").openConnection() as HttpURLConnection).apply {
                                                         requestMethod = "PUT"
                                                         connectTimeout = 10000
                                                         readTimeout = 10000
                                                         doOutput = true
                                                         setRequestProperty("Content-Type", "application/json")
+                                                        setRequestProperty("Authorization", "Bearer $idToken")
                                                     }
                                                     connection.outputStream.use { output -> output.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                                                     runCatching { connection.inputStream.close() }
