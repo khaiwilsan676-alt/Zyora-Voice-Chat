@@ -1280,11 +1280,11 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
     reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
    }) }.getOrNull()
   }
-  val gameSocket = remember {
-   runCatching { IO.socket(SocketIOConfig.GAME_URL, IO.Options().apply {
-    transports = arrayOf("websocket"); reconnection = true
-    reconnectionAttempts = Int.MAX_VALUE; reconnectionDelay = 1000; reconnectionDelayMax = 5000
-   }) }.getOrNull()
+  var gameSocket by remember { mutableStateOf<Socket?>(null) }
+  LaunchedEffect(Unit) {
+   gameSocket?.disconnect()
+   gameSocket?.close()
+   gameSocket = SocketIOConfig.createAuthenticatedGameSocket()
   }
   DisposableEffect(walletSocket, walletAccountId, walletAccountNumber) {
    val registerWallet = { if (walletAccountId.isNotBlank()) walletSocket?.emit(
