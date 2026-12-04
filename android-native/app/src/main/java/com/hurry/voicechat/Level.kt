@@ -560,7 +560,8 @@ fun Level(onBack: () -> Unit = {}) {
                     if (canonicalPhoto != null) profilePhoto = canonicalPhoto
                     profileExp = zyoraLevelExp(profile)
                     context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE).edit()
-                        .putInt("level", zyoraLevelProgress(profileExp).level).apply()
+                        .putInt("level", zyoraLevelProgress(profileExp).level)
+                        .putLong("levelExp", profileExp).apply()
                 }
                 delay(10_000)
             }
