@@ -292,6 +292,7 @@ fun DiscoverPage(
                 if (!response.optBoolean("ok", false)) return@Ack
                 val array = response.optJSONArray("posts") ?: JSONArray()
                 mainHandler.post {
+                    DiscoverPostStore.posts.clear()
                     for (i in 0 until array.length()) {
                         val item = array.optJSONObject(i) ?: continue
                         runCatching { DiscoverPostStore.upsert(DiscoverPostStore.fromJson(item, currentUserId, context)) }
@@ -391,9 +392,12 @@ fun DiscoverPage(
                                 )
                                 DiscoverPostStore.posts[idx] = updated
                                 DiscoverPostStore.save(context)
-                                discoverSocket?.emit("discover_post_like", JSONObject()
-                                    .put("postId", current.id).put("userId", currentUserId)
-                                    .put("liked", nextLiked))
+                                scope.launch {
+                                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                                    discoverSocket?.emit("discover_post_like", JSONObject()
+                                        .put("postId", current.id).put("userId", currentUserId)
+                                        .put("liked", nextLiked).put("idToken", idToken))
+                                }
                             }
                         },
                         onOpenComments = {
@@ -432,10 +436,12 @@ fun DiscoverPage(
                     DiscoverPostStore.upsert(localPost)
                     DiscoverPostStore.save(context)
                     scope.launch {
+                        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
                         val encodedImages = withContext(Dispatchers.IO) {
                             imagePaths.mapNotNull { discoverEncodeImage(it) }.take(4)
                         }
                         val payload = JSONObject().put("id", postId).put("authorId", currentUserId)
+                            .put("idToken", idToken)
                             .put("authorName", currentUserName).put("authorAvatar", currentUserAvatar)
                             .put("authorGender", currentUserGender).put("text", postText)
                             .put("createdAt", createdAt).put("imagesBase64", JSONArray(encodedImages))
@@ -534,11 +540,13 @@ fun DiscoverPage(
                             comments = current.comments + newComment
                         )
                         DiscoverPostStore.save(context)
-                        discoverSocket?.emit("discover_post_comment", JSONObject()
-                            .put("postId", current.id).put("id", newComment.id)
-                            .put("authorId", currentUserId).put("authorName", currentUserName)
-                            .put("authorAvatar", currentUserAvatar).put("text", commentText)
-                            .put("createdAt", newComment.createdAt))
+                        scope.launch {
+                            val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                            discoverSocket?.emit("discover_post_comment", JSONObject()
+                                .put("postId", current.id).put("id", newComment.id)
+                                .put("authorId", currentUserId).put("idToken", idToken)
+                                .put("text", commentText))
+                        }
                     }
                 }
             )
