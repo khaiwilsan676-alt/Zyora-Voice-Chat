@@ -1087,7 +1087,7 @@ fun NativeChatScreen(
                         }
                         val messageId = "${currentAccountId}_${java.util.UUID.randomUUID()}"
                         val hostedImageUrl = withContext(Dispatchers.IO) {
-                            uploadChatImage(context, uri, messageId, "private-chat-image")
+                            uploadChatImage(context, uri, currentAccountId, messageId, "private-chat-image")
                         }
                         if (hostedImageUrl.isNullOrBlank()) {
                             android.widget.Toast.makeText(context, "Image upload failed. Choose an image under 5 MB.", android.widget.Toast.LENGTH_LONG).show()
