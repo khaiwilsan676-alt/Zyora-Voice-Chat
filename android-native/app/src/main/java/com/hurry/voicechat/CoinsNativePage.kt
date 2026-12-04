@@ -165,10 +165,8 @@ private suspend fun recordTransaction(context: Context, userId: String, title: S
 
 private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
-        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val encoded = URLEncoder.encode(userId, "UTF-8")
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/lucky-bag/wallet/$encoded").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("Authorization", "Bearer $idToken")
             connectTimeout = 12000
             readTimeout = 12000
             setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -183,9 +181,7 @@ private suspend fun fetchCanonicalWallet(userId: String): JSONObject? = withCont
 
 private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
-        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/wallet/demo-recharge").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("Authorization", "Bearer $idToken")
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
@@ -204,9 +200,7 @@ private suspend fun rechargeCanonicalWallet(userId: String, price: Int): JSONObj
 
 private suspend fun exchangeCanonicalWallet(userId: String, diamonds: Long): JSONObject? = withContext(Dispatchers.IO) {
     runCatching {
-        val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@runCatching null
         val connection = (URL("https://zyora-server-emo9.onrender.com/api/wallet/exchange").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("Authorization", "Bearer $idToken")
             requestMethod = "POST"
             connectTimeout = 12000
             readTimeout = 12000
@@ -1659,51 +1653,63 @@ private fun PillTab(t: String, selected: Boolean, m: Modifier, onClick: () -> Un
 
 @Composable
 private fun Pack(c: String, p: String, m: Modifier, onClick: () -> Unit) {
-    Box(
+    val priceText = if (p.trimStart().startsWith("₹")) p else "₹$p"
+    var coinFontSize by remember(c) { mutableStateOf(if (c.length >= 9) 19.sp else 20.sp) }
+    var priceFontSize by remember(priceText) { mutableStateOf(17.sp) }
+
+    Column(
         m.fillMaxWidth()
             .height(82.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White)
             .clickable { onClick() }
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.Center
+        // 1st Line: Image + Value (Single line guaranteed on all Android screens)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 1st Line: Image + Value
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                AsyncImage(
-                    RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png",
-                    null,
-                    Modifier.size(26.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Text(
-                    text = c,
-                    fontSize = if (c.length >= 9) 19.sp else 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF111827),
-                    lineHeight = 22.sp,
-                    maxLines = 1
-                )
-            }
-
-            // 2nd Line: Amount (Coins Image ke niche)
+            AsyncImage(
+                RAW_WALLET + "file_00000000e56882119c217d508b6733dc.png",
+                null,
+                Modifier.size(26.dp),
+                contentScale = ContentScale.Fit
+            )
             Text(
-                text = if (p.trimStart().startsWith("₹")) p else "₹$p",
-                modifier = Modifier.padding(top = 5.dp),
-                fontSize = 16.sp,
-                color = Color(0xFF4B5563),
-                fontWeight = FontWeight.Medium,
-                lineHeight = 18.sp,
-                maxLines = 1
+                text = c,
+                fontSize = coinFontSize,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF111827),
+                lineHeight = (coinFontSize.value + 2f).sp,
+                maxLines = 1,
+                softWrap = false,
+                onTextLayout = { result ->
+                    if (result.hasVisualOverflow && coinFontSize.value > 11f) {
+                        coinFontSize = (coinFontSize.value - 0.5f).sp
+                    }
+                }
             )
         }
+
+        // 2nd Line: Amount (Original centered position, slightly larger, single line guaranteed)
+        Text(
+            text = priceText,
+            modifier = Modifier.padding(top = 4.dp),
+            fontSize = priceFontSize,
+            color = Color(0xFF4B5563),
+            fontWeight = FontWeight.Medium,
+            lineHeight = (priceFontSize.value + 2f).sp,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { result ->
+                if (result.hasVisualOverflow && priceFontSize.value > 10f) {
+                    priceFontSize = (priceFontSize.value - 0.5f).sp
+                }
+            }
+        )
     }
 }
 
