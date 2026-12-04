@@ -12,46 +12,136 @@ type DiscoverPost = {
   createdAt?: number;
 };
 
+const DB_NAME = 'zyora-owner-discover';
+const STORE_NAME = 'posts';
+const MAX_POSTS = 20;
+const POST_TTL_MS = 24 * 60 * 60 * 1000;
+
+function openDiscoverDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function readLocalPosts(): Promise<DiscoverPost[]> {
+  const db = await openDiscoverDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
+    request.onsuccess = () => {
+      const cutoff = Date.now() - POST_TTL_MS;
+      resolve((request.result as DiscoverPost[])
+        .filter((post) => Number(post.createdAt || 0) >= cutoff)
+        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+        .slice(0, MAX_POSTS));
+      db.close();
+    };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+async function saveLocalPosts(posts: DiscoverPost[]) {
+  const db = await openDiscoverDb();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const cutoff = Date.now() - POST_TTL_MS;
+    const sorted = posts.filter((post) => Number(post.createdAt || 0) >= cutoff)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .slice(0, MAX_POSTS);
+    store.clear();
+    sorted.forEach((post) => store.put(post));
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+}
+
+async function cacheImageLocally(src: string): Promise<string> {
+  if (!/^https?:\\/\\//i.test(src)) return src;
+  try {
+    const response = await fetch(src, { mode: 'cors', cache: 'force-cache' });
+    if (!response.ok) return src;
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) return src;
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : src);
+      reader.onerror = () => resolve(src);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return src;
+  }
+}
+
 export default function DiscoverPostsTab() {
   const [posts, setPosts] = useState<DiscoverPost[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const mergePosts = useCallback((incoming: any[]) => {
+  const mergePosts = useCallback(async (incoming: any[]) => {
+    const cached = new Map<string, DiscoverPost>();
     setPosts((current) => {
-      const byId = new Map<string, DiscoverPost>();
-      current.forEach((post) => byId.set(String(post.id), post));
-      incoming.forEach((post) => {
-        if (!post?.id) return;
-        byId.set(String(post.id), {
-          id: String(post.id),
+      current.forEach((post) => cached.set(String(post.id), post));
+      return current;
+    });
+
+    const normalized: DiscoverPost[] = await Promise.all(incoming
+      .filter((post) => post?.id)
+      .map(async (post) => {
+        const id = String(post.id);
+        const old = cached.get(id);
+        const rawImages = Array.isArray(post.images) ? post.images.filter((url: unknown) =>
+          typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://') ||
+            /^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
+        ) : [];
+        const images = await Promise.all(rawImages.map(async (src: string, index: number) => {
+          const oldImage = old?.images?.[index];
+          if (oldImage?.startsWith('data:image/')) return oldImage;
+          return cacheImageLocally(src);
+        }));
+        return {
+          id,
           authorId: String(post.authorId || ''),
           authorName: String(post.authorName || ''),
-          images: Array.isArray(post.images)
-            ? post.images.filter((url: unknown) =>
-                typeof url === 'string' &&
-                (url.startsWith('https://') ||
-                  url.startsWith('http://') ||
-                  /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
-              )
-            : [],
+          images,
           text: String(post.text || ''),
           createdAt: Number(post.createdAt || 0),
-        });
-      });
-      return Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        };
+      }));
+
+    setPosts((current) => {
+      const byId = new Map(current.map((post) => [String(post.id), post]));
+      normalized.forEach((post) => byId.set(post.id, post));
+      const next = Array.from(byId.values())
+        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+        .slice(0, MAX_POSTS);
+      void saveLocalPosts(next).catch(() => undefined);
+      return next;
     });
   }, []);
 
   const requestPosts = useCallback(() => {
     socket.emit('discover_posts_request', {}, (response: any) => {
-      if (response?.ok && Array.isArray(response.posts)) mergePosts(response.posts);
+      if (response?.ok && Array.isArray(response.posts)) void mergePosts(response.posts);
       setLoading(false);
     });
   }, [mergePosts]);
 
   useEffect(() => {
-    const handleCreated = (post: any) => mergePosts([post]);
-    const handleUpdated = (post: any) => mergePosts([post]);
+    let active = true;
+    void readLocalPosts().then((saved) => {
+      if (active && saved.length) setPosts(saved);
+    }).catch(() => undefined).finally(() => {
+      if (active) setLoading(false);
+    });
+    const handleCreated = (post: any) => { void mergePosts([post]); };
+    const handleUpdated = (post: any) => { void mergePosts([post]); };
     const handleConnect = () => requestPosts();
 
     socket.on('discover_post_created', handleCreated);
@@ -60,6 +150,7 @@ export default function DiscoverPostsTab() {
     if (socket.connected) requestPosts();
 
     return () => {
+      active = false;
       socket.off('discover_post_created', handleCreated);
       socket.off('discover_post_updated', handleUpdated);
       socket.off('connect', handleConnect);
@@ -96,7 +187,7 @@ export default function DiscoverPostsTab() {
                     {post.images?.length ? (
                       <div className="flex max-w-[280px] flex-wrap gap-2">
                         {post.images.map((src, index) => (
-                          <a key={src + index} href={src} target="_blank" rel="noreferrer" title="Open Discover media">
+                          <a key={post.id + index} href={src} target="_blank" rel="noreferrer" title="Open Discover media">
                             <img src={src} alt="Discover post media" loading="lazy" className="h-16 w-16 rounded-lg border border-slate-200 object-cover" />
                           </a>
                         ))}
