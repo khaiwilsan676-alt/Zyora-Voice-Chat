@@ -3215,7 +3215,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
     DisposableEffect(walletSocket, fruitGameSocket, walletUserId, walletAccountNumber) {
         val registerWallet = {
             if (walletUserId.isNotBlank()) {
-                walletSocket?.emit("register", JSONObject().put("userId", walletUserId).put("accountId", walletAccountNumber))
+                scope.launch {
+                    val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                    walletSocket?.emit("register", JSONObject().put("userId", walletUserId)
+                        .put("accountId", walletAccountNumber).put("idToken", idToken))
+                }
             }
         }
         val onConnect = Emitter.Listener {
