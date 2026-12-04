@@ -915,7 +915,7 @@ fun NativeChatScreen(
         if (currentAccountId.isNotBlank()) {
             val profile = withContext(Dispatchers.IO) {
                 runCatching {
-                    ProfilePersistence.load(
+                    ProfilePersistence.loadLevelProfile(
                         TargetUser(
                             id = currentUserId.ifBlank { currentAccountId },
                             uid = currentUserId.ifBlank { currentAccountId },
