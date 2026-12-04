@@ -1286,7 +1286,7 @@ fun Wildparty(onClose:()->Unit={},onMinimize:()->Unit={},modifier:Modifier=Modif
    gameSocket?.close()
    gameSocket = SocketIOConfig.createAuthenticatedGameSocket()
   }
-  DisposableEffect(walletSocket, walletAccountId, walletAccountNumber) {
+  DisposableEffect(walletSocket, gameSocket, walletAccountId, walletAccountNumber) {
    val registerWallet = { if (walletAccountId.isNotBlank()) walletSocket?.emit(
     "register", JSONObject().put("userId", walletAccountId).put("accountId", walletAccountNumber)
    ) }
