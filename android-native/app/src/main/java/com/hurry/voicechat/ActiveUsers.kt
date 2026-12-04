@@ -115,7 +115,7 @@ fun ActiveUsers(
       verticalAlignment=Alignment.CenterVertically
      ){
       AsyncImage(
-       model=user.image.ifBlank{"https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png"},
+       model=user.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},
        contentDescription=user.name,
        modifier=Modifier.size(38.dp).clip(CircleShape),
        contentScale=ContentScale.Crop
