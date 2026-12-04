@@ -505,7 +505,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
-    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    val raw = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 
     val topTitleGradient = Brush.horizontalGradient(
         colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
