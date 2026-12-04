@@ -49,7 +49,7 @@ import java.net.URL
 private const val BASE_IMAGE_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val HURRY_FALLBACK_IMAGE_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private const val TOP_BANNER_URL =
     "${BASE_IMAGE_URL}file_000000003580821182d6c10760b020c5.png"
 private const val STAR_PNG_URL =
