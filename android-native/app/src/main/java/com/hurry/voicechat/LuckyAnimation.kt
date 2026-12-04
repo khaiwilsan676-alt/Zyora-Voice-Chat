@@ -89,7 +89,7 @@ private fun luckyAnimationAssetUrl(path: String): String {
     ) {
         return clean
     }
-    return "https://zyora-voice-chat.vercel.app/" + clean.trimStart('/')
+    return "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + clean.trimStart('/')
 }
 
 // ============================================================
