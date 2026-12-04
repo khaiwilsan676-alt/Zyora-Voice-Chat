@@ -115,7 +115,7 @@ fun ActiveUsers(
       verticalAlignment=Alignment.CenterVertically
      ){
       AsyncImage(
-       model=user.image.ifBlank{"https://zyora-voice-chat.vercel.app/default-avatar.png"},
+       model=user.image.ifBlank{"https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png"},
        contentDescription=user.name,
        modifier=Modifier.size(38.dp).clip(CircleShape),
        contentScale=ContentScale.Crop
@@ -124,7 +124,7 @@ fun ActiveUsers(
        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
         Text(user.name.ifBlank{"User"},fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1,softWrap=false,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if(user.accountId==roomOwnerId){
-         AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261027_235537.png",contentDescription="Owner",contentScale=ContentScale.Fit,
+         AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261027_235537.png",contentDescription="Owner",contentScale=ContentScale.Fit,
           modifier=Modifier.height(16.dp).width(36.dp))
         } else if(user.accountId in roomAdminIds) {
          AsyncImage(model=ROOM_ADMIN_TAG,contentDescription="Room Admin",contentScale=ContentScale.Fit,
