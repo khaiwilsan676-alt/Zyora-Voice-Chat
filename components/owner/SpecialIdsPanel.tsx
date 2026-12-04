@@ -36,7 +36,7 @@ const PROFILE_TAGS = [
 ] as const;
 const OFFICIAL_IMAGE_TAG = '/IMG_20261101_125212.png';
 
-export default function SpecialIdsPanel({ users = [], ownerKey }: { users?: UserRow[]; ownerKey: string }) {
+export default function SpecialIdsPanel({ users = [], ownerSessionToken }: { users?: UserRow[]; ownerSessionToken: string }) {
   const [userQuery, setUserQuery] = useState('');
   const [specialId, setSpecialId] = useState('');
   const [days, setDays] = useState('');
@@ -72,7 +72,7 @@ export default function SpecialIdsPanel({ users = [], ownerKey }: { users?: User
     try {
       const response = await fetch(apiUrl('/api/owner/special-ids/revoke'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-owner-key': ownerKey },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         body: JSON.stringify({ recipientAccountId: user.hurryId })
       });
       const result = await response.json().catch(() => null);
