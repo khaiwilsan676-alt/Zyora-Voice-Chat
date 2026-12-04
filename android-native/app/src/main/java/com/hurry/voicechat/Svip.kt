@@ -43,7 +43,7 @@ fun SvipPage(onBack: () -> Unit = {}) {
     )
 
     // Base URL for your raw github images
-    val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public"
+    val baseUrl = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public"
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         val totalHeight = maxHeight
