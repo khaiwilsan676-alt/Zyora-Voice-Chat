@@ -50,7 +50,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
 private const val DAISY_SUPPORT_SOCKET_URL = SocketIOConfig.BASE_URL
-private const val DAISY_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/1785612362650~2.jpg"
+private const val DAISY_IMAGE = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/1785612362650~2.jpg"
 private val SupportBlue = Color(0xFF3B82F6)
 private val SupportBg = Color(0xFFF0F2F5)
 private data class SupportMessage(val text: String, val isBot: Boolean, val image: String? = null, val mediaType: String = "image", val timestamp: Long = System.currentTimeMillis())
@@ -169,7 +169,7 @@ fun HurrySupport(onBack: () -> Unit) {
         }
         return when {
             listOf("seller", "become seller", "seller lena", "seller banna", "seller ki policy").any { msg.contains(it) } ->
-                SupportMessage("Here is our Official Seller Policy. Please check the policy image below:", true, "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_00000000a4a882089e08989f17098062.png")
+                SupportMessage("Here is our Official Seller Policy. Please check the policy image below:", true, "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a4a882089e08989f17098062.png")
             listOf("hi", "hello", "hlw", "hey", "नमस्ते", "नमस्कार", "good morning", "good evening").any { msg.contains(it) } ->
                 SupportMessage("Hello!\n\nWelcome to Zyora Support. I am Daisy, your AI Customer Support Assistant.\n\nKaise help kar sakti hoon aaj aapki? Please feel free to ask!", true)
             listOf("thank", "thanks", "thx", "धन्यवाद", "शुक्रिया").any { msg.contains(it) } ->
