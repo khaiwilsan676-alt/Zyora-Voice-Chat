@@ -146,6 +146,34 @@ internal object ProfilePersistence {
         }.getOrNull()
     }
 
+    suspend fun loadLevelProfile(target: TargetUser?): JSONObject? = withContext(Dispatchers.IO) {
+        val uid = listOf(target?.uid, target?.id).firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty().trim()
+        val accountId = listOf(target?.accountId, target?.displayAccountNumber).firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty().trim()
+        if (uid.isBlank() && accountId.isBlank()) return@withContext null
+        runCatching {
+            val query = buildList {
+                if (uid.isNotBlank()) add("uid=" + URLEncoder.encode(uid, "UTF-8"))
+                if (accountId.isNotBlank()) add("accountId=" + URLEncoder.encode(accountId, "UTF-8"))
+            }.joinToString("&")
+            val connection = (URL("$API/api/level/profile?$query").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6000
+                readTimeout = 6000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cache-Control", "no-store")
+            }
+            try {
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status !in 200..299 || body.isBlank()) null
+                else JSONObject(body).optJSONObject("user")
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+    }
+
     suspend fun load(target: TargetUser?): JSONObject? = withContext(Dispatchers.IO) {
         val identifiers = listOf(target?.uid, target?.id, target?.accountId, target?.displayAccountNumber)
             .filterNotNull().map { it.trim() }.filter { it.isNotBlank() && it != "—" }.distinct()
