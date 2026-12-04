@@ -1087,7 +1087,7 @@ fun NativeChatScreen(
                         }
                         val messageId = "${currentAccountId}_${java.util.UUID.randomUUID()}"
                         val hostedImageUrl = withContext(Dispatchers.IO) {
-                            uploadChatImage(context, uri, messageId, "private-chat-image")
+                            uploadChatImage(context, uri, currentAccountId, messageId, "private-chat-image")
                         }
                         if (hostedImageUrl.isNullOrBlank()) {
                             android.widget.Toast.makeText(context, "Image upload failed. Choose an image under 5 MB.", android.widget.Toast.LENGTH_LONG).show()
@@ -1996,7 +1996,7 @@ fun NativeChatScreen(
                                                     color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                                 Spacer(Modifier.height(3.dp))
                                                 if (sharedRoomId in setOf("100002","100003","500002","500003","500004","500005","500005")) {
-                                                    AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
+                                                    AsyncImage(model = "https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png",
                                                         contentDescription = "Account ID", modifier = Modifier.height(16.dp).widthIn(min = 22.dp, max = 30.dp), contentScale = ContentScale.Fit)
                                                 } else {
                                                     Text("ID: " + sharedRoomId, color = Color(0xFF6B7280), fontSize = 10.sp)

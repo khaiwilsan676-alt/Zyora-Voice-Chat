@@ -90,9 +90,9 @@ function formatTransactionTime(value: unknown): string {
   });
 }
 
-type SellerCenterUsersProps = { onOpenUser: (user: SellerUser) => void | Promise<void> };
+type SellerCenterUsersProps = { ownerSessionToken: string; onOpenUser: (user: SellerUser) => void | Promise<void> };
 
-export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps) {
+export default function SellerCenterUsers({ ownerSessionToken, onOpenUser }: SellerCenterUsersProps) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [users, setUsers] = useState<SellerUser[]>([]);
@@ -122,7 +122,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
       try {
         const response = await fetch(apiUrl('/api/owner/seller-center'), {
           cache: 'no-store',
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         });
         const data = await readApiResponse(response);
         const rows = Array.isArray(data?.users) ? data.users : [];
@@ -229,7 +229,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
       mounted = false;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, ownerSessionToken]);
 
   const toggleSeller = async (user: SellerUser) => {
     const next = !user.active;
@@ -238,7 +238,7 @@ export default function SellerCenterUsers({ onOpenUser }: SellerCenterUsersProps
     try {
       const response = await fetch(apiUrl('/api/owner/seller-center'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         body: JSON.stringify({ uid: user.uid, accountId: user.accountId, active: next }),
       });
       await readApiResponse(response);

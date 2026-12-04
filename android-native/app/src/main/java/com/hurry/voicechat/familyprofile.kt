@@ -353,7 +353,7 @@ fun FamilyProfile(familyId:String,onBack:()->Unit,onOpenChat:(String,String,Stri
         runCatching {
             val hostedImage = if (i.startsWith("content://")) {
                 val data = ProfilePersistence.imageDataUri(context, Uri.parse(i)) ?: throw IllegalStateException("Could not read Family DP.")
-                ProfilePersistence.uploadImageToMongoDB(data, "$familyId-family", "family-dp") ?: throw IllegalStateException("Family DP upload failed.")
+                ProfilePersistence.uploadImageToMongoDB(data, auth?.uid.orEmpty(), "family-dp", "$familyId-family") ?: throw IllegalStateException("Family DP upload failed.")
             } else i
             FamilyProfileApi.update(familyId,n,hostedImage,a)
             hostedImage

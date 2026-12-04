@@ -1126,7 +1126,7 @@ fun RoomPage(
         if (uri != null) {
             val messageId = accountId + "-" + System.currentTimeMillis()
             CoroutineScope(Dispatchers.Main).launch {
-                val imageUrl = runCatching { uploadChatImage(appContext, uri, messageId, "room-chat-image") }.getOrNull()
+                val imageUrl = runCatching { uploadChatImage(appContext, uri, accountId, messageId, "room-chat-image") }.getOrNull()
                 val activeRoomSocket = roomSocketRef.value
                 if (!imageUrl.isNullOrBlank() && activeRoomSocket?.connected() == true) {
                     val createdAt = System.currentTimeMillis()

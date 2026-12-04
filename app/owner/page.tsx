@@ -82,10 +82,6 @@ const SidebarCategory = ({ icon, title, items, activeItem, setActiveItem, setIsS
   );
 };
 
-// Existing owner-management APIs still use their legacy owner-key contract.
-// This key does not authenticate the Owner Panel or authorize private-message monitoring.
-const LEGACY_OWNER_API_KEY = '18 July 2026';
-
 // ==============================================================
 // LOGIN FORM COMPONENT
 // ==============================================================
@@ -813,6 +809,7 @@ export default function StaffPanel() {
     };
 
     const loadRealUsers = async () => {
+      if (!ownerSessionToken) { setUsers([]); setLoadingUsers(false); return; }
       try {
         setLoadingUsers(true);
         let fetchedList: UserRecord[] = [];
@@ -823,7 +820,7 @@ export default function StaffPanel() {
           const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
-            headers: { Accept: 'application/xml', 'Cache-Control': 'no-cache' },
+            headers: { Accept: 'application/xml', 'Cache-Control': 'no-cache', Authorization: `Bearer ${ownerSessionToken}` },
           });
           if (!response.ok) throw new Error(`Owner XML users API failed: ${response.status}`);
           rawUsers = parseOwnerUsersXml(await response.text());
@@ -936,7 +933,7 @@ export default function StaffPanel() {
           const response = await fetch(`${ROOM_API_BASE}/api/owner/users.xml`, {
             method: 'GET',
             cache: 'no-store',
-            headers: { Accept: 'application/xml' },
+            headers: { Accept: 'application/xml', Authorization: `Bearer ${ownerSessionToken}` },
           });
           if (!response.ok) throw new Error(`Owner XML users API failed: ${response.status}`);
           rawUsers = parseOwnerUsersXml(await response.text());
@@ -1170,7 +1167,7 @@ export default function StaffPanel() {
       socket.off('owner_users_changed', handleOwnerUsersChanged);
       unsubscribe();
     };
-  }, []);
+  }, [ownerSessionToken]);
 
   const handleSearchQueryChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -1371,10 +1368,11 @@ export default function StaffPanel() {
           />
         )}
 
-        {activeTab === 'manage_rooms' && <ManageRooms />}
+        {activeTab === 'manage_rooms' && <ManageRooms ownerSessionToken={ownerSessionToken} />}
 
         {activeTab === 'seller_center' && (
           <SellerCenterUsers
+            ownerSessionToken={ownerSessionToken}
             onOpenUser={(seller) => {
               const matched = users.find((user: any) =>
                 [user.id, user.uid, user.hurryId, user.appLongId, user.longId, user.accountId]
@@ -1414,7 +1412,7 @@ export default function StaffPanel() {
         {activeTab === 'gift_catalog' && (
           <div className="p-5 md:p-6 w-full h-full overflow-y-auto">
             <h2 className="mb-5 text-xl font-bold text-slate-800">Gift Catalogue</h2>
-            <OwnerAssetsPanel ownerKey={LEGACY_OWNER_API_KEY} users={users} />
+            <OwnerAssetsPanel ownerSessionToken={ownerSessionToken} users={users} />
           </div>
         )}
 

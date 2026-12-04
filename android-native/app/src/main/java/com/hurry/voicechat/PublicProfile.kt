@@ -412,7 +412,7 @@ fun PublicProfileScreen(
             coroutineScope.launch {
                 val uploaded = if (saved.startsWith("data:image/")) {
                     withContext(Dispatchers.IO) {
-                        ProfilePersistence.uploadImageToMongoDB(saved, "${currentUserId}-cover", "user-covers")
+                        ProfilePersistence.uploadImageToMongoDB(saved, currentUserId, "user-covers", "${currentUserId}-cover")
                     }
                 } else saved
                 if (!uploaded.isNullOrBlank()) {
@@ -471,7 +471,7 @@ fun PublicProfileScreen(
             val familyPhoto = if (localFamilyImage.startsWith("content://")) {
                 withContext(Dispatchers.IO) {
                     val imageData = ProfilePersistence.imageDataUri(context, android.net.Uri.parse(localFamilyImage))
-                    imageData?.let { ProfilePersistence.uploadImageToMongoDB(it, "$currentUserId-family", "family-dp") }.orEmpty()
+                    imageData?.let { ProfilePersistence.uploadImageToMongoDB(it, currentUserId, "family-dp", "$currentUserId-family") }.orEmpty()
                 }
             } else localFamilyImage
             val familyUid = authPrefs.getString("uid", "").orEmpty().ifBlank { currentUserId }

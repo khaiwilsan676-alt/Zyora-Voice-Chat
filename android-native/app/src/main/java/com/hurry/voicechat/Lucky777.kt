@@ -2572,16 +2572,11 @@ fun Lucky777(
     val luckyAccountId = remember(authPrefs) { authPrefs.getString("accountId", "").orEmpty() }
     var globalRoundWinners by remember { mutableStateOf<List<L7RoundWinner>>(emptyList()) }
     var winnerDataRound by remember { mutableIntStateOf(-1) }
-    val luckySocket = remember(luckyUserId, luckyAccountId) {
-        runCatching {
-            IO.socket(SocketIOConfig.GAME_URL, IO.Options().apply {
-                transports = arrayOf("websocket")
-                reconnection = true
-                reconnectionAttempts = Int.MAX_VALUE
-                reconnectionDelay = 1000
-                reconnectionDelayMax = 5000
-            })
-        }.getOrNull()
+    var luckySocket by remember(luckyUserId, luckyAccountId) { mutableStateOf<Socket?>(null) }
+    LaunchedEffect(luckyUserId, luckyAccountId) {
+        luckySocket?.disconnect()
+        luckySocket?.close()
+        luckySocket = SocketIOConfig.createAuthenticatedGameSocket()
     }
 
     DisposableEffect(luckySocket, luckyUserId, luckyAccountId) {

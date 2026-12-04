@@ -197,7 +197,8 @@ private suspend fun cropImageToDataUrl(context: Context, uri: android.net.Uri): 
 }
 
 private suspend fun saveRoomSettingsRemote(roomId: String, userId: String, data: RoomSettingsDataNative) = withContext(Dispatchers.IO) {
-    if (roomId.isBlank()) return@withContext
+    if (roomId.isBlank() || userId.isBlank()) return@withContext
+    val idToken = ProfilePersistence.firebaseIdToken() ?: error("Please sign in again.")
     val payload = JSONObject()
         .put("accountId", roomId).put("roomId", roomId).put("id", roomId)
         .put("roomName", data.roomName).put("name", data.roomName).put("Room Name", data.roomName)
@@ -213,6 +214,7 @@ private suspend fun saveRoomSettingsRemote(roomId: String, userId: String, data:
         readTimeout = 25000
         doOutput = true
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        setRequestProperty("Authorization", "Bearer $idToken")
     }
     try {
         connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
@@ -370,13 +372,13 @@ fun RoomSettingPage(
                 val (permanentDp, permanentTheme) = coroutineScope {
                     val dpJob = async {
                         if (ready.roomDp.startsWith("data:image/")) {
-                            ProfilePersistence.uploadImageToMongoDB(ready.roomDp, "$stableRoomId-room", "room-dp")
+                            ProfilePersistence.uploadImageToMongoDB(ready.roomDp, currentUserId, "room-dp", "$stableRoomId-room")
                                 ?: error("Room DP upload failed. Check MongoDB image storage and try again.")
                         } else ready.roomDp
                     }
                     val themeJob = async {
                         if (ready.customTheme.startsWith("data:image/")) {
-                            ProfilePersistence.uploadImageToMongoDB(ready.customTheme, "$stableRoomId-theme", "room-theme")
+                            ProfilePersistence.uploadImageToMongoDB(ready.customTheme, currentUserId, "room-theme", "$stableRoomId-theme")
                                 ?: error("Room theme upload failed. Check MongoDB image storage and try again.")
                         } else ready.customTheme
                     }

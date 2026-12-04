@@ -144,7 +144,7 @@ fun HurrySupport(onBack: () -> Unit) {
                 val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
                 val mediaType = if (mime.startsWith("video/")) "video" else "image"
                 val messageId = "daisy_${supportUserId}_${System.currentTimeMillis()}"
-                val mediaUrl = runCatching { uploadDaisySupportMedia(context, uri, messageId) }.getOrNull()
+                val mediaUrl = runCatching { uploadDaisySupportMedia(context, uri, supportUserId, messageId) }.getOrNull()
                 if (!mediaUrl.isNullOrBlank()) {
                     messages.add(SupportMessage("", false, mediaUrl, mediaType))
                     syncDaisyChat(messages.toList(), supportSocket, supportUserId, supportUserName, supportUserPhoto, supportUserAccountId)

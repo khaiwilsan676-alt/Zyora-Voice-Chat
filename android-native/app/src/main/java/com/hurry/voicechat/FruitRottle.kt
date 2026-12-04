@@ -3093,16 +3093,11 @@ fun FruitRottle(onClose: () -> Unit = {}) {
         }.getOrNull()
     }
 
-    val fruitGameSocket = remember {
-        runCatching {
-            IO.socket(SocketIOConfig.GAME_URL, IO.Options().apply {
-                transports = arrayOf("websocket")
-                reconnection = true
-                reconnectionAttempts = Int.MAX_VALUE
-                reconnectionDelay = 1000
-                reconnectionDelayMax = 5000
-            })
-        }.getOrNull()
+    var fruitGameSocket by remember { mutableStateOf<Socket?>(null) }
+    LaunchedEffect(Unit) {
+        fruitGameSocket?.disconnect()
+        fruitGameSocket?.close()
+        fruitGameSocket = SocketIOConfig.createAuthenticatedGameSocket()
     }
 
     fun pendingWalletKey() = "queue_$walletUserId"
