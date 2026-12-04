@@ -178,7 +178,7 @@ fun OtherSocialPages(type: String, onBack: () -> Unit, onOpenProfile:(RoomUser)-
             when {
                 rows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment=Alignment.Center) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.padding(bottom=48.dp)) {
-                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_0000000047308211a02722299d1fda2e.png",contentDescription="No data",modifier=Modifier.size(50.dp),contentScale=ContentScale.Fit)
+                        AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000047308211a02722299d1fda2e.png",contentDescription="No data",modifier=Modifier.size(50.dp),contentScale=ContentScale.Fit)
                         Spacer(Modifier.height(8.dp)); Text("No data",fontSize=14.sp,color=Color(0xFF9CA3AF))
                     }
                 }
