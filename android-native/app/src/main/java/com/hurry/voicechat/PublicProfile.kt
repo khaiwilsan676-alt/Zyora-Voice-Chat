@@ -551,12 +551,12 @@ fun PublicProfileScreen(
         remote?.let { latest ->
             val remoteName = sequenceOf("name", "displayName", "userName", "nickname").map { latest.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && !it.equals("User", ignoreCase = true) }
             val remoteAvatar = sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { latest.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }
-            if (!remoteName.isNullOrBlank() && !merged.has("name")) {
+            if (!remoteName.isNullOrBlank() && (merged.optString("name").isBlank() || merged.optString("name") == "null" || merged.optString("name").equals("User", ignoreCase = true))) {
                 merged.put("name", remoteName)
                 merged.put("displayName", remoteName)
                 merged.put("userName", remoteName)
             }
-            if (!remoteAvatar.isNullOrBlank() && !merged.has("image")) {
+            if (!remoteAvatar.isNullOrBlank() && (merged.optString("image").isBlank() || merged.optString("image") == "null" || merged.optString("image") == "undefined")) {
                 merged.put("image", remoteAvatar)
                 merged.put("photo", remoteAvatar)
             }
