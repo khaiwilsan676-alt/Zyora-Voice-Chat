@@ -283,7 +283,14 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
             val event = args.firstOrNull() as? JSONObject ?: return@Listener
             val eventAccount = event.optString("accountId").trim()
             val eventUser = event.optString("userId").trim()
-            if (eventAccount != accountIdForBan && eventUser != userId && eventUser != accountIdForBan) return@Listener
+            val eventDevice = event.optString("deviceId").trim()
+            val isDeviceBan = event.optString("timeOption") == "Device Ban"
+            val localDevice = authPrefs.getString("deviceId", "").orEmpty()
+            if (isDeviceBan) {
+                if (eventDevice.isBlank() || eventDevice != localDevice) return@Listener
+            } else if (eventAccount != accountIdForBan && eventUser != userId && eventUser != accountIdForBan) {
+                return@Listener
+            }
             Handler(Looper.getMainLooper()).post {
                 val reason = event.optString("reason").ifBlank { "Your account has been banned." }
                 authPrefs.edit()
