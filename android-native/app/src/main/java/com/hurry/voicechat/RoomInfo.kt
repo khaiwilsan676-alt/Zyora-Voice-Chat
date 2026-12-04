@@ -177,7 +177,7 @@ fun RoomInfo(
     }
     val isLogoOwner = roomOwner.accountId == "100002" || roomOwner.id == "100002"
     var ownerDisplayImage by remember(roomOwner.id, roomOwner.uid, roomOwner.accountId, roomOwner.image) {
-        mutableStateOf(if (isLogoOwner) "https://zyora-voice-chat.vercel.app/logo.png" else roomOwner.image)
+        mutableStateOf(if (isLogoOwner) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/logo.png" else roomOwner.image)
     }
     var ownerCountry by remember(roomOwner.accountId) { mutableStateOf("") }
     var ownerGender by remember(roomOwner.accountId) { mutableStateOf("") }
@@ -442,12 +442,12 @@ fun RoomInfo(
                         val topVipId = ownerVipId.takeIf { ownerVipBadge && it.matches(Regex("\\d{1,20}")) }
                         val topDisplayId = topVipId ?: roomData.roomId
                         if (topVipId != null) {
-                            AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png",
+                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
                                 contentDescription="VIP ID Badge",
                                 modifier=Modifier.height(16.dp).widthIn(min=22.dp,max=30.dp), contentScale=ContentScale.Fit)
                             Text(topVipId,fontSize=10.sp,color=Color.White.copy(alpha=.60f))
                         } else if (roomData.roomId in setOf("100002","100003","500002","500003","500004","500005")) {
-                            AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261101_125212.png",
+                            AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261101_125212.png",
                                 contentDescription="Purple ID Badge",
                                 modifier=Modifier.height(16.dp).widthIn(min=22.dp,max=30.dp), contentScale=ContentScale.Fit)
                             Text(roomData.roomId,fontSize=10.sp,color=Color.White.copy(alpha=.60f))
@@ -506,7 +506,7 @@ fun RoomInfo(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             FallbackAsyncImage(
-                                model = if (isLogoOwner) "https://zyora-voice-chat.vercel.app/logo.png" else ownerDisplayImage,
+                                model = if (isLogoOwner) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/logo.png" else ownerDisplayImage,
                                 contentDescription = "Room owner avatar",
                                 modifier = Modifier.size(38.dp).clip(CircleShape),
                                 contentScale = ContentScale.Crop
@@ -539,7 +539,7 @@ fun RoomInfo(
                     item {
                         MemberRow(
                             ownerDisplayName,
-                            if (isLogoOwner) "https://zyora-voice-chat.vercel.app/logo.png" else ownerDisplayImage,
+                            if (isLogoOwner) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/logo.png" else ownerDisplayImage,
                             ownerVipId.takeIf { ownerVipBadge && it.isNotBlank() }
                                 ?: roomOwner.accountId.ifBlank { roomOwner.id.ifBlank { roomOwner.uid } },
                             "Owner", ownerCountry, ownerGender,
@@ -721,7 +721,7 @@ private fun MemberRow(
                     color = Color.White, maxLines = 2, softWrap = true)
                 
                 if (role == "Owner") {
-                    AsyncImage(model="https://zyora-voice-chat.vercel.app/IMG_20261027_235537.png",
+                    AsyncImage(model="https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261027_235537.png",
                         contentDescription="Owner", contentScale=ContentScale.Fit,
                         modifier=Modifier.padding(start=2.dp).height(14.dp).widthIn(min=30.dp, max=42.dp))
                 } else if (role == "Admin") {
