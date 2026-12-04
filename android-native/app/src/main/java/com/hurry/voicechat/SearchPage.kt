@@ -330,7 +330,7 @@ fun SearchPage(onBack:()->Unit={},onOpenProfile:(RoomProfileUser)->Unit={},onOpe
                                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE5E7EB))
                                 ) {
                                     AsyncImage(
-                                        model=u.image.ifBlank{"https://zyora-voice-chat.vercel.app/default-avatar.png"},
+                                        model=u.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},
                                         contentDescription=u.name,
                                         modifier=Modifier.fillMaxSize(),
                                         contentScale=ContentScale.Crop
