@@ -96,7 +96,7 @@ export default function SpecialIdsPanel({ users = [], ownerSessionToken }: { use
     try {
       const response = await fetch(apiUrl('/api/owner/special-ids/assign'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-owner-key': ownerKey },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerSessionToken}` },
         body: JSON.stringify({
           recipientAccountId: selectedUser.hurryId,
           assignmentType: kind === 'id' ? 'id' : tagKey === 'ownerImageTag' ? 'imageTag' : 'profileTag',
