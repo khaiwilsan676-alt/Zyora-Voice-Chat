@@ -281,6 +281,8 @@ fun RoomInfo(
                                     .put("image", resolved.image.ifBlank { saved.optString("image") })
                                     .put("country", resolved.country.ifBlank { saved.optString("country") })
                                     .put("gender", resolved.gender.ifBlank { saved.optString("gender") })
+                                    .put("level", resolved.level)
+                                    .put("levelExp", remoteProfile?.let { zyoraLevelExp(it) } ?: saved.optLong("levelExp", 0L))
                                     .put("updatedAt", System.currentTimeMillis())
                             )
                         }
@@ -387,6 +389,7 @@ fun RoomInfo(
                         .put("country", resolvedCountry)
                         .put("gender", gender)
                         .put("level", resolvedOwnerLevel)
+                        .put("levelExp", profile?.let { zyoraLevelExp(it) } ?: cachedProfiles.filterNotNull().firstNotNullOfOrNull { saved -> saved.optLong("levelExp", 0L).takeIf { it > 0L } } ?: 0L)
                         .put("updatedAt", System.currentTimeMillis())
                 )
             }
