@@ -313,12 +313,9 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
         val profileDb = NativeIndexDatabase(context)
         val cached = withContext(Dispatchers.IO) { runCatching { profileDb.loadProfile(uid) }.getOrNull() }
         if (cached != null) cachedProfile = cached
-        // Do not hit the backend on every Me-tab visit. Refresh at most once
-        // per 2 minutes unless this account has no local profile snapshot yet.
-        val isFresh = withContext(Dispatchers.IO) {
-            profileDb.isProfileFresh(listOf(uid, account), maxAgeMs = 120_000L)
-        }
-        val profile = if (cached != null && isFresh) cached else ProfilePersistence.load(
+        // Seller Center activation is owner-controlled and must be checked against
+        // the server whenever Me opens; a fresh local profile can still have a stale tag.
+        val profile = ProfilePersistence.load(
             TargetUser(id = uid, uid = uid, accountId = account, displayAccountNumber = account)
         ) ?: cached ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
