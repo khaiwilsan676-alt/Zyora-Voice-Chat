@@ -318,8 +318,9 @@ fun RoomInfo(
             .takeIf { it.isNotBlank() && !it.endsWith("/default-avatar.png", true) }.orEmpty()
         val cachedCountry = cachedValue(listOf("country", "countryName", "nationality"))
         val cachedGender = cachedValue(listOf("gender", "sex"))
-        val cachedOwnerLevel = cachedValue(listOf("level")).toIntOrNull()
-            ?: cachedValue(listOf("levelExp", "exp")).toLongOrNull()?.let { zyoraLevelProgress(it).level } ?: 1
+        val cachedOwnerLevel = cachedValue(listOf("levelExp", "exp")).toLongOrNull()
+            ?.let { zyoraLevelProgress(it).level }
+            ?: cachedValue(listOf("level")).toIntOrNull()?.coerceIn(1, 100) ?: 1
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
