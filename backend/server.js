@@ -2735,7 +2735,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  socket.on("discover_post_publish", (payload = {}, acknowledge) => {
+  socket.on("discover_post_publish", async (payload = {}, acknowledge) => {
     pruneExpiredDiscoverPosts();
     const ack = (value) => { if (typeof acknowledge === "function") acknowledge(value); };
     const id = String(payload.id || "").trim().slice(0, 100);
@@ -2770,28 +2770,28 @@ io.on("connection", (socket) => {
       liveDiscoverPosts.delete(liveDiscoverPosts.keys().next().value);
     }
     const result = publicDiscoverPost(post);
-    void (async () => {
-      try {
-        const mongo = await connectMediaMongo();
-        await mongo.collection("discoverPosts").replaceOne(
-          { _id: id },
-          { ...post, _id: id, likedBy: [...post.likedBy] },
-          { upsert: true }
-        );
-        const cutoff = Date.now() - DISCOVER_POST_TTL_MS;
-        await mongo.collection("discoverPosts").deleteMany({ createdAt: { $lt: cutoff } });
-        const excess = await mongo.collection("discoverPosts")
-          .find({}, { projection: { _id: 1 } })
-          .sort({ createdAt: -1 })
-          .skip(MAX_DISCOVER_POSTS)
-          .toArray();
-        if (excess.length) {
-          await mongo.collection("discoverPosts").deleteMany({ _id: { $in: excess.map((item) => item._id) } });
-        }
-      } catch (error) {
-        console.error("Discover post storage write failed:", error.message);
+    try {
+      const mongo = await connectMediaMongo();
+      await mongo.collection("discoverPosts").replaceOne(
+        { _id: id },
+        { ...post, _id: id, likedBy: [...post.likedBy] },
+        { upsert: true }
+      );
+      const cutoff = Date.now() - DISCOVER_POST_TTL_MS;
+      await mongo.collection("discoverPosts").deleteMany({ createdAt: { $lt: cutoff } });
+      const excess = await mongo.collection("discoverPosts")
+        .find({}, { projection: { _id: 1 } })
+        .sort({ createdAt: -1 })
+        .skip(MAX_DISCOVER_POSTS)
+        .toArray();
+      if (excess.length) {
+        await mongo.collection("discoverPosts").deleteMany({ _id: { $in: excess.map((item) => item._id) } });
       }
-    })();
+    } catch (error) {
+      console.error("Discover post storage write failed:", error.message);
+      ack({ ok: false, error: "Discover media storage unavailable. Please try again." });
+      return;
+    }
     io.emit("discover_post_created", result);
     ack({ ok: true, post: result });
   });
