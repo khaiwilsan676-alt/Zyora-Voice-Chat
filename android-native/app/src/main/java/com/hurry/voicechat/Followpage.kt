@@ -40,17 +40,22 @@ import io.socket.client.Socket
 import io.socket.emitter.Emitter
 
 private const val VISITOR_API = "https://zyora-server-emo9.onrender.com"
+private const val VISITOR_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+private fun visitorValue(v: JSONObject, vararg keys: String): String = keys.asSequence()
+    .map { v.optString(it, "").trim() }
+    .firstOrNull { it.isNotBlank() && !it.equals("null", true) && !it.equals("undefined", true) }
+    .orEmpty()
 private data class VisitorData(val id:String,val name:String,val gender:String,val avatar:String,val lastViewedAt:Long,val viewCount:Int,val uid:String="",val accountId:String="",val country:String="",val countryCode:String="")
 
 private fun processVisitorRows(rows: JSONArray): List<VisitorData> {
     val rawList = (0 until rows.length()).mapNotNull { i -> 
         rows.optJSONObject(i)?.let { v ->
             VisitorData(
-                v.optString("id").ifBlank { v.optString("accountId").ifBlank { v.optString("uid") } },
-                v.optString("name","User"),
-                v.optString("gender"),
-                v.optString("avatar"),
-                v.optLong("lastViewedAt"),
+                visitorValue(v, "id", "accountId", "accountNumber", "uid", "userId"),
+                visitorValue(v, "name", "displayName", "userName").ifBlank { "User" },
+                visitorValue(v, "gender", "sex"),
+                visitorValue(v, "avatar", "image", "dp", "photo", "photoURL", "photoUrl", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture", "profilePic", "profilePicture", "avatar_url"),
+                v.optLong("lastViewedAt", v.optLong("visitedAt", v.optLong("createdAt"))),
                 v.optInt("viewCount",1).coerceAtLeast(1),
                 v.optString("uid"), v.optString("accountId"),
                 v.optString("country",v.optString("countryName")),
@@ -58,11 +63,13 @@ private fun processVisitorRows(rows: JSONArray): List<VisitorData> {
             )
         }
     }
-    return rawList.groupBy { it.id }.map { (_, list) ->
-        val latest = list.maxByOrNull { it.lastViewedAt } ?: list.first()
-        val totalViews = list.sumOf { it.viewCount }
-        latest.copy(viewCount = totalViews)
-    }.sortedByDescending { it.lastViewedAt }.take(20)
+    val cutoff = System.currentTimeMillis() - VISITOR_TTL_MS
+    return rawList.filter { it.id.isNotBlank() && it.lastViewedAt >= cutoff }
+        .groupBy { it.id }.map { (_, list) ->
+            val latest = list.maxByOrNull { it.lastViewedAt } ?: list.first()
+            val totalViews = list.sumOf { it.viewCount }
+            latest.copy(viewCount = totalViews)
+        }.sortedByDescending { it.lastViewedAt }.take(20)
 }
 
 private suspend fun loadProfileVisitors(context:Context,userId:String,type:String):List<VisitorData> = withContext(Dispatchers.IO) {
@@ -322,15 +329,16 @@ fun VisitorsPage(onBack:()->Unit, onOpenProfile:(RoomUser)->Unit = {}, onOpenCha
                     val db = NativeIndexDatabase(context)
                     val root = db.loadProfile(key) ?: JSONObject().put("visitors", JSONArray())
                     val list = root.optJSONArray("visitors") ?: JSONArray()
-                    val visitorId = visitor.optString("id")
+                    val visitorId = visitorValue(visitor, "id", "accountId", "accountNumber", "uid", "userId")
                     val now = event.optLong("lastViewedAt", System.currentTimeMillis())
+                    val visitorAvatar = visitorValue(visitor, "avatar", "image", "dp", "photo", "photoURL", "photoUrl", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture", "profilePic", "profilePicture", "avatar_url")
                     val next = JSONArray()
                     var matched = false
                     for (i in 0 until list.length()) {
                         val old = list.optJSONObject(i) ?: continue
                         if (old.optString("id") == visitorId) {
                             next.put(JSONObject(old.toString()).put("name", visitor.optString("name", old.optString("name", "User")))
-                                .put("avatar", visitor.optString("avatar", old.optString("avatar")))
+                                .put("avatar", visitorAvatar.ifBlank { old.optString("avatar") })
                                 .put("gender", visitor.optString("gender", old.optString("gender")))
                                 .put("uid", visitor.optString("uid", old.optString("uid")))
                                 .put("accountId", visitor.optString("accountId", old.optString("accountId")))
@@ -341,7 +349,7 @@ fun VisitorsPage(onBack:()->Unit, onOpenProfile:(RoomUser)->Unit = {}, onOpenCha
                         } else if (next.length() < 19) next.put(old)
                     }
                     if (!matched) next.put(0, JSONObject().put("id", visitorId).put("name", visitor.optString("name", "User"))
-                        .put("avatar", visitor.optString("avatar")).put("gender", visitor.optString("gender"))
+                        .put("avatar", visitorAvatar).put("gender", visitorValue(visitor, "gender", "sex"))
                         .put("uid", visitor.optString("uid"))
                         .put("accountId", visitor.optString("accountId"))
                         .put("country", visitor.optString("country"))
@@ -475,7 +483,7 @@ private fun VisitorItemRow(v:VisitorData, isMyVisitorsTab:Boolean, baseUrl:Strin
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
-            model = v.avatar.takeIf { it.isNotBlank() },
+            model = v.avatar.takeIf { it.isNotBlank() } ?: "https://zyora-server-emo9.onrender.com/default-avatar.png",
             contentDescription = "Avatar",
             contentScale = ContentScale.Crop,
             modifier = Modifier
