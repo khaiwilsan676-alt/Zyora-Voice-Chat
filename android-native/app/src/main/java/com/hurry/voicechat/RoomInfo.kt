@@ -705,7 +705,7 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
-            model = if (image.isBlank()) "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" else image,
+            model = if (image.isBlank()) "https://zyora-server-emo9.onrender.com/default-avatar.png" else image,
             contentDescription = name,
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Crop
