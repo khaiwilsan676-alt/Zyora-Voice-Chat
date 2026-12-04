@@ -1,0 +1,41 @@
+name: Zyora Owner Panel Security Build
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.*'
+      - 'tsconfig.json'
+      - '.github/workflows/owner-panel-security-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-owner-panel:
+    name: Build Owner Panel without deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build static Owner Panel
+        run: npm run build
+        env:
+          GITHUB_PAGES: "true"
