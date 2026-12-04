@@ -160,6 +160,14 @@ fun PublicProfileScreen(
     val context = LocalContext.current
     val authPrefs = remember(context) { context.getSharedPreferences("hurry_auth", Context.MODE_PRIVATE) }
     val currentUserId = authPrefs.getString("accountId", "").orEmpty().ifBlank { authPrefs.getString("uid", "").orEmpty() }
+    // Own-profile entry points can omit TargetUser; resolve the signed-in identity
+    // so profile, gift and level requests still have a stable MongoDB lookup key.
+    val profileRequestTarget = targetUser ?: if (!isOtherUser) TargetUser(
+        id = authPrefs.getString("id", "").orEmpty().ifBlank { authPrefs.getString("uid", "").orEmpty() },
+        uid = authPrefs.getString("uid", "").orEmpty(),
+        accountId = authPrefs.getString("accountId", "").orEmpty(),
+        displayAccountNumber = authPrefs.getString("accountId", "").orEmpty()
+    ) else null
     val familyPrefs = remember(context) { context.getSharedPreferences("hurry_user", Context.MODE_PRIVATE) }
     var hasOwnFamily by remember(familyPrefs, isOtherUser, targetUser?.uid, targetUser?.id, targetUser?.accountId) {
         mutableStateOf(false)
@@ -192,8 +200,15 @@ fun PublicProfileScreen(
     val hasFamilyMembership = hasOwnFamily
     var ownFamilyMemberCount by remember { mutableIntStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
-    val targetPresenceId = targetUser?.accountId?.takeIf { it.isNotBlank() } ?: targetUser?.id.orEmpty()
-    val targetPresenceIds = remember(targetUser) { setOf(targetUser?.accountId.orEmpty(), targetUser?.id.orEmpty(), targetUser?.uid.orEmpty()).filter { it.isNotBlank() }.toSet() }
+    val targetPresenceId = profileRequestTarget?.accountId?.takeIf { it.isNotBlank() }
+        ?: profileRequestTarget?.displayAccountNumber?.takeIf { it.isNotBlank() }
+        ?: profileRequestTarget?.uid?.takeIf { it.isNotBlank() }
+        ?: profileRequestTarget?.id.orEmpty()
+    val targetPresenceIds = remember(profileRequestTarget) {
+        setOf(profileRequestTarget?.accountId.orEmpty(), profileRequestTarget?.displayAccountNumber.orEmpty(),
+            profileRequestTarget?.id.orEmpty(), profileRequestTarget?.uid.orEmpty())
+            .filter { it.isNotBlank() && it != "—" }.toSet()
+    }
     var liveRoomId by remember(targetPresenceId) { mutableStateOf("") }
     var profileRefreshTick by remember(targetPresenceIds) { mutableIntStateOf(0) }
     DisposableEffect(targetPresenceId) {
@@ -261,7 +276,7 @@ fun PublicProfileScreen(
             presenceSocket.close()
         }
     }
-    val profileCacheKeys = listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber).filter { !it.isNullOrBlank() }.map { it!! }.distinct()
+    val profileCacheKeys = listOf(profileRequestTarget?.uid, profileRequestTarget?.id, profileRequestTarget?.accountId, profileRequestTarget?.displayAccountNumber).filter { !it.isNullOrBlank() }.map { it!! }.distinct()
     val profileCacheKey = profileCacheKeys.firstOrNull().orEmpty()
     // Public profile data is server-authoritative; never hydrate it from a device cache.
     var cachedProfile by remember(profileCacheKeys) { mutableStateOf<JSONObject?>(null) }
@@ -449,15 +464,18 @@ fun PublicProfileScreen(
         }
     }
 
-    LaunchedEffect(targetUser?.uid, targetUser?.id, targetUser?.accountId, profileCacheKey, profileRefreshTick) {
+    LaunchedEffect(profileRequestTarget?.uid, profileRequestTarget?.id, profileRequestTarget?.accountId, profileCacheKey, profileRefreshTick) {
         // Always fetch the latest public profile from the main server on open and every 15 seconds.
-        val remote = ProfilePersistence.load(targetUser)
+        val remote = ProfilePersistence.load(profileRequestTarget)
         // Level progress is stored/read through the dedicated MongoDB level endpoint.
         // /api/users may omit these fields, so relying on that response alone silently
         // forces every public profile to display Lv.1.
-        val levelSnapshot = runCatching { ProfilePersistence.loadLevelProfile(targetUser) }.getOrNull()
+        val levelSnapshot = runCatching { ProfilePersistence.loadLevelProfile(profileRequestTarget) }.getOrNull()
+        // Resolve the signed-in member once and keep this authoritative Family snapshot
+        // through the remainder of the profile merge; later legacy checks must not clear it.
+        val ownFamilySnapshot = if (!isOtherUser) runCatching { FamilyProfileApi.mine() }.getOrNull() else null
         // Restore membership from MongoDB even if the public profile family fields were deleted.
-        if (!isOtherUser) runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
+        ownFamilySnapshot?.let { myFamily ->
             if (myFamily.id.isNotBlank()) {
                 ownFamilyCode = myFamily.id; ownFamilyName = myFamily.name; ownFamilyImage = myFamily.image
                 ownFamilyCreatorId = myFamily.ownerAccountId.ifBlank { currentUserId }
@@ -677,7 +695,7 @@ fun PublicProfileScreen(
         // account aliases, so a missing/stale profile familyCode cannot hide an
         // already-created Family on the signed-in user's own profile.
         if (!isOtherUser && !hasOwnFamily) {
-            runCatching { FamilyProfileApi.mine() }.getOrNull()?.let { myFamily ->
+            ownFamilySnapshot?.let { myFamily ->
                 if (myFamily.id.isNotBlank()) {
                     ownFamilyCode = myFamily.id
                     ownFamilyName = myFamily.name
