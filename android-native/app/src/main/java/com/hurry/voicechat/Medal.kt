@@ -38,7 +38,7 @@ import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val RAW_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/"
+private const val RAW_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/"
 private val String.fullUrl: String get() = if (this.startsWith("http")) this else RAW_URL + this.removePrefix("/")
 
 data class MedalItem(
