@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
     private suspend fun checkForHurryUpdate() {
         withContext(Dispatchers.IO) {
             runCatching {
-                val api = URL("https://api.github.com/repos/khaiwilsan676-alt/Zyora-Voice-Chat/releases/latest")
+                val api = URL("https://api.github.com/repos/khaiwilsan676-alt/Khai-dev/releases/latest")
                 val connection = (api.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
@@ -753,7 +753,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                                     val room = mineCreatedRoom ?: HurryRoom(
                                         id = stableOwnerId.ifBlank { "mine-room" },
                                         name = "Room",
-                                        image = authPrefs.getString("image", "").orEmpty().ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/default-avatar.png" },
+                                        image = authPrefs.getString("image", "").orEmpty().ifBlank { "https://zyora-server-emo9.onrender.com/default-avatar.png" },
                                         country = authPrefs.getString("country", "").orEmpty(),
                                         accountId = stableOwnerId.ifBlank { userId }
                                     ).also {
@@ -929,7 +929,7 @@ private fun HurryNativeRoot(onLogout: () -> Unit) {
                     ) {
                         AsyncImage(
                             model = banner.senderAvatar.ifBlank {
-                                "https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/default-avatar.png"
+                                "https://zyora-server-emo9.onrender.com/default-avatar.png"
                             },
                             contentDescription = "Sender avatar",
                             modifier = Modifier.size(42.dp).clip(CircleShape),
@@ -1202,7 +1202,7 @@ private fun KeptRoomGlobalOverlay(room: HurryRoom, onOpen: () -> Unit, onExit: (
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = room.image.ifBlank { "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/default-avatar.png" },
+                model = room.image.ifBlank { "https://zyora-server-emo9.onrender.com/default-avatar.png" },
                 contentDescription = "Kept room",
                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                 contentScale = ContentScale.Crop
