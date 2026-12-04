@@ -239,7 +239,12 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
             }
         }
         val register = Emitter.Listener {
-            socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId }).put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+            followScope.launch {
+                val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+                socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId })
+                    .put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                    .put("idToken", idToken))
+            }
         }
         socket.on("follow_updated", followListener)
         socket.on("profile_follow_updated", followListener)
@@ -247,7 +252,12 @@ fun MeScreen(onOpen: (String) -> Unit = {}, onPublicProfile: (RoomProfileUser) -
         socket.on("seller_center_status_updated", sellerStatusListener)
         socket.on(Socket.EVENT_CONNECT, register)
         socket.connect()
-        if (socket.connected()) socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId }).put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"))
+        if (socket.connected()) followScope.launch {
+            val idToken = SocketIOConfig.getFirebaseIdToken() ?: return@launch
+            socket.emit("register", JSONObject().put("userId", uid.ifBlank { visitorUserId })
+                .put("accountId", visitorUserId).put("deviceName", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                .put("idToken", idToken))
+        }
         onDispose {
             socket.off("follow_updated", followListener)
             socket.off("profile_follow_updated", followListener)
