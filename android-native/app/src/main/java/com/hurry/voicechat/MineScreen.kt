@@ -213,7 +213,7 @@ fun MineNativePage(onBack: () -> Unit, createdRoom: HurryRoom? = null, following
             } else {
                 item {
                     Column(Modifier.fillMaxWidth().padding(top=24.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-                        AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Hurry-Voice-Chat/main/public/file_0000000047308211a02722299d1fda2e.png", null, Modifier.size(50.dp))
+                        AsyncImage("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000047308211a02722299d1fda2e.png", null, Modifier.size(50.dp))
                         Text(nativeText(languageCode, "no_data"), color=Color(0xFF9CA3AF), fontSize=14.sp)
                     }
                 }
