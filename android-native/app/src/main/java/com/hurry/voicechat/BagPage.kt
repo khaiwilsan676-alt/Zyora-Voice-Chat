@@ -2,6 +2,7 @@ package com.hurry.voicechat
 
 import android.net.Uri
 import android.widget.VideoView
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -56,39 +58,53 @@ fun BagPage(onBack: () -> Unit = {}) {
 
     LaunchedEffect(userId) {
         if (userId.isBlank()) { loading = false; return@LaunchedEffect }
-        val result = runCatching {
-            withContext(Dispatchers.IO) {
-                val encoded = URLEncoder.encode(userId, "UTF-8")
-                val connection = (URL("https://zyora-server-emo9.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                }
-                try {
-                    if (connection.responseCode !in 200..299) error("Bag inventory unavailable")
-                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                    val array = json.optJSONArray("items") ?: org.json.JSONArray()
-                    buildList {
-                        for (i in 0 until array.length()) {
-                            val item = array.optJSONObject(i) ?: continue
-                            val tab = item.optString("tab")
-                            if (tab == "Avatar Frame" || tab == "Theme" || tab == "Entry") {
-                                add(BagRewardItem(
-                                    item.optString("itemId"),
-                                    item.optString("name", "Reward"),
-                                    tab,
-                                    item.optString("image"),
-                                    item.optString("video"),
-                                    item.optString("duration"),
-                                    item.optLong("expiresAt", 0L)
-                                ))
+        var loaded = false
+        for (attempt in 0 until 3) {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val encoded = URLEncoder.encode(userId, "UTF-8")
+                    val connection = (URL("https://zyora-server-emo9.onrender.com/api/store/inventory/$encoded").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 12000
+                        readTimeout = 20000
+                        useCaches = false
+                        setRequestProperty("Cache-Control", "no-cache, no-store")
+                        setRequestProperty("Pragma", "no-cache")
+                    }
+                    try {
+                        if (connection.responseCode !in 200..299) error("Bag inventory unavailable")
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        val array = json.optJSONArray("items") ?: org.json.JSONArray()
+                        buildList {
+                            for (i in 0 until array.length()) {
+                                val item = array.optJSONObject(i) ?: continue
+                                val tab = item.optString("tab")
+                                if (tab == "Avatar Frame" || tab == "Theme" || tab == "Entry") {
+                                    add(BagRewardItem(
+                                        item.optString("itemId"),
+                                        item.optString("name", "Reward"),
+                                        tab,
+                                        item.optString("image"),
+                                        item.optString("video"),
+                                        item.optString("duration"),
+                                        item.optLong("expiresAt", 0L)
+                                    ))
+                                }
                             }
                         }
-                    }
-                } finally { connection.disconnect() }
+                    } finally { connection.disconnect() }
+                }
             }
+            if (result.isSuccess) {
+                rewards = result.getOrThrow()
+                loaded = true
+                break
+            }
+            if (attempt < 2) delay(1200L * (attempt + 1))
         }
-        rewards = result.getOrDefault(emptyList())
         loading = false
+        if (!loaded) {
+            Toast.makeText(context, "Bag inventory could not load. Please try again.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F6FA))) {
