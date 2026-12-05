@@ -256,10 +256,14 @@ fun RoomInfo(
                         )
                         // The public profile's dedicated MongoDB level endpoint is authoritative.
                         // /api/users can omit level fields and incorrectly leave room rows at Lv.1.
+                        // Keep profile metadata and level as independent sources:
+                        // /api/level/profile is authoritative for level but may omit gender,
+                        // country, avatar and other fields returned by /api/users.
                         val remoteProfile = runCatching {
-                            ProfilePersistence.loadLevelProfile(levelTarget)
-                        }.getOrNull() ?: runCatching {
                             ProfilePersistence.load(levelTarget)
+                        }.getOrNull()
+                        val remoteLevelProfile = runCatching {
+                            ProfilePersistence.loadLevelProfile(levelTarget)
                         }.getOrNull()
                         val roomProfileCountry = if (base.country.isBlank()) {
                             runCatching {
@@ -275,7 +279,7 @@ fun RoomInfo(
                         val resolved = base.copy(
                             country = roomProfileCountry.ifBlank { base.country },
                             gender = roomProfileGender,
-                            level = remoteProfile?.let { zyoraPublicLevel(it) } ?: base.level
+                            level = remoteLevelProfile?.let { zyoraPublicLevel(it) } ?: remoteProfile?.let { zyoraPublicLevel(it) } ?: base.level
                         )
                         runCatching {
                             val db = NativeIndexDatabase(context)
@@ -287,7 +291,7 @@ fun RoomInfo(
                                     .put("country", resolved.country.ifBlank { saved.optString("country") })
                                     .put("gender", resolved.gender.ifBlank { saved.optString("gender") })
                                     .put("level", resolved.level)
-                                    .put("levelExp", remoteProfile?.let { zyoraLevelExp(it) } ?: saved.optLong("levelExp", 0L))
+                                    .put("levelExp", remoteLevelProfile?.let { zyoraLevelExp(it) } ?: remoteProfile?.let { zyoraLevelExp(it) } ?: saved.optLong("levelExp", 0L))
                                     .put("updatedAt", System.currentTimeMillis())
                             )
                         }
