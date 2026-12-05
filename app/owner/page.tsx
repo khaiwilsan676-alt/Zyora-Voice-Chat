@@ -36,6 +36,7 @@ import MasterWalletTab from '@/components/owner/MasterWalletTab';
 import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
 import DiscoverPostsTab from '@/components/owner/DiscoverPostsTab';
+import BannerTab from '@/components/owner/BannerTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
@@ -1438,6 +1439,8 @@ export default function StaffPanel() {
 
         {activeTab === 'posts' && <DiscoverPostsTab />}
 
+        {activeTab === 'banners' && <BannerTab ownerSessionToken={ownerSessionToken} />}
+
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
           activeTab !== 'game_wild_party' &&
@@ -1447,6 +1450,7 @@ export default function StaffPanel() {
           activeTab !== 'feedback' &&
           activeTab !== 'official_msg' &&
           activeTab !== 'posts' &&
+          activeTab !== 'banners' &&
           activeTab !== 'reports' &&
           activeTab !== 'bans' &&
           activeTab !== 'dashboard' && (
