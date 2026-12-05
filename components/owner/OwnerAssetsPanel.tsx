@@ -14,7 +14,8 @@ type AssetType =
   | 'Level Frame'
   | 'Level Medal'
   | 'Family Reward'
-  | 'Daily Check-in';
+  | 'Daily Check-in'
+  | 'Profile Tag';
 
 type Asset = {
   id: string;
@@ -31,12 +32,14 @@ const ASSET_BASE = 'https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev
 const HISTORY_PAGE_SIZE = 20;
 
 const ASSETS: Asset[] = [
-  { id: 'c1', name: '1', tab: 'Chat Bubble', type: 'Chat bubble', image: 'file_000000003d888211822aa6837fe5013c.png' },
-  { id: 'c2', name: '2', tab: 'Chat Bubble', type: 'Chat bubble', image: 'file_000000006044821186ff566329797142.png' },
-  { id: 'c3', name: '3', tab: 'Chat Bubble', type: 'Chat bubble', image: 'file_00000000c44c81f598f62ae8a45e13a7.png' },
-  { id: 'c4', name: '4', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_122831.png' },
-  { id: 'c5', name: '5', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_122743.png' },
-  { id: 'c6', name: '6', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_121752.png' },
+  { id: 'c1', name: 'Hi~ Welcome', tab: 'Chat Bubble', type: 'Chat bubble', image: '' },
+  { id: 'c2', name: 'Royal Trophy', tab: 'Chat Bubble', type: 'Chat bubble', image: '' },
+  { id: 'tag-head', name: 'Official Head', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'file_000000005c388246a5d95dba880d7eb9.png', source: 'zyora' },
+  { id: 'tag-official', name: 'Official', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_102250.png', source: 'zyora' },
+  { id: 'tag-admin', name: 'Admin', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_114117.png', source: 'zyora' },
+  { id: 'tag-service', name: 'Service', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_102207.png', source: 'zyora' },
+  { id: 'tag-host', name: 'Host', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261028_154914.png', source: 'zyora' },
+  { id: 'tag-seller', name: 'Coin Seller', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_105359.png', source: 'zyora' },
   { id: 'vw1', name: 'Emerald Wave', tab: 'Voice', type: 'Voice', image: '' },
   { id: 't1', name: 'Seafood', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0004.jpg' },
   { id: 't2', name: 'Night Sky', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0005.jpg' },
@@ -114,6 +117,44 @@ const ASSETS: Asset[] = [
   { id: 'dc7a', name: 'Daily Check-in Day 7 ×3 Days', tab: 'Daily Check-in', type: 'Daily Check-in', image: 'file_0000000044388211996656afc9ce9c03.png', source: 'zyora' },
   { id: 'dc7b', name: 'Daily Check-in Day 7 Bonus ×3 Days', tab: 'Daily Check-in', type: 'Daily Check-in', image: 'IMG-20260903-WA0077.jpg', source: 'zyora' },
 ];
+
+function StoreChatBubblePreview({ itemId, className = 'h-12 w-28' }: { itemId: string; className?: string }) {
+  if (itemId === 'c2') {
+    return <div className={`relative flex ${className} items-center justify-center overflow-visible`}>
+      <div className="absolute inset-x-[7%] top-[17%] bottom-[15%] rounded-[18px] border-[3px] border-[#FCD34D] bg-gradient-to-b from-[#390501] via-[#520902] to-[#7D1605] shadow-[0_0_10px_rgba(245,158,11,.35)]">
+        <div className="absolute inset-[3px] rounded-[13px] border border-[#FFF0A6]/70" />
+        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-semibold text-[#FFF2C2]">Hi~ Welcome</span>
+      </div>
+      <span className="absolute right-[2%] top-0 text-lg leading-none text-[#FDE68A]">♛</span>
+    </div>;
+  }
+  return <div className={`relative flex ${className} items-center justify-center overflow-visible`}>
+    <div className="absolute left-[3%] right-[11%] top-[19%] bottom-[13%] rounded-full border border-[#FFF2F6]/90 bg-gradient-to-b from-[#F393A7] via-[#D73A64] to-[#B0113A] shadow-[0_5px_8px_rgba(201,24,74,.28)]">
+      <div className="absolute inset-x-[4%] top-[5%] h-[43%] rounded-full bg-gradient-to-b from-white/45 to-transparent" />
+      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-medium text-white drop-shadow">Hi~ Welcome</span>
+    </div>
+    <span className="absolute right-[3%] top-[2%] rotate-12 text-[17px] leading-none text-[#FF8FAB] drop-shadow">♥</span>
+    <span className="absolute right-0 bottom-[3%] rotate-[-8deg] text-[26px] leading-none text-[#EA4270] drop-shadow">♥</span>
+    <span className="absolute right-[14%] top-[3%] text-[10px] leading-none text-[#FFC2D1]">♥</span>
+    <span className="absolute right-[2%] top-[27%] text-[12px] leading-none text-[#FF9EBA]">♥</span>
+  </div>;
+}
+
+function StoreVoiceWavePreview({ className = 'h-12 w-12' }: { className?: string }) {
+  return <svg viewBox="0 0 100 100" className={className} aria-label="Emerald Wave" role="img">
+    <defs>
+      <radialGradient id="emeraldHalo"><stop offset="44%" stopColor="#00E676" stopOpacity="0"/><stop offset="62%" stopColor="#00E676" stopOpacity=".35"/><stop offset="84%" stopColor="#059669" stopOpacity=".25"/><stop offset="100%" stopColor="#064E3B" stopOpacity="0"/></radialGradient>
+      <filter id="emeraldGlow"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <circle cx="50" cy="50" r="48" fill="url(#emeraldHalo)"/>
+    {[29,34,39].map((r,i)=><circle key={r} cx="50" cy="50" r={r} fill="none" stroke={i===0?'#00E676':i===1?'#34D399':'#86EFAC'} strokeWidth={i===0?3.8:2.2} opacity={i===0?.72:.86} strokeDasharray={i===1?'3 2':undefined} filter="url(#emeraldGlow)"/>)}
+    {Array.from({length:10},(_,i)=>{const a=(i*36-90)*Math.PI/180;const x=50+42*Math.cos(a),y=50+42*Math.sin(a);return <circle key={i} cx={x} cy={y} r={i%2?1.4:2.1} fill={i%3?'#69F0AE':'#FFEA00'} opacity=".9"/>;})}
+  </svg>;
+}
+
+function ProfileTagPreview({ image, name }: { image: string; name: string }) {
+  return <img src={ASSET_BASE + image} alt={name} title={name} className="h-7 max-w-[112px] object-contain" />;
+}
 
 function extractSpecialIdCandidate(rawInput: string): string | null {
   const trimmed = rawInput.trim();
@@ -445,7 +486,13 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
             Title
           </label>
           <div className="relative flex w-full max-w-md items-center rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#197477] focus-within:bg-white">
-            {selected && (selected.image ? (
+            {selected && (selected.type === 'Chat bubble' ? (
+              <StoreChatBubblePreview itemId={selected.id} className="mr-2.5 h-8 w-12 shrink-0" />
+            ) : selected.type === 'Voice' ? (
+              <StoreVoiceWavePreview className="mr-2.5 h-8 w-8 shrink-0" />
+            ) : selected.type === 'Profile Tag' ? (
+              <ProfileTagPreview image={selected.image} name={selected.name} />
+            ) : selected.image ? (
               <img src={assetUrl(selected)} alt={selected.name} className="mr-2.5 h-8 w-8 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-0.5" />
             ) : (
               <span className="mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#062E24] shadow-[0_0_10px_rgba(16,185,129,.35)]" aria-label="Emerald Wave">
@@ -498,10 +545,11 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
           </div>
 
           {selectedTags.length > 0 && (
-            <div className="flex max-w-md flex-wrap gap-1.5 pt-1">
-              {selectedTags.map((tag) => (
-                <span key={tag} className="inline-flex items-center rounded-full border border-[#197477]/20 bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>
-              ))}
+            <div className="flex max-w-md flex-wrap items-center gap-2 pt-1">
+              {selectedTags.map((tag) => {
+                const tagAsset = ASSETS.find((asset) => asset.type === 'Profile Tag' && asset.name.toLowerCase() === tag.toLowerCase());
+                return tagAsset ? <ProfileTagPreview key={tag} image={tagAsset.image} name={tagAsset.name} /> : <span key={tag} className="inline-flex items-center rounded-full border border-[#197477]/20 bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>;
+              })}
             </div>
           )}
 
@@ -548,11 +596,15 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
                       }}
                       className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2 text-center transition-all hover:border-[#197477] hover:bg-[#197477]/5"
                     >
-                      {asset.image ? (
+                      {asset.type === 'Chat bubble' ? (
+                        <StoreChatBubblePreview itemId={asset.id} className="h-14 w-full" />
+                      ) : asset.type === 'Voice' ? (
+                        <StoreVoiceWavePreview className="h-14 w-14" />
+                      ) : asset.type === 'Profile Tag' ? (
+                        <div className="flex h-14 w-full items-center justify-center"><ProfileTagPreview image={asset.image} name={asset.name} /></div>
+                      ) : asset.image ? (
                         <img src={assetUrl(asset)} alt={asset.name} className="h-14 w-14 rounded-md bg-white object-contain p-1" />
-                      ) : (
-                        <span className="flex h-14 w-14 items-center justify-center rounded-md bg-slate-100 text-[#197477] text-2xl" aria-label="Voice wave">〰</span>
-                      )}
+                      ) : null}
                       <span className="w-full truncate text-[11px] font-bold text-slate-800">
                         {asset.name}
                       </span>
