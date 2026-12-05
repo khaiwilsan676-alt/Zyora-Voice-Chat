@@ -75,6 +75,10 @@ internal fun zyoraPublicLevel(profile: JSONObject?): Int {
     return calculated
 }
 
+/** Minimum cumulative EXP represented by an explicit legacy level. */
+internal fun zyoraLevelExpAtStart(level: Int): Long =
+    (1 until level.coerceIn(1, 100)).sumOf { zyoraExpRequiredAtLevel(it) }
+
 internal fun zyoraLevelProgress(totalExp: Long): ZyoraLevelProgress {
     var remaining = totalExp.coerceAtLeast(0L)
     var level = 1
