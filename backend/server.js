@@ -465,8 +465,22 @@ function roomLevelFromProfile(profile, fallback = 1) {
   };
   const totalExp = readExp(profile);
   if (totalExp === null) {
-    const legacy = Number(profile?.level);
-    return Number.isFinite(legacy) && legacy >= 1 ? Math.min(100, Math.floor(legacy)) : Math.min(100, Math.max(1, Number(fallback) || 1));
+    const readExplicitLevel = (value) => {
+      if (!value || typeof value !== "object") return null;
+      for (const key of ["level", "userLevel", "lv"]) {
+        const level = Number(value[key]);
+        if (Number.isFinite(level) && level >= 1 && level <= 100 && value[key] !== null && value[key] !== "") {
+          return Math.floor(level);
+        }
+      }
+      for (const key of ["profile", "userData", "stats"]) {
+        const nested = readExplicitLevel(value[key]);
+        if (nested !== null) return nested;
+      }
+      return null;
+    };
+    const legacy = readExplicitLevel(profile);
+    return legacy ?? Math.min(100, Math.max(1, Number(fallback) || 1));
   }
   const requiredAtLevel = (level) => {
     if (level === 1) return 20000;
