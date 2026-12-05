@@ -54,4 +54,49 @@ function encodeGetBannersResponse(rows = [], error = "") {
   return Buffer.concat(fields);
 }
 
-module.exports = { encodeGetBannersResponse };
+
+
+function encodeBool(fieldNumber, value) {
+  return value ? Buffer.concat([encodeVarint(fieldNumber << 3), encodeVarint(1)]) : Buffer.alloc(0);
+}
+
+function encodeInt64(fieldNumber, value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return Buffer.alloc(0);
+  return Buffer.concat([
+    encodeVarint(fieldNumber << 3),
+    encodeVarint(BigInt(Math.trunc(number)))
+  ]);
+}
+
+function encodeLevelProfileUser(user = {}) {
+  const profile = user.profile && typeof user.profile === "object" ? JSON.stringify(user.profile) : "";
+  const userData = user.userData && typeof user.userData === "object" ? JSON.stringify(user.userData) : "";
+  return Buffer.concat([
+    encodeString(1, user.uid),
+    encodeString(2, user.id),
+    encodeString(3, user.appLongId),
+    encodeString(4, user.accountId),
+    encodeString(5, user.name),
+    encodeString(6, user.image),
+    encodeInt32(7, user.level),
+    encodeInt64(8, user.levelExp),
+    encodeInt64(9, user.exp),
+    encodeString(10, profile),
+    encodeString(11, userData)
+  ]);
+}
+
+function encodeGetLevelProfileResponse(user = null, error = "") {
+  const fields = [];
+  if (user && typeof user === "object") {
+    const payload = encodeLevelProfileUser(user);
+    fields.push(encodeBool(1, true));
+    fields.push(Buffer.concat([encodeVarint(18), encodeVarint(payload.length), payload]));
+  } else {
+    fields.push(encodeString(3, error || "User not found"));
+  }
+  return Buffer.concat(fields);
+}
+
+module.exports = { encodeGetBannersResponse, encodeGetLevelProfileResponse };
