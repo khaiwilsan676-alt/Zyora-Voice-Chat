@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -59,6 +60,45 @@ private object LeaderboardChromaCache {
         override fun sizeOf(key: String, value: ImageBitmap): Int =
             ((value.width.toLong() * value.height.toLong() * 4L) / 1024L)
                 .coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+}
+
+// FIXED LEVEL BADGE (Lv.1 aur Lv.10+ exact same X, Y slot me, 0.5dp upar)
+@Composable
+private fun LeaderboardLevelBadge(level: Int, raw: String) {
+    val badgeFontSize = when {
+        level >= 100 -> 4.6.sp
+        level >= 10 -> 5.6.sp
+        else -> 7.sp
+    }
+    Box(
+        contentAlignment = Alignment.CenterEnd,
+        modifier = Modifier.height(16.dp).width(34.dp)
+    ) {
+        AsyncImage(
+            model = raw + zyoraLevelBadgeAsset(level),
+            contentDescription = "Level",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .padding(end = 4.dp)
+                .offset(x = 1.dp, y = (-2.5).dp)
+                .width(14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Lv.$level",
+                color = Color.White,
+                fontSize = badgeFontSize,
+                letterSpacing = if (level >= 10) (-0.2).sp else 0.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -415,7 +455,15 @@ private fun rememberLeaderboardAvatarImageLoader(): ImageLoader {
 
 private data class ZyoraRank(
     val id: String, val name: String, val image: String, val coins: Long,
-    val country: String = "", val gender: String = "", val level: Int = 1
+    val country: String = "", val gender: String = "", val level: Int = 1,
+    val ownerId: String = "", val ownerName: String = "", val isRoom: Boolean = false
+)
+
+private data class ZyoraOwnRoom(
+    val roomId: String,
+    val name: String,
+    val image: String,
+    val country: String = ""
 )
 
 private data class ZyoraLeaderboardData(val rows: List<ZyoraRank>, val endsAt: Long)
@@ -435,22 +483,118 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
             if (connection.responseCode !in 200..299) return@withContext ZyoraLeaderboardData(emptyList(), 0L)
             val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val array = root.optJSONArray("leaderboard")
+            val isRoomTab = tab == "room"
             val rows = (0 until (array?.length() ?: 0)).mapNotNull { index ->
                 val item = array?.optJSONObject(index) ?: return@mapNotNull null
+                val ownerObj = item.optJSONObject("owner") ?: item.optJSONObject("host")
+                val parsedOwnerId = listOf("ownerId", "hostId", "creatorId", "userId", "ownerUid", "hostUid", "uid")
+                    .firstNotNullOfOrNull { key -> item.optString(key).takeIf { it.isNotBlank() } }
+                    ?: ownerObj?.let { o ->
+                        listOf("userId", "id", "_id", "uid").firstNotNullOfOrNull { key -> o.optString(key).takeIf { it.isNotBlank() } }
+                    }.orEmpty()
+                val parsedOwnerName = listOf("ownerName", "hostName", "creatorName", "userName")
+                    .firstNotNullOfOrNull { key -> item.optString(key).takeIf { it.isNotBlank() } }
+                    ?: ownerObj?.optString("name").orEmpty()
                 ZyoraRank(
-                    id = item.optString(if (tab == "room") "roomId" else "userId"),
+                    id = item.optString(if (isRoomTab) "roomId" else "userId")
+                        .ifBlank { item.optString("id").ifBlank { item.optString("_id") } },
                     name = item.optString("name", "User"),
-                    image = item.optString("image"),
+                    image = item.optString("image")
+                        .ifBlank { item.optString("avatar").ifBlank { item.optString("roomImage").ifBlank { item.optString("cover") } } },
                     coins = item.optLong("coins"),
                     country = item.optString("country"),
                     gender = item.optString("gender").ifBlank { "Male" },
-                    level = if (item.has("levelExp") || item.has("exp")) zyoraLevelProgress(zyoraLevelExp(item)).level else item.optInt("level", 1)
+                    level = if (item.has("levelExp") || item.has("exp")) zyoraLevelProgress(zyoraLevelExp(item)).level else item.optInt("level", 1),
+                    ownerId = parsedOwnerId,
+                    ownerName = parsedOwnerName,
+                    isRoom = isRoomTab
                 )
             }
             ZyoraLeaderboardData(rows, root.optLong("endsAt"))
         } finally {
             connection.disconnect()
         }
+    }
+
+private suspend fun loadZyoraOwnRoom(ownUserIds: Set<String>, ownName: String): ZyoraOwnRoom? =
+    withContext(Dispatchers.IO) {
+        if (ownUserIds.isEmpty() && ownName.isBlank()) return@withContext null
+        val primaryUserId = ownUserIds.firstOrNull().orEmpty()
+        val endpoints = buildList {
+            add("${SocketIOConfig.BASE_URL}/api/rooms")
+            if (primaryUserId.isNotBlank()) {
+                add("${SocketIOConfig.BASE_URL}/api/room/my?userId=${URLEncoder.encode(primaryUserId, "UTF-8")}")
+            }
+        }
+        for (endpoint in endpoints) {
+            val found = runCatching {
+                val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                    useCaches = false
+                    setRequestProperty("Cache-Control", "no-cache, no-store")
+                    setRequestProperty("Pragma", "no-cache")
+                }
+                try {
+                    if (connection.responseCode !in 200..299) return@runCatching null
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }.trim()
+                    if (body.isBlank()) return@runCatching null
+                    val roomList = mutableListOf<JSONObject>()
+                    if (body.startsWith("[")) {
+                        val arr = JSONArray(body)
+                        for (i in 0 until arr.length()) {
+                            arr.optJSONObject(i)?.let { roomList.add(it) }
+                        }
+                    } else {
+                        val obj = JSONObject(body)
+                        val arr = obj.optJSONArray("rooms")
+                            ?: obj.optJSONArray("data")
+                            ?: obj.optJSONArray("list")
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                arr.optJSONObject(i)?.let { roomList.add(it) }
+                            }
+                        } else {
+                            val single = obj.optJSONObject("room") ?: obj.optJSONObject("data") ?: obj
+                            if (single.has("roomId") || single.has("name") || single.has("_id")) {
+                                roomList.add(single)
+                            }
+                        }
+                    }
+                    val matched = roomList.firstOrNull { room ->
+                        val ownerObj = room.optJSONObject("owner") ?: room.optJSONObject("host")
+                        val rOwnerIds = buildSet {
+                            listOf("ownerId", "hostId", "creatorId", "userId", "ownerUid", "hostUid", "uid").forEach { k ->
+                                room.optString(k).takeIf { it.isNotBlank() }?.let { add(it) }
+                            }
+                            ownerObj?.let { o ->
+                                listOf("userId", "id", "_id", "uid").forEach { k ->
+                                    o.optString(k).takeIf { it.isNotBlank() }?.let { add(it) }
+                                }
+                            }
+                        }
+                        val rOwnerName = listOf("ownerName", "hostName", "creatorName")
+                            .firstNotNullOfOrNull { k -> room.optString(k).takeIf { it.isNotBlank() } }
+                            ?: ownerObj?.optString("name").orEmpty()
+                        val rId = room.optString("roomId").ifBlank { room.optString("id").ifBlank { room.optString("_id") } }
+                        rOwnerIds.any { it in ownUserIds } ||
+                            (rId.isNotBlank() && rId in ownUserIds) ||
+                            (ownName.isNotBlank() && rOwnerName.equals(ownName, ignoreCase = true))
+                    } ?: return@runCatching null
+
+                    val rId = matched.optString("roomId").ifBlank { matched.optString("id").ifBlank { matched.optString("_id") } }
+                    val rName = matched.optString("name").ifBlank { matched.optString("roomName").ifBlank { matched.optString("title") } }
+                    val rImage = listOf("image", "avatar", "cover", "roomImage", "dp", "icon")
+                        .firstNotNullOfOrNull { k -> matched.optString(k).takeIf { it.isNotBlank() } }.orEmpty()
+                    val rCountry = matched.optString("country")
+                    if (rId.isBlank() && rName.isBlank()) null else ZyoraOwnRoom(rId, rName, rImage, rCountry)
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+            if (found != null) return@withContext found
+        }
+        null
     }
 
 private fun leaderboardShortName(name: String): String =
@@ -502,6 +646,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
     var leaderboardRows by remember { mutableStateOf<List<ZyoraRank>>(emptyList()) }
     var leaderboardEndsAt by remember { mutableLongStateOf(0L) }
     var leaderboardNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var ownRoom by remember { mutableStateOf<ZyoraOwnRoom?>(null) }
 
     val tabs=listOf("honour" to "Honour","charm" to "Charm","room" to "Room")
     val periods=listOf("daily" to "Daily","weekly" to "Weekly","monthly" to "Monthly")
@@ -519,14 +664,74 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
 
     val authPrefs = remember { context.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE) }
     val ownUserId = authPrefs.getString("userId", authPrefs.getString("id", "")).orEmpty()
+    val ownUserIds = remember(authPrefs) {
+        listOf("userId", "id", "_id", "uid", "accountId")
+            .mapNotNull { authPrefs.getString(it, null)?.trim()?.takeIf { v -> v.isNotBlank() } }
+            .toSet()
+    }
     val ownName = authPrefs.getString("name", authPrefs.getString("displayName", "You")).orEmpty().ifBlank { "You" }
     val ownGender = authPrefs.getString("gender", "Male").orEmpty().ifBlank { "Male" }
     val ownAvatar = authPrefs.getString("avatar", authPrefs.getString("image", "/default-avatar.png")).orEmpty().let { if (it.startsWith("http", ignoreCase = true)) it else raw + it.removePrefix("/") }
 
-    val ownIndex = leaderboardRows.indexOfFirst { (ownUserId.isNotBlank() && it.id == ownUserId) || it.name.equals(ownName, ignoreCase = true) }
+    val savedRoomId = remember(authPrefs) {
+        listOf("roomId", "myRoomId", "ownRoomId")
+            .firstNotNullOfOrNull { authPrefs.getString(it, null)?.trim()?.takeIf { v -> v.isNotBlank() } }.orEmpty()
+    }
+    val savedRoomName = remember(authPrefs) {
+        listOf("roomName", "myRoomName", "ownRoomName")
+            .firstNotNullOfOrNull { authPrefs.getString(it, null)?.trim()?.takeIf { v -> v.isNotBlank() } }.orEmpty()
+    }
+    val savedRoomImage = remember(authPrefs) {
+        listOf("roomImage", "myRoomImage", "roomAvatar", "roomCover")
+            .firstNotNullOfOrNull { authPrefs.getString(it, null)?.trim()?.takeIf { v -> v.isNotBlank() } }.orEmpty()
+    }
+
+    LaunchedEffect(ownUserIds, ownName, liveRefreshSignal) {
+        val fetched = runCatching { loadZyoraOwnRoom(ownUserIds, ownName) }.getOrNull()
+        if (fetched != null) ownRoom = fetched
+    }
+
+    val ownIndex = leaderboardRows.indexOfFirst { !it.isRoom && ((ownUserId.isNotBlank() && it.id == ownUserId) || it.id in ownUserIds || it.name.equals(ownName, ignoreCase = true)) }
     val ownRankText = if (ownIndex >= 0) "${ownIndex + 1}" else "-"
     val ownLevel = leaderboardRows.getOrNull(ownIndex)?.level ?: 1
     val ownCoins = if (ownIndex >= 0) leaderboardRows[ownIndex].coins else 0L
+
+    val effectiveRoomId = ownRoom?.roomId?.ifBlank { savedRoomId } ?: savedRoomId
+    val effectiveRoomName = ownRoom?.name?.ifBlank { savedRoomName } ?: savedRoomName
+    val effectiveRoomImage = ownRoom?.image?.ifBlank { savedRoomImage } ?: savedRoomImage
+
+    val ownRoomIndex = leaderboardRows.indexOfFirst { row ->
+        row.isRoom && (
+            (effectiveRoomId.isNotBlank() && row.id == effectiveRoomId) ||
+            (row.ownerId.isNotBlank() && row.ownerId in ownUserIds) ||
+            (row.id.isNotBlank() && row.id in ownUserIds) ||
+            (row.ownerName.isNotBlank() && row.ownerName.equals(ownName, ignoreCase = true)) ||
+            (effectiveRoomName.isNotBlank() && row.name.equals(effectiveRoomName, ignoreCase = true))
+        )
+    }
+    val matchedOwnRoom = leaderboardRows.getOrNull(ownRoomIndex)
+
+    val bottomRankText = if (tab == "room") {
+        if (ownRoomIndex >= 0) "${ownRoomIndex + 1}" else "-"
+    } else {
+        ownRankText
+    }
+    val bottomAvatar = if (tab == "room") {
+        val roomImg = matchedOwnRoom?.image?.ifBlank { effectiveRoomImage } ?: effectiveRoomImage
+        leaderboardAvatarUrl(roomImg, raw).ifBlank { ownAvatar }
+    } else {
+        ownAvatar
+    }
+    val bottomName = if (tab == "room") {
+        matchedOwnRoom?.name?.ifBlank { effectiveRoomName }?.ifBlank { ownName } ?: ownName
+    } else {
+        ownName
+    }
+    val bottomCoins = if (tab == "room") {
+        matchedOwnRoom?.coins ?: 0L
+    } else {
+        ownCoins
+    }
 
     LaunchedEffect(tab, period, liveRefreshSignal) {
         // MongoDB is the only source of leaderboard totals; never hydrate stale
@@ -764,10 +969,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                 CustomGenderIcon(rank1.gender.equals("female", true), Modifier.size(10.dp))
                                             }
                                         }
-                                        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                                            AsyncImage(model = raw + zyoraLevelBadgeAsset(rank1.level), contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                            Text("Lv." + rank1.level, color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                                        }
+                                        LeaderboardLevelBadge(level = rank1.level, raw = raw)
                                     }
                                 }
                                 Spacer(Modifier.height(2.dp))
@@ -836,10 +1038,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                         CustomGenderIcon(rank2.gender.equals("female", true), Modifier.size(10.dp))
                                                     }
                                                 }
-                                                Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                                                    AsyncImage(model = raw + zyoraLevelBadgeAsset(rank2.level), contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                                    Text("Lv." + rank2.level, color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                                                }
+                                                LeaderboardLevelBadge(level = rank2.level, raw = raw)
                                             }
                                         }
                                         Spacer(Modifier.height(2.dp))
@@ -902,10 +1101,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                                         CustomGenderIcon(rank3.gender.equals("female", true), Modifier.size(10.dp))
                                                     }
                                                 }
-                                                Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                                                    AsyncImage(model = raw + zyoraLevelBadgeAsset(rank3.level), contentDescription = "Level", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                                    Text("Lv." + rank3.level, color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                                                }
+                                                LeaderboardLevelBadge(level = rank3.level, raw = raw)
                                             }
                                         }
                                         Spacer(Modifier.height(2.dp))
@@ -1048,10 +1244,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                                             if (tab != "room") {
                                                 Spacer(Modifier.height(4.dp))
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                                                        AsyncImage(model = raw + zyoraLevelBadgeAsset(user.level), contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                                                        Text("Lv." + user.level, color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                                                    }
+                                                    LeaderboardLevelBadge(level = user.level, raw = raw)
                                                 }
                                             }
                                         }
@@ -1104,7 +1297,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = ownRankText,
+                    text = bottomRankText,
                     color = Color(0xFFE7B865),
                     fontSize = 16.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -1113,8 +1306,8 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 )
                 Spacer(Modifier.width(6.dp))
                 AsyncImage(
-                    model = ownAvatar,
-                    contentDescription = "Your avatar",
+                    model = bottomAvatar,
+                    contentDescription = if (tab == "room") "Your room avatar" else "Your avatar",
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(50)),
@@ -1125,7 +1318,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = leaderboardShortName(ownName), 
+                            text = leaderboardShortName(bottomName), 
                             color = Color.White, 
                             fontSize = 15.sp, 
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, 
@@ -1144,10 +1337,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                     }
                     if (tab != "room") {
                         Spacer(Modifier.height(4.dp))
-                        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.height(16.dp).width(34.dp)) {
-                            AsyncImage(model = raw + zyoraLevelBadgeAsset(ownLevel), contentDescription = "Level Image", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            Text("Lv." + ownLevel, color = Color.White, fontSize = 7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.padding(end = 4.dp).offset(x = 1.dp, y = (-2).dp))
-                        }
+                        LeaderboardLevelBadge(level = ownLevel, raw = raw)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -1160,7 +1350,7 @@ fun Leaderboard(onBack:()->Unit={}, initialTab:String="honour", onOpenProfile:(R
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = leaderboardCoinText(ownCoins), 
+                        text = leaderboardCoinText(bottomCoins), 
                         color = Color(0xFFE7B865), 
                         fontSize = 15.sp, 
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
