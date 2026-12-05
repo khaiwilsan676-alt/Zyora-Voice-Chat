@@ -29,8 +29,8 @@ message LevelProfileUser {
   string name = 5;
   string image = 6;
   int32 level = 7;
-  int64 level_exp = 8;
-  int64 exp = 9;
+  optional int64 level_exp = 8;
+  optional int64 exp = 9;
   string profile_json = 10;
   string user_data_json = 11;
 }
