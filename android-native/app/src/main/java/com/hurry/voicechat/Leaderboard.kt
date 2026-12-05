@@ -522,7 +522,6 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                 val limiter = Semaphore(8)
                 rows.map { row ->
                     async(Dispatchers.IO) {
-                        if (row.level > 1) return@async row
                         val identity = if (isRoomTab) row.ownerId else row.id
                         if (identity.isBlank()) return@async row
                         limiter.withPermit {
