@@ -463,24 +463,24 @@ function roomLevelFromProfile(profile, fallback = 1) {
     }
     return null;
   };
+  const readExplicitLevel = (value) => {
+    if (!value || typeof value !== "object") return null;
+    for (const key of ["level", "userLevel", "lv"]) {
+      const level = Number(value[key]);
+      if (Number.isFinite(level) && level >= 1 && level <= 100 && value[key] !== null && value[key] !== "") {
+        return Math.floor(level);
+      }
+    }
+    for (const key of ["profile", "userData", "stats"]) {
+      const nested = readExplicitLevel(value[key]);
+      if (nested !== null) return nested;
+    }
+    return null;
+  };
+  const explicitLevel = readExplicitLevel(profile);
   const totalExp = readExp(profile);
   if (totalExp === null) {
-    const readExplicitLevel = (value) => {
-      if (!value || typeof value !== "object") return null;
-      for (const key of ["level", "userLevel", "lv"]) {
-        const level = Number(value[key]);
-        if (Number.isFinite(level) && level >= 1 && level <= 100 && value[key] !== null && value[key] !== "") {
-          return Math.floor(level);
-        }
-      }
-      for (const key of ["profile", "userData", "stats"]) {
-        const nested = readExplicitLevel(value[key]);
-        if (nested !== null) return nested;
-      }
-      return null;
-    };
-    const legacy = readExplicitLevel(profile);
-    return legacy ?? Math.min(100, Math.max(1, Number(fallback) || 1));
+    return explicitLevel ?? Math.min(100, Math.max(1, Number(fallback) || 1));
   }
   const requiredAtLevel = (level) => {
     if (level === 1) return 20000;
@@ -509,7 +509,10 @@ function roomLevelFromProfile(profile, fallback = 1) {
     remaining -= requiredAtLevel(level);
     level += 1;
   }
-  return level;
+  // MongoDB legacy records can contain level=16 alongside levelExp=0.
+  // EXP is authoritative when it has advanced the account, but a zero/empty
+  // EXP field must never downgrade an explicit saved level.
+  return Math.max(level, explicitLevel || 1);
 }
 
 function getRoomUsers(roomId) {
@@ -4666,12 +4669,44 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("room_message", (message) => {
+  socket.on("room_message", async (message) => {
     if (!message?.roomId || !message?.senderId) return;
     const roomId = String(message.roomId);
     if (!socketIsInRoom(socket, roomId)) return;
     if (!socketOwnsIdentity(socket, message.senderId)) return;
-    io.to(`room:${roomId}`).emit("room_message", message);
+    const senderId = String(message.senderId);
+    const senderAccountId = String(message.senderAccountId || socket.accountId || senderId);
+    const roomMembers = roomUsers.get(roomId);
+    let roomMember = roomMembers?.get(senderAccountId) || roomMembers?.get(senderId);
+    if (!roomMember && roomMembers) {
+      roomMember = Array.from(roomMembers.values()).find((member) =>
+        String(member?.accountId || "") === senderAccountId ||
+        String(member?.userId || "") === senderId
+      );
+    }
+    let authoritativeLevel = roomMember
+      ? roomLevelFromProfile(roomMember.profile, roomMember.level || 1)
+      : 1;
+    // Refresh from MongoDB when this sender has no roster level yet; do not
+    // trust a client-supplied Lv.1 over the account's saved profile level.
+    if (authoritativeLevel <= 1 && db) {
+      try {
+        const profile = await findCanonicalLevelUser(senderId, senderAccountId);
+        if (profile) authoritativeLevel = roomLevelFromProfile(profile, authoritativeLevel);
+      } catch (error) {
+        console.error("Room chat sender level lookup failed:", error.message);
+      }
+    }
+    const normalizedMessage = {
+      ...message,
+      senderAccountId,
+      senderLevel: Math.max(
+        1,
+        Math.min(100, authoritativeLevel, 100),
+        Math.min(100, Math.max(1, Number(message.senderLevel) || 1))
+      )
+    };
+    io.to(`room:${roomId}`).emit("room_message", normalizedMessage);
   });
 
   socket.on("room_clear_chat", async (data = {}) => {
