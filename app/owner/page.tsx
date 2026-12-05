@@ -1319,7 +1319,9 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'game_wild_party', label: 'Wild Party', icon: '🦁' },
+              { id: 'game_fruit_rottle', label: 'Fruit Rottle', icon: '🍎' },
               { id: 'game_dragon_battle', label: 'Dragon Battle', icon: '🐉' },
+              { id: 'game_lucky_777', label: 'Lucky 777', icon: '🎰' },
             ]}
           />
 
@@ -1400,7 +1402,7 @@ export default function StaffPanel() {
           />
         )}
 
-        {(activeTab === 'game_wild_party' || activeTab === 'game_dragon_battle') && (
+        {(activeTab === 'game_wild_party' || activeTab === 'game_fruit_rottle' || activeTab === 'game_dragon_battle' || activeTab === 'game_lucky_777') && (
           <GameManagementTab
             activeTab={activeTab}
             isLoggedIn={isLoggedIn}
@@ -1458,7 +1460,9 @@ export default function StaffPanel() {
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
           activeTab !== 'game_wild_party' &&
+          activeTab !== 'game_fruit_rottle' &&
           activeTab !== 'game_dragon_battle' &&
+          activeTab !== 'game_lucky_777' &&
           activeTab !== 'themes' &&
           activeTab !== 'gift_catalog' &&
           activeTab !== 'feedback' &&
