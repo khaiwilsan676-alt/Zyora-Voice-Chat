@@ -1541,14 +1541,10 @@ fun PublicProfileScreen(
                                             "photoURL" to hostedUrl, "avatar" to hostedUrl,
                                             "avatarUrl" to hostedUrl, "profileImageUrl" to hostedUrl
                                         )
-                                        val saveTarget = TargetUser(
-                                            id = authPrefs.getString("id", "").orEmpty().ifBlank { ownerId },
-                                            uid = ownerId,
-                                            accountId = ownerAccountId
-                                        )
-                                        if (!ProfilePersistence.save(saveTarget, fields)) {
-                                            error("Photo uploaded but profile could not be saved. Please retry.")
-                                        }
+                                        // /api/upload-image persists the avatar URL to MongoDB
+                                        // in the same request as the media upload. Do not fail
+                                        // a successful upload because a second legacy PUT misses
+                                        // a duplicate/old user document.
                                         selectedAvatarUri = hostedUrl
                                         ProfilePersistence.updateCache(
                                             context,
