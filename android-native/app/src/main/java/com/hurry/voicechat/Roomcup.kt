@@ -238,7 +238,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             
             if (selectedOnline) {
                 val visibleUsers = remember(roomUsers,roomOwnerId) { roomUsers.filter { it.accountId.isNotBlank() }.distinctBy { it.accountId }.sortedWith(compareBy<ActiveUserNative> { if(it.accountId==roomOwnerId) 0 else 1 }.thenBy { it.name.lowercase() }) }
-                var genderByUser by remember(roomId) { mutableStateOf<Map<String,String>>(emptyMap()) }
+                var resolvedUsers by remember(roomId) { mutableStateOf(emptyList<ActiveUserNative>()) }
                 LaunchedEffect(roomId, visibleUsers) {
                     val resolved = withContext(Dispatchers.IO) {
                         val limiter = kotlinx.coroutines.sync.Semaphore(4)
@@ -246,12 +246,10 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                             visibleUsers.map { user ->
                                 async {
                                     limiter.withPermit {
-                                        fun validGender(value: String): String = value.trim().takeIf {
-                                            it.isNotBlank() && it != "null" && !it.equals("undefined", true)
+                                        fun valid(value: String): String = value.trim().takeIf {
+                                            it.isNotBlank() && it != "null" && !it.equals("undefined", true) &&
+                                                !it.equals("default-avatar.png", true) && !it.endsWith("/default-avatar.png", true)
                                         }.orEmpty()
-                                        val liveGender = validGender(user.gender)
-                                        // Always refresh from MongoDB when the Online Users tab opens;
-                                        // local snapshots are fallback-only and never mask current profile data.
                                         val remote = runCatching {
                                             ProfilePersistence.load(
                                                 TargetUser(id = user.accountId, uid = user.accountId, accountId = user.accountId)
@@ -260,23 +258,54 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                         val nested = remote?.optJSONObject("profile")
                                             ?: remote?.optJSONObject("userData")
                                             ?: remote?.optJSONObject("user")
+                                        val name = sequenceOf(
+                                            remote?.optString("name", "").orEmpty(),
+                                            remote?.optString("displayName", "").orEmpty(),
+                                            remote?.optString("userName", "").orEmpty(),
+                                            nested?.optString("name", "").orEmpty(),
+                                            nested?.optString("displayName", "").orEmpty(),
+                                            nested?.optString("userName", "").orEmpty(),
+                                            user.name
+                                        ).map(::valid).firstOrNull { it.isNotBlank() } ?: "User"
+                                        val image = sequenceOf(
+                                            remote?.optString("image", "").orEmpty(),
+                                            remote?.optString("dp", "").orEmpty(),
+                                            remote?.optString("avatar", "").orEmpty(),
+                                            remote?.optString("avatarUrl", "").orEmpty(),
+                                            remote?.optString("photoURL", "").orEmpty(),
+                                            remote?.optString("photoUrl", "").orEmpty(),
+                                            nested?.optString("image", "").orEmpty(),
+                                            nested?.optString("dp", "").orEmpty(),
+                                            nested?.optString("avatar", "").orEmpty(),
+                                            nested?.optString("avatarUrl", "").orEmpty(),
+                                            nested?.optString("photoURL", "").orEmpty(),
+                                            user.image
+                                        ).map(::valid).firstOrNull { it.isNotBlank() }.orEmpty()
                                         val gender = sequenceOf(
                                             remote?.optString("gender", "").orEmpty(),
                                             remote?.optString("sex", "").orEmpty(),
                                             nested?.optString("gender", "").orEmpty(),
                                             nested?.optString("sex", "").orEmpty(),
-                                            liveGender
-                                        ).map(::validGender).firstOrNull { it.isNotBlank() }.orEmpty()
-                                        user.accountId to gender
+                                            user.gender
+                                        ).map(::valid).firstOrNull { it.isNotBlank() }.orEmpty()
+                                        val level = sequenceOf(
+                                            remote?.optInt("level", 0) ?: 0,
+                                            remote?.optInt("userLevel", 0) ?: 0,
+                                            remote?.optInt("lv", 0) ?: 0,
+                                            nested?.optInt("level", 0) ?: 0,
+                                            user.level
+                                        ).firstOrNull { it > 0 } ?: 1
+                                        user.copy(name = name, image = image, gender = gender, level = level)
                                     }
                                 }
-                            }.map { it.await() }.toMap()
+                            }.map { it.await() }
                         }
                     }
-                    genderByUser = resolved.filterValues { it.isNotBlank() }
+                    resolvedUsers = resolved
                 }
+                val displayUsers = resolvedUsers.takeIf { it.isNotEmpty() } ?: visibleUsers
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(visibleUsers,key={_,u->u.accountId}) { _,u ->
+                    itemsIndexed(displayUsers,key={_,u->u.accountId}) { _,u ->
                         Row(Modifier.fillMaxWidth().clickable { onOpenProfile(u) }.padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
                             AsyncImage(model=u.image.ifBlank{"https://zyora-server-emo9.onrender.com/default-avatar.png"},contentDescription=u.name,modifier=Modifier.size(38.dp).clip(CircleShape),contentScale=ContentScale.Crop)
                             Column(Modifier.weight(1f).padding(start=9.dp)) {
@@ -286,7 +315,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                     else if(u.accountId in roomAdminIds) AsyncImage(model=ROOM_ADMIN_TAG,contentDescription="Room Admin",modifier=Modifier.width(36.dp).height(16.dp),contentScale=ContentScale.Fit)
                                 }
                                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    val gender = genderByUser[u.accountId].orEmpty()
+                                    val gender = u.gender
                                     if(gender.isNotBlank()) {
                                         val isFemale = gender.equals("female", true) || gender.equals("f", true) || gender == "♀"
                                         Box(Modifier.size(18.dp).clip(CircleShape).background(if(isFemale) Color(0xFFEC4899) else Color(0xFF3B82F6)),contentAlignment=Alignment.Center) {
