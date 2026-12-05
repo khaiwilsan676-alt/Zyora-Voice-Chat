@@ -1150,7 +1150,7 @@ app.get("/api/protobuf/v1/level/profile", async (req, res) => {
     }
     const identifiers = [...new Set([uid, accountId].filter(Boolean))];
     const conditions = identifiers.flatMap((value) => {
-      const numeric = /^\\d+$/.test(value) ? Number(value) : null;
+      const numeric = /^\d+$/.test(value) ? Number(value) : null;
       const fields = [
         "uid", "id", "appLongId", "userId",
         "accountId", "accountNumber", "displayAccountNumber", "displayUserNumber",
