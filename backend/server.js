@@ -1608,7 +1608,7 @@ app.get("/api/profile-image", async (req, res) => {
 const OWNER_BANNER_MAX_BYTES = 5 * 1024 * 1024;
 function ownerTokenFromRequest(req) {
   const header = String(req.headers.authorization || "");
-  return header.replace(/^Bearer\\s+/i, "").trim();
+  return header.replace(/^Bearer\s+/i, "").trim();
 }
 async function loadActiveOwnerBanners(mongo) {
   const now = Date.now();
@@ -1660,10 +1660,10 @@ app.post("/api/owner/banners", async (req, res) => {
     const days = Number(req.body?.days);
     const link = String(req.body?.link || "").trim().slice(0, 2048);
     const imageData = String(req.body?.imageData || "");
-    const match = /^data:(image\\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(imageData);
+    const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(imageData);
     if (!name) return res.status(400).json({ error: "Banner name is required" });
     if (![1, 7].includes(days)) return res.status(400).json({ error: "Banner duration must be 24 hours or 7 days" });
-    if (link && !/^https?:\\/\\//i.test(link)) return res.status(400).json({ error: "Banner link must use http or https" });
+    if (link && !/^https?:\/\//i.test(link)) return res.status(400).json({ error: "Banner link must use http or https" });
     if (!match) return res.status(400).json({ error: "A valid banner image is required" });
     const bytes = Buffer.from(match[2], "base64");
     if (!bytes.length || bytes.length > OWNER_BANNER_MAX_BYTES) return res.status(413).json({ error: "Banner image must be 5 MB or smaller" });
