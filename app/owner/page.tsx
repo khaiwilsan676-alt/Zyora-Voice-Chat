@@ -28,6 +28,7 @@ import Dashboard from '@/components/owner/Dashboard';
 import OwnerBan from '@/components/ownerban';
 import ManageRooms from '@/components/owner/ManageRooms';
 import ManageUsers from '@/components/owner/ManageUsers';
+import UserDetailTab from '@/components/owner/UserDetailTab';
 import SellerCenterUsers from '@/components/owner/SellerCenterUsers';
 import OwnerAssetsPanel from '@/components/owner/OwnerAssetsPanel';
 import GameManagementTab from '@/components/owner/GameManagementTab';
@@ -1244,6 +1245,7 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'manage_users', label: 'Manage Users', icon: '👤' },
+              { id: 'user_detail', label: 'User Detail', icon: '🔎' },
             ]}
           />
           <SidebarCategory
@@ -1371,6 +1373,8 @@ export default function StaffPanel() {
           />
         )}
 
+        {activeTab === 'user_detail' && <UserDetailTab users={users} ownerSessionToken={ownerSessionToken} />}
+
         {activeTab === 'manage_rooms' && <ManageRooms ownerSessionToken={ownerSessionToken} />}
 
         {activeTab === 'seller_center' && (
@@ -1459,6 +1463,7 @@ export default function StaffPanel() {
 
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
+          activeTab !== 'user_detail' &&
           activeTab !== 'game_wild_party' &&
           activeTab !== 'game_fruit_rottle' &&
           activeTab !== 'game_dragon_battle' &&
