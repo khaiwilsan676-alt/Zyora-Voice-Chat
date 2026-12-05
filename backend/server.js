@@ -4,6 +4,7 @@ const express = require("express");
 const http = require("http");
 const cors = require("cors");
 const { Server } = require("socket.io");
+const { createRateLimiter } = require("./request-guard");
 const { MongoClient } = require("mongodb");
 const { GitHubClient } = require("./github-document-db");
 const { redis, checkRedisConnection, setOnlineStatus, removeOnlineStatus, setSecondaryStatus, removeSecondaryStatus } = require("./redis");
@@ -81,21 +82,7 @@ async function attachReceivedGifts(users) {
   });
 }
 
-const requestRate = new Map();
-app.use((req, res, next) => {
-  const now = Date.now();
-  const ip = String(req.ip || req.socket.remoteAddress || "unknown");
-  const current = requestRate.get(ip);
-  if (!current || now - current.started >= 60000) {
-    requestRate.set(ip, { started: now, count: 1 });
-    return next();
-  }
-  current.count += 1;
-  if (current.count > 240) {
-    return res.status(429).json({ error: "Too many requests" });
-  }
-  next();
-});
+app.use(createRateLimiter({ limit: 240, windowMs: 60_000, maxKeys: 10_000 }));
 
 // Volatile handoff buffer only: no MongoDB/Redis/GitHub persistence. Owner IndexedDB is durable.
 const liveFeedbackBuffer = new Map();
