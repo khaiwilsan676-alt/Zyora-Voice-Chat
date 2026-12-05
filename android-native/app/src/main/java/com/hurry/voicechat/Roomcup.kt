@@ -240,7 +240,8 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                         }.getOrNull()
                                         val cachedGender = validGender(cached?.optString("gender", "").orEmpty())
                                             .ifBlank { validGender(cached?.optString("sex", "").orEmpty()) }
-                                        val remote = if (cachedGender.isBlank()) runCatching {
+                                        val liveGender = validGender(user.gender)
+                                        val remote = if (cachedGender.isBlank() && liveGender.isBlank()) runCatching {
                                             ProfilePersistence.load(
                                                 TargetUser(id = user.accountId, uid = user.accountId, accountId = user.accountId)
                                             )
@@ -253,6 +254,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                             remote?.optString("sex", "").orEmpty(),
                                             nested?.optString("gender", "").orEmpty(),
                                             nested?.optString("sex", "").orEmpty(),
+                                            liveGender,
                                             cachedGender
                                         ).map(::validGender).firstOrNull { it.isNotBlank() }.orEmpty()
                                         if (gender.isNotBlank()) runCatching {
