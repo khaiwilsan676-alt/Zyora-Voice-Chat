@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.basicMarquee
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -571,14 +573,24 @@ fun HomeScreen(
         return
     }
 
-    val banners = listOf(
-        "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000076748211956d089fccef8b2d.png",
-        "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e44c8211a42bb300082ad413.png",
-        RAW + "file_0000000033348246b73ea85588488c24.png"
+    var remoteBanners by remember { mutableStateOf<List<HomeBanner>>(emptyList()) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != HurryTab.HOME) return@LaunchedEffect
+        while (true) {
+            HurryApi.fetchHomeBanners()?.let { remoteBanners = it }
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    val fallbackBanners = listOf(
+        HomeBanner("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_0000000076748211956d089fccef8b2d.png", ""),
+        HomeBanner("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e44c8211a42bb300082ad413.png", ""),
+        HomeBanner(RAW + "file_0000000033348246b73ea85588488c24.png", "")
     )
+    val banners = if (remoteBanners.isNotEmpty()) remoteBanners else fallbackBanners
     val pager = rememberPagerState(pageCount = { banners.size })
     LaunchedEffect(pager, banners.size, selectedTab) {
         if (selectedTab != HurryTab.HOME) return@LaunchedEffect
+        if (pager.currentPage >= banners.size) pager.scrollToPage(0)
         while (true) {
             kotlinx.coroutines.delay(5_000L)
             pager.animateScrollToPage((pager.currentPage + 1) % banners.size)
@@ -842,16 +854,26 @@ fun HomeScreen(
                                         pageSpacing = 0.dp
                                     ) { page ->
                                         AsyncImage(
-                                            model = banners[page],
+                                            model = banners[page].imageUrl,
                                             contentDescription = null,
                                             modifier = Modifier.fillMaxSize().clickable(
                                                 indication = null, 
                                                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                            ) { 
-                                                when (page) {
-                                                    0 -> onFamily()
-                                                    1 -> onRoyalRecharge()
-                                                    else -> onRoomSupport()
+                                            ) {
+                                                val banner = banners[page]
+                                                if (remoteBanners.isNotEmpty()) {
+                                                    if (banner.link.isNotBlank()) {
+                                                        runCatching {
+                                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(banner.link))
+                                                            context.startActivity(intent)
+                                                        }
+                                                    }
+                                                } else {
+                                                    when (page) {
+                                                        0 -> onFamily()
+                                                        1 -> onRoyalRecharge()
+                                                        else -> onRoomSupport()
+                                                    }
                                                 }
                                             },
                                             contentScale = ContentScale.Crop
