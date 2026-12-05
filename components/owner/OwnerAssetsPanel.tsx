@@ -239,8 +239,9 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
   const [assetNameQuery, setAssetNameQuery] = useState('');
   const [showAssetResults, setShowAssetResults] = useState(false);
   const [days, setDays] = useState('30');
-  const [tagsInput, setTagsInput] = useState('');
-  const selectedTags = useMemo(() => Array.from(new Set(tagsInput.split(',').map((tag) => tag.trim()).filter(Boolean))).slice(0, 8), [tagsInput]);
+  // Title format: "Emerald Wave, Popular, New" (asset first, then tags).
+  const titleParts = useMemo(() => assetNameQuery.split(',').map((part) => part.trim()).filter(Boolean), [assetNameQuery]);
+  const selectedTags = useMemo(() => Array.from(new Set(titleParts.slice(1))).slice(0, 8), [titleParts]);
   const [history, setHistory] = useState<any[]>([]);
   const [historyPage, setHistoryPage] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -253,7 +254,7 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
 
   // Match across ALL assets when typing in Title input
   const matchingAssets = useMemo(() => {
-    const query = assetNameQuery.trim().toLowerCase();
+    const query = (titleParts[0] || '').toLowerCase();
     if (!query) return [];
     return ASSETS.filter(
       (asset) =>
@@ -261,22 +262,22 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
         asset.tab.toLowerCase().includes(query) ||
         asset.type.toLowerCase().includes(query)
     );
-  }, [assetNameQuery]);
+  }, [titleParts]);
 
   const exactMatchedAsset = useMemo(() => {
-    const query = assetNameQuery.trim().toLowerCase();
+    const query = (titleParts[0] || '').toLowerCase();
     if (!query) return null;
     return ASSETS.find((asset) => asset.name.toLowerCase() === query) || null;
-  }, [assetNameQuery]);
+  }, [titleParts]);
 
   const specialIdCandidate = useMemo(
-    () => extractSpecialIdCandidate(assetNameQuery),
+    () => extractSpecialIdCandidate(titleParts[0] || ''),
     [assetNameQuery]
   );
 
   const isTypingSpecialIdWord = useMemo(
-    () => /^(special|vip)/i.test(assetNameQuery.trim()) && !specialIdCandidate,
-    [assetNameQuery, specialIdCandidate]
+    () => /^(special|vip)/i.test((titleParts[0] || '').trim()) && !specialIdCandidate,
+    [titleParts, specialIdCandidate]
   );
 
   const activeAsset = selected || exactMatchedAsset;
@@ -447,7 +448,13 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
             {selected && (selected.image ? (
               <img src={assetUrl(selected)} alt={selected.name} className="mr-2.5 h-8 w-8 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-0.5" />
             ) : (
-              <span className="mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-lg text-[#197477]" aria-label="Voice wave">〰</span>
+              <span className="mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#062E24] shadow-[0_0_10px_rgba(16,185,129,.35)]" aria-label="Emerald Wave">
+                <svg viewBox="0 0 32 32" className="h-7 w-7" role="img" aria-hidden="true">
+                  <circle cx="16" cy="16" r="12.2" fill="none" stroke="#00E676" strokeOpacity=".42" strokeWidth="2.2"/>
+                  <path d="M5 16c3-7 5 7 8 0s5-7 8 0 5 7 6 0" fill="none" stroke="#34D399" strokeWidth="2.2" strokeLinecap="round"/>
+                  <path d="M7 19c3-5 5 5 8 0s5-5 8 0 4 5 5 0" fill="none" stroke="#A7F3D0" strokeWidth="1.2" strokeLinecap="round"/>
+                </svg>
+              </span>
             ))}
             {selectedSpecialId && !selected && (
               <span className="mr-2.5 shrink-0 rounded-md bg-[#197477] px-2 py-1 text-[10px] font-extrabold tracking-wide text-white">
@@ -470,7 +477,7 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
                 setSelectedSpecialId(null);
                 setShowAssetResults(Boolean(nextVal.trim()));
               }}
-              placeholder="Type asset name or Special ID..."
+              placeholder="Asset name / Special ID, Tags..."
               className="h-11 w-full bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 outline-none"
             />
             {(assetNameQuery || selected || selectedSpecialId) && (
@@ -489,6 +496,14 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
               </button>
             )}
           </div>
+
+          {selectedTags.length > 0 && (
+            <div className="flex max-w-md flex-wrap gap-1.5 pt-1">
+              {selectedTags.map((tag) => (
+                <span key={tag} className="inline-flex items-center rounded-full border border-[#197477]/20 bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>
+              ))}
+            </div>
+          )}
 
           {/* Matching Asset Images & Special ID Card Input ke Neeche */}
           {showAssetResults && assetNameQuery.trim() && (
@@ -556,13 +571,6 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
               ) : null}
             </div>
           )}
-        </div>
-
-        {/* Optional catalogue tags */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-bold text-slate-600" htmlFor="owner-asset-tags">Tags (comma separated)</label>
-          <input id="owner-asset-tags" value={tagsInput} onChange={(event) => setTagsInput(event.target.value)} placeholder="e.g. Popular, New, Limited" className="h-11 w-full max-w-md rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none focus:border-[#197477] focus:bg-white" />
-          {selectedTags.length > 0 && <div className="flex flex-wrap gap-2">{selectedTags.map((tag) => <span key={tag} className="rounded-full bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>)}</div>}
         </div>
 
         {/* Days Input */}
