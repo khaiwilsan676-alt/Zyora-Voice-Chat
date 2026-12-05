@@ -516,8 +516,8 @@ private suspend fun loadZyoraLeaderboard(tab: String, period: String): ZyoraLead
                 )
             }
             // The leaderboard payload may omit levelExp or carry a stale Lv.1.
-            // Resolve only missing/default levels from the same canonical MongoDB
-            // snapshot used by the Level page, with bounded parallelism.
+            // Resolve every displayed row from the same canonical MongoDB snapshot
+            // used by the Level page, so stale payload levels cannot win.
             val resolvedRows = coroutineScope {
                 val limiter = Semaphore(8)
                 rows.map { row ->
