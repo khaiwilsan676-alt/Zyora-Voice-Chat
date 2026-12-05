@@ -250,11 +250,16 @@ fun RoomInfo(
                 launch(kotlinx.coroutines.Dispatchers.IO) {
                     limiter.withPermit {
                         val base = initial[member.accountId] ?: member
+                        val levelTarget = TargetUser(
+                            id = member.accountId, uid = member.accountId, accountId = member.accountId,
+                            name = base.name, image = base.image, gender = base.gender, country = base.country
+                        )
+                        // The public profile's dedicated MongoDB level endpoint is authoritative.
+                        // /api/users can omit level fields and incorrectly leave room rows at Lv.1.
                         val remoteProfile = runCatching {
-                            ProfilePersistence.load(TargetUser(
-                                id = member.accountId, uid = member.accountId, accountId = member.accountId,
-                                name = base.name, image = base.image, gender = base.gender, country = base.country
-                            ))
+                            ProfilePersistence.loadLevelProfile(levelTarget)
+                        }.getOrNull() ?: runCatching {
+                            ProfilePersistence.load(levelTarget)
                         }.getOrNull()
                         val roomProfileCountry = if (base.country.isBlank()) {
                             runCatching {
@@ -270,7 +275,7 @@ fun RoomInfo(
                         val resolved = base.copy(
                             country = roomProfileCountry.ifBlank { base.country },
                             gender = roomProfileGender,
-                            level = remoteProfile?.let { zyoraLevelProgress(zyoraLevelExp(it)).level } ?: base.level
+                            level = remoteProfile?.let { zyoraPublicLevel(it) } ?: base.level
                         )
                         runCatching {
                             val db = NativeIndexDatabase(context)
@@ -339,10 +344,13 @@ fun RoomInfo(
         val (profile, country) = kotlinx.coroutines.coroutineScope {
             val profileTask = async(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
-                    ProfilePersistence.load(TargetUser(
+                    val ownerTarget = TargetUser(
                         id = ownerId, uid = ownerId, accountId = ownerId,
                         name = roomOwner.name, image = roomOwner.image
-                    ))
+                    )
+                    // Match PublicProfile: read level from the dedicated MongoDB level endpoint.
+                    ProfilePersistence.loadLevelProfile(ownerTarget)
+                        ?: ProfilePersistence.load(ownerTarget)
                 }.getOrNull()
             }
             val countryTask = async(kotlinx.coroutines.Dispatchers.IO) {
@@ -367,7 +375,7 @@ fun RoomInfo(
             .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }
             .orEmpty()
         val resolvedCountry = country.ifBlank { cachedCountry }
-        val resolvedOwnerLevel = profile?.let { zyoraLevelProgress(zyoraLevelExp(it)).level } ?: ownerLevel
+        val resolvedOwnerLevel = profile?.let { zyoraPublicLevel(it) } ?: ownerLevel
 
         withContext(kotlinx.coroutines.Dispatchers.Main) {
             if (!isLogoOwner) {
