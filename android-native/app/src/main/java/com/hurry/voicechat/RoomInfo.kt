@@ -358,13 +358,27 @@ fun RoomInfo(
             val profileTask = async(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
                     val ownerTarget = TargetUser(
-                        id = ownerId, uid = ownerId, accountId = ownerId,
+                        id = roomOwner.uid.ifBlank { ownerId },
+                        uid = roomOwner.uid.ifBlank { ownerId },
+                        accountId = ownerId,
                         name = roomOwner.name, image = roomOwner.image
                     )
-                    // Fetch the full profile first because the dedicated level endpoint
-                    // may omit gender and other public-profile metadata.
-                    ProfilePersistence.load(ownerTarget)
-                        ?: ProfilePersistence.loadLevelProfile(ownerTarget)
+                    // Always request both sources. A successful generic profile response
+                    // does not guarantee it contains level/EXP, so it must never suppress
+                    // the authoritative MongoDB level snapshot.
+                    val publicProfile = ProfilePersistence.load(ownerTarget)
+                    val levelProfile = ProfilePersistence.loadLevelProfile(ownerTarget)
+                    when {
+                        publicProfile == null -> levelProfile
+                        levelProfile == null -> publicProfile
+                        else -> org.json.JSONObject(publicProfile.toString()).apply {
+                            listOf("levelExp", "exp", "level", "userLevel", "lv").forEach { key ->
+                                if (levelProfile.has(key) && !levelProfile.isNull(key)) put(key, levelProfile.opt(key))
+                            }
+                            levelProfile.optJSONObject("profile")?.let { put("profile", it) }
+                            levelProfile.optJSONObject("userData")?.let { put("userData", it) }
+                        }
+                    }
                 }.getOrNull()
             }
             val countryTask = async(kotlinx.coroutines.Dispatchers.IO) {
