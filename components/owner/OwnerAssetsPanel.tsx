@@ -444,13 +444,11 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
             Title
           </label>
           <div className="relative flex w-full max-w-md items-center rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#197477] focus-within:bg-white">
-            {selected && (
-              <img
-                src={assetUrl(selected)}
-                alt={selected.name}
-                className="mr-2.5 h-8 w-8 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-0.5"
-              />
-            )}
+            {selected && (selected.image ? (
+              <img src={assetUrl(selected)} alt={selected.name} className="mr-2.5 h-8 w-8 shrink-0 rounded-md border border-slate-200 bg-white object-contain p-0.5" />
+            ) : (
+              <span className="mr-2.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-lg text-[#197477]" aria-label="Voice wave">〰</span>
+            ))}
             {selectedSpecialId && !selected && (
               <span className="mr-2.5 shrink-0 rounded-md bg-[#197477] px-2 py-1 text-[10px] font-extrabold tracking-wide text-white">
                 ID
