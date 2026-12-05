@@ -19,6 +19,7 @@ const GAMES: Record<GameTab, { key: GameKey; title: string }> = {
   game_lucky_777: { key: 'lucky777', title: 'Lucky 777' },
 };
 
+const PROBABILITY_STORAGE_KEY = 'zyora-owner-game-probabilities';
 
 export default function GameManagementTab({
   activeTab,
@@ -26,9 +27,19 @@ export default function GameManagementTab({
   ownerSessionToken,
 }: GameManagementTabProps) {
   const [winningChances, setWinningChances] = useState<Partial<Record<GameKey, string>>>({});
+  const [rounds, setRounds] = useState<Partial<Record<GameKey, number>>>({});
   const selectedGame = GAMES[activeTab];
   const winningChance = winningChances[selectedGame.key] ?? '10';
   const [connectionState, setConnectionState] = useState<'connecting' | 'live' | 'offline'>('connecting');
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(PROBABILITY_STORAGE_KEY);
+      if (stored) setWinningChances(JSON.parse(stored));
+    } catch {
+      // Ignore malformed local owner-panel preferences.
+    }
+  }, []);
 
   useEffect(() => {
     if (!isLoggedIn || !ownerSessionToken) {
@@ -37,6 +48,13 @@ export default function GameManagementTab({
     }
 
     let active = true;
+    const handleRoundResult = (result: any) => {
+      if (!active || !result || !['wildparty', 'fruitparty', 'dragonbattle', 'lucky777'].includes(result.game)) return;
+      const round = Number(result.round);
+      if (!Number.isSafeInteger(round) || round <= 0) return;
+      setRounds(previous => ({ ...previous, [result.game as GameKey]: round }));
+    };
+
     const authenticateAndRequest = () => {
       if (!socket.connected) return;
       socket.emit('owner_panel_authenticate', { token: ownerSessionToken }, (result: any) => {
@@ -46,13 +64,16 @@ export default function GameManagementTab({
           return;
         }
         setConnectionState('live');
+        // The server sends the latest verified round only after this request.
+        socket.emit('owner_game_round_results_request');
       });
     };
 
     const handleConnect = () => authenticateAndRequest();
     const handleDisconnect = () => active && setConnectionState('offline');
 
-
+    // Subscribe before requesting results so the initial server response is not missed.
+    socket.on('owner_game_round_result', handleRoundResult);
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     if (socket.connected) authenticateAndRequest();
@@ -63,12 +84,21 @@ export default function GameManagementTab({
 
     return () => {
       active = false;
+      socket.off('owner_game_round_result', handleRoundResult);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
     };
   }, [isLoggedIn, ownerSessionToken]);
 
-
+  const saveProbability = () => {
+    const next = { ...winningChances, [selectedGame.key]: winningChance };
+    setWinningChances(next);
+    try {
+      localStorage.setItem(PROBABILITY_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Keep the current in-memory value if browser storage is unavailable.
+    }
+  };
 
   return (
     <div className="h-full w-full overflow-y-auto bg-[#f5f6f8]">
@@ -86,7 +116,7 @@ export default function GameManagementTab({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             ['Total Users', '—'],
-            ['Round No.', '—'],
+            ['Round ID', rounds[selectedGame.key] ? `#${rounds[selectedGame.key]}` : '—'],
             ['Total Win Coins', '—'],
             ['Total Loss Coins', '—'],
           ].map(([title, value]) => (
@@ -112,6 +142,13 @@ export default function GameManagementTab({
             />
             <span className="text-lg font-bold text-slate-500">%</span>
           </div>
+          <button
+            type="button"
+            onClick={saveProbability}
+            className="mt-3 h-11 rounded-xl bg-[#197477] px-6 text-sm font-bold text-white transition hover:bg-[#145f62]"
+          >
+            Save
+          </button>
         </div>
       </div>
     </div>
