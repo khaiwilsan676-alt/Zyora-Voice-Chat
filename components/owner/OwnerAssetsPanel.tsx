@@ -6,6 +6,7 @@ import { apiUrl } from '@/src/lib/api';
 
 type AssetType =
   | 'Chat bubble'
+  | 'Voice'
   | 'Theme'
   | 'Frame'
   | 'Vehicle'
@@ -36,6 +37,7 @@ const ASSETS: Asset[] = [
   { id: 'c4', name: '4', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_122831.png' },
   { id: 'c5', name: '5', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_122743.png' },
   { id: 'c6', name: '6', tab: 'Chat Bubble', type: 'Chat bubble', image: 'IMG_20260920_121752.png' },
+  { id: 'vw1', name: 'Emerald Wave', tab: 'Voice', type: 'Voice', image: '' },
   { id: 't1', name: 'Seafood', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0004.jpg' },
   { id: 't2', name: 'Night Sky', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0005.jpg' },
   { id: 't3', name: 'Seafood', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0006.jpg' },
@@ -237,6 +239,8 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
   const [assetNameQuery, setAssetNameQuery] = useState('');
   const [showAssetResults, setShowAssetResults] = useState(false);
   const [days, setDays] = useState('30');
+  const [tagsInput, setTagsInput] = useState('');
+  const selectedTags = useMemo(() => Array.from(new Set(tagsInput.split(',').map((tag) => tag.trim()).filter(Boolean))).slice(0, 8), [tagsInput]);
   const [history, setHistory] = useState<any[]>([]);
   const [historyPage, setHistoryPage] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -350,6 +354,7 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
             tab: activeAsset.tab,
             image: activeAsset.image,
             video: activeAsset.video || '',
+            tags: selectedTags,
             days: Number(days),
           }
         : {
@@ -530,11 +535,11 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
                       }}
                       className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2 text-center transition-all hover:border-[#197477] hover:bg-[#197477]/5"
                     >
-                      <img
-                        src={assetUrl(asset)}
-                        alt={asset.name}
-                        className="h-14 w-14 rounded-md bg-white object-contain p-1"
-                      />
+                      {asset.image ? (
+                        <img src={assetUrl(asset)} alt={asset.name} className="h-14 w-14 rounded-md bg-white object-contain p-1" />
+                      ) : (
+                        <span className="flex h-14 w-14 items-center justify-center rounded-md bg-slate-100 text-[#197477] text-2xl" aria-label="Voice wave">〰</span>
+                      )}
                       <span className="w-full truncate text-[11px] font-bold text-slate-800">
                         {asset.name}
                       </span>
@@ -553,6 +558,13 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
               ) : null}
             </div>
           )}
+        </div>
+
+        {/* Optional catalogue tags */}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-bold text-slate-600" htmlFor="owner-asset-tags">Tags (comma separated)</label>
+          <input id="owner-asset-tags" value={tagsInput} onChange={(event) => setTagsInput(event.target.value)} placeholder="e.g. Popular, New, Limited" className="h-11 w-full max-w-md rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 outline-none focus:border-[#197477] focus:bg-white" />
+          {selectedTags.length > 0 && <div className="flex flex-wrap gap-2">{selectedTags.map((tag) => <span key={tag} className="rounded-full bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>)}</div>}
         </div>
 
         {/* Days Input */}
@@ -624,18 +636,18 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
                   <td className="px-2 py-3 text-xs text-slate-700 tabular-nums">
                     {item.accountId}
                   </td>
-                  <td className="px-2 py-3 text-xs text-slate-700">{item.tab}</td>
+                  <td className="px-2 py-3 text-xs text-slate-700"><div>{item.tab}</div>{Array.isArray(item.tags) && item.tags.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{item.tags.map((tag: string) => <span key={tag} className="rounded-full bg-[#197477]/10 px-2 py-0.5 text-[9px] font-bold text-[#197477]">{tag}</span>)}</div>}</td>
                   <td className="px-2 py-3">
                     {isSpecialIdRecord && !item.image ? (
                       <span className="inline-flex items-center rounded-md bg-[#197477]/10 px-2.5 py-1 font-mono text-xs font-bold text-[#197477]">
                         {item.specialId || item.vipId || item.assetName || item.name}
                       </span>
                     ) : (
-                      <img
-                        src={sentAssetImg}
-                        alt={item.assetName || item.name || 'Sent asset'}
-                        className="h-9 w-9 rounded-lg border border-slate-100 bg-white object-contain p-1"
-                      />
+                      item.tab === 'Voice' && !item.image ? (
+                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xl text-[#197477]">〰</span>
+                      ) : (
+                        <img src={sentAssetImg} alt={item.assetName || item.name || 'Sent asset'} className="h-9 w-9 rounded-lg border border-slate-100 bg-white object-contain p-1" />
+                      )
                     )}
                   </td>
                   <td className="py-3 pr-4 text-xs text-slate-700">{item.days}</td>
