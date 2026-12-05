@@ -1071,6 +1071,35 @@ app.delete("/api/room-follows", async (req, res) => {
   }
 });
 
+// Resolve one canonical user document by exact identity priority. A broad MongoDB
+// $or can select a duplicate legacy row (often a profile with no EXP), causing
+// otherwise valid accounts to appear as Lv.1 in every room/public surface.
+async function findCanonicalLevelUser(uid, accountId) {
+  if (!db) return null;
+  const users = db.collection("users");
+  const candidates = [
+    ["uid", uid], ["id", uid], ["appLongId", uid],
+    ["accountId", accountId], ["accountNumber", accountId],
+    ["displayAccountNumber", accountId], ["displayUserNumber", accountId],
+    ["Account Number", accountId], ["Account ID", accountId],
+  ];
+  const seen = new Set();
+  for (const [field, raw] of candidates) {
+    const value = String(raw || "").trim();
+    if (!value) continue;
+    const key = field + ":" + value;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const user = await users.findOne({ [field]: value });
+    if (user) return user;
+    if (/^\\d+$/.test(value)) {
+      const numeric = await users.findOne({ [field]: Number(value) });
+      if (numeric) return numeric;
+    }
+  }
+  return null;
+}
+
 // The Android Level page and every public surface share this MongoDB-backed snapshot.
 // Keep this endpoint separate from generic /api/users so missing optional profile
 // fields can never silently turn a real level into Lv.1.
@@ -1081,21 +1110,7 @@ app.get("/api/level/profile", async (req, res) => {
     const accountId = String(req.query.accountId || "").trim();
     if (!uid && !accountId) return res.status(400).json({ error: "Missing uid or accountId" });
 
-    const identifiers = [...new Set([uid, accountId].filter(Boolean))];
-    const conditions = identifiers.flatMap((value) => {
-      const numeric = /^\d+$/.test(value) ? Number(value) : null;
-      const fields = [
-        "uid", "id", "appLongId", "userId",
-        "accountId", "accountNumber", "displayAccountNumber", "displayUserNumber",
-        "Account Number", "Account ID"
-      ];
-      return fields.flatMap((field) => [
-        { [field]: value },
-        ...(numeric !== null ? [{ [field]: numeric }] : [])
-      ]);
-    });
-
-    const user = await db.collection("users").findOne({ $or: conditions });
+    const user = await findCanonicalLevelUser(uid, accountId);
     if (!user) {
       res.set("Cache-Control", "no-store, no-cache, must-revalidate");
       return res.status(404).json({ error: "User not found" });
@@ -3654,19 +3669,10 @@ io.on("connection", (socket) => {
     let roomProfileData = null;
       if (db) {
         try {
-          const users = db.collection("users");
           const profileIdentity = String(userId || "");
-          const profileConditions = [
-            { accountId: accId },
-            { accountNumber: accId },
-            { displayUserNumber: accId },
-            ...(profileIdentity ? [
-              { uid: profileIdentity },
-              { id: profileIdentity },
-              { appLongId: profileIdentity },
-            ] : []),
-          ];
-          const profile = await users.findOne({ $or: profileConditions });
+          // Match the Firebase UID first, then the app account number. Do not
+          // use a broad $or: duplicate legacy rows can otherwise supply EXP=0.
+          const profile = await findCanonicalLevelUser(profileIdentity, accId);
           if (profile) {
             roomProfileData = profile;
             roomProfileLevel = roomLevelFromProfile(profile, clientLevel);
