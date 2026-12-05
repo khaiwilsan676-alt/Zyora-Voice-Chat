@@ -1100,21 +1100,53 @@ async function findCanonicalLevelUser(uid, accountId) {
     ["displayAccountNumber", accountId], ["displayUserNumber", accountId],
     ["Account Number", accountId], ["Account ID", accountId],
   ];
+  // Legacy migrations can leave duplicate MongoDB rows for one account.
+  // Collect all exact matches so a blank Lv.1 duplicate cannot mask the
+  // canonical row that contains the member's actual EXP/level.
+  const matches = [];
   const seen = new Set();
   for (const [field, raw] of candidates) {
     const value = String(raw || "").trim();
     if (!value) continue;
-    const key = field + ":" + value;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const user = await users.findOne({ [field]: value });
-    if (user) return user;
-    if (/^\\d+$/.test(value)) {
-      const numeric = await users.findOne({ [field]: Number(value) });
-      if (numeric) return numeric;
+    const variants = [value];
+    if (/^\\d+$/.test(value)) variants.push(Number(value));
+    for (const variant of variants) {
+      const rows = await users.find({ [field]: variant }).limit(25).toArray();
+      for (const row of rows) {
+        const identity = row?._id != null
+          ? String(row._id)
+          : [row?.uid, row?.id, row?.appLongId, row?.accountId].map((part) => String(part || "")).join("|");
+        if (!seen.has(identity)) {
+          seen.add(identity);
+          matches.push(row);
+        }
+      }
     }
   }
-  return null;
+  if (!matches.length) return null;
+  const readStoredExp = (value) => {
+    if (!value || typeof value !== "object") return 0;
+    for (const key of ["levelExp", "exp"]) {
+      const amount = Number(value[key]);
+      if (Number.isFinite(amount) && amount >= 0 && value[key] !== null && value[key] !== "") return amount;
+    }
+    for (const key of ["profile", "userData", "stats"]) {
+      const nested = readStoredExp(value[key]);
+      if (nested > 0) return nested;
+    }
+    return 0;
+  };
+  const updatedAt = (value) => {
+    const raw = value?.updatedAt ?? value?.updated_at ?? value?.modifiedAt ?? 0;
+    const parsed = typeof raw === "number" ? raw : Date.parse(String(raw));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  matches.sort((a, b) =>
+    roomLevelFromProfile(b, 1) - roomLevelFromProfile(a, 1) ||
+    readStoredExp(b) - readStoredExp(a) ||
+    updatedAt(b) - updatedAt(a)
+  );
+  return matches[0];
 }
 
 // The Android Level page and every public surface share this MongoDB-backed snapshot.
@@ -1134,7 +1166,7 @@ app.get("/api/level/profile", async (req, res) => {
     }
 
     const levelExpValue = user.levelExp ?? user.exp ?? user.profile?.levelExp ?? user.profile?.exp
-      ?? user.userData?.levelExp ?? user.userData?.exp;
+      ?? user.userData?.levelExp ?? user.userData?.exp ?? user.stats?.levelExp ?? user.stats?.exp;
     const levelExp = Number.isFinite(Number(levelExpValue)) && levelExpValue !== null && levelExpValue !== ""
       ? Math.max(0, Number(levelExpValue))
       : null;
@@ -1609,9 +1641,12 @@ app.post("/api/upload-image", async (req, res) => {
       $setOnInsert: { createdAt: Date.now() }
     }, { upsert: true });
     const url = "https://zyora-server-emo9.onrender.com/api/profile-image?id=" + encodeURIComponent(mediaId) + "&v=" + Date.now();
-    if (folder === "user-dp" && db) {
+    if (folder === "user-dp") {
+      // Persist through the Mongo connection that accepted the media write.
+      // The separate primary-db handle may still be reconnecting on cold start;
+      // skipping this update left the uploaded image orphaned.
       const avatarFields = { image: url, avatar: url, photo: url, imageUrl: url, profileImageUrl: url, imageUpdatedAt: new Date().toISOString(), updatedAt: Date.now() };
-      await db.collection("users").updateOne({ $or: [{ uid: userId }, { id: userId }, { appLongId: userId }, { accountId: userId }, { accountNumber: userId }, { displayUserNumber: userId }] },
+      await mongo.collection("users").updateOne({ $or: [{ uid: userId }, { id: userId }, { appLongId: userId }, { accountId: userId }, { accountNumber: userId }, { displayUserNumber: userId }] },
         { $set: avatarFields, $setOnInsert: { uid: userId, id: userId, appLongId: userId, createdAt: Date.now() } }, { upsert: true });
     }
     return res.json({ success: true, url, mediaId, size: bytes.length, storage: "mongodb" });
