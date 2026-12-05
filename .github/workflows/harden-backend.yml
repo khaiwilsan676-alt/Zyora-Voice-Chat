@@ -102,7 +102,12 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --prefix backend
 
       - name: Validate syntax
-        run: node --check backend/server.js
+        run: |
+          node --check backend/server.js
+          node --check backend/request-guard.js
+
+      - name: Run backend regression tests
+        run: npm test --prefix backend
 
       - name: Commit hardened backend
         run: |
