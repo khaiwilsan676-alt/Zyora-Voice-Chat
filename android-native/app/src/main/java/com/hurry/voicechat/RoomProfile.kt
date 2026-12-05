@@ -187,9 +187,7 @@ fun RoomProfile(
                         )
                     }.getOrNull()
                 }
-                if (profile != null) roomProfileLevel = zyoraLevelProgress(
-                    zyoraLevelExp(profile)
-                ).level
+                if (profile != null) roomProfileLevel = zyoraPublicLevel(profile)
                 kotlinx.coroutines.delay(10_000)
             }
         }
