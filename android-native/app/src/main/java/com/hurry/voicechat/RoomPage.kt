@@ -1240,7 +1240,8 @@ fun RoomPage(
             if (payload != null && payload.optString("roomId") == roomId) {
                 val id=payload.optString("id", "${payload.optString("senderId","user")}-${payload.optLong("createdAt",System.currentTimeMillis())}")
                 val type=payload.optString("type","message")
-                val senderId = payload.optString("senderAccountId",payload.optString("senderId",""))
+                val senderUid = payload.optString("senderId", "").trim()
+                val senderId = payload.optString("senderAccountId", senderUid).trim().ifBlank { senderUid }
                 // Never perform synchronous IndexDB/profile disk I/O on the Socket.IO
                 // callback thread. Parse and publish the message immediately; persist
                 // profile metadata in the room's owned IO scope in the background.
@@ -1271,7 +1272,11 @@ fun RoomPage(
                 if (message.senderLevel <= 1 && senderId.isNotBlank()) {
                     roomIoScope.launch {
                         val levelProfile = ProfilePersistence.loadLevelProfile(
-                            TargetUser(id = senderId, uid = senderId, accountId = senderId)
+                            TargetUser(
+                                id = senderUid.ifBlank { senderId },
+                                uid = senderUid,
+                                accountId = senderId
+                            )
                         )
                         val resolvedLevel = levelProfile?.let { zyoraPublicLevel(it) } ?: 1
                         if (resolvedLevel > 1) mainHandler.post {
