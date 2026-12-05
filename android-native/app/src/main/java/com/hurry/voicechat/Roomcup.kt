@@ -227,7 +227,6 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 var genderByUser by remember(roomId) { mutableStateOf<Map<String,String>>(emptyMap()) }
                 LaunchedEffect(roomId, visibleUsers) {
                     val resolved = withContext(Dispatchers.IO) {
-                        val db = NativeIndexDatabase(context)
                         val limiter = kotlinx.coroutines.sync.Semaphore(4)
                         kotlinx.coroutines.coroutineScope {
                             visibleUsers.map { user ->
@@ -236,12 +235,6 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                         fun validGender(value: String): String = value.trim().takeIf {
                                             it.isNotBlank() && it != "null" && !it.equals("undefined", true)
                                         }.orEmpty()
-                                        val cached = runCatching {
-                                            db.loadProfile("room_info_member:${user.accountId}")
-                                                ?: db.loadProfile(user.accountId)
-                                        }.getOrNull()
-                                        val cachedGender = validGender(cached?.optString("gender", "").orEmpty())
-                                            .ifBlank { validGender(cached?.optString("sex", "").orEmpty()) }
                                         val liveGender = validGender(user.gender)
                                         // Always refresh from MongoDB when the Online Users tab opens;
                                         // local snapshots are fallback-only and never mask current profile data.
@@ -258,8 +251,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                             remote?.optString("sex", "").orEmpty(),
                                             nested?.optString("gender", "").orEmpty(),
                                             nested?.optString("sex", "").orEmpty(),
-                                            liveGender,
-                                            cachedGender
+                                            liveGender
                                         ).map(::validGender).firstOrNull { it.isNotBlank() }.orEmpty()
                                         user.accountId to gender
                                     }
