@@ -19,3 +19,25 @@ message GetBannersResponse {
   repeated Banner banners = 1;
   string error = 2;
 }
+
+
+// Typed profile snapshot fields used by the Android profile/level refresh path.
+message LevelProfileUser {
+  string uid = 1;
+  string id = 2;
+  string app_long_id = 3;
+  string account_id = 4;
+  string name = 5;
+  string image = 6;
+  int32 level = 7;
+  optional int64 level_exp = 8;
+  optional int64 exp = 9;
+  string profile_json = 10;
+  string user_data_json = 11;
+}
+
+message GetLevelProfileResponse {
+  bool success = 1;
+  LevelProfileUser user = 2;
+  string error = 3;
+}
