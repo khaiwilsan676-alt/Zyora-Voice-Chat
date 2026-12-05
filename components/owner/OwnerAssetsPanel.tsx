@@ -702,7 +702,11 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
                       </span>
                     ) : (
                       item.tab === 'Voice' && !item.image ? (
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xl text-[#197477]">〰</span>
+                        <StoreVoiceWavePreview className="h-9 w-9" />
+                      ) : item.tab === 'Chat Bubble' && (item.itemId === 'c1' || item.itemId === 'c2' || !item.image) ? (
+                        <StoreChatBubblePreview itemId={String(item.itemId || 'c1')} className="h-9 w-20" />
+                      ) : item.tab === 'Public Profile Tags' && item.image ? (
+                        <img src={sentAssetImg} alt={item.assetName || item.name || 'Profile tag'} className="h-7 max-w-[112px] object-contain" />
                       ) : (
                         <img src={sentAssetImg} alt={item.assetName || item.name || 'Sent asset'} className="h-9 w-9 rounded-lg border border-slate-100 bg-white object-contain p-1" />
                       )
