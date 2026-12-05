@@ -10,7 +10,7 @@ on:
       - 'android-native/**'
       - '.github/workflows/protobuf-transport-tests.yml'
   push:
-    branches: [feature/protobuf-transport-v1]
+    branches: [feature/protobuf-transport-v1, feature/protobuf-profile-transport-v1]
     paths:
       - 'backend/server.js'
       - 'backend/protobuf-banners.js'
@@ -34,3 +34,17 @@ jobs:
           node --check backend/protobuf-banners.js
       - name: Run Protobuf wire-format tests
         run: node --test backend/test/protobuf-banners.test.js
+
+
+  android-protobuf-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile native Android app and generated Protobuf classes
+        working-directory: android-native
+        run: ./gradlew :app:compileDebugKotlin
