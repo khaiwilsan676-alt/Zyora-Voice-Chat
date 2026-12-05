@@ -60,7 +60,7 @@ function HelpBadge({ title }: { title: string }) {
   );
 }
 
-export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: string }) {
+export default function ManageRooms({ ownerSessionToken, initialOwnerIds, embedded = false }: { ownerSessionToken: string; initialOwnerIds?: string[]; embedded?: boolean }) {
   const [rooms, setRooms] = useState<RoomRecord[]>(() => roomsCache?.rooms || []);
   const [searchQuery, setSearchQuery] = useState('');
   const [stateFilter, setStateFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -212,7 +212,14 @@ export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: 
           };
         });
         roomsCache = { rooms: mapped, expiresAt: Date.now() + ROOM_CACHE_TTL };
-        if (active) setRooms(mapped);
+        if (active) {
+          setRooms(mapped);
+          if (embedded && initialOwnerIds?.length) {
+            const wanted = new Set(initialOwnerIds.map(value => String(value).trim()).filter(Boolean));
+            const ownedRoom = mapped.find(room => wanted.has(room.ownerId) || [room.raw?.ownerUid, room.raw?.ownerId, room.raw?.ownerAccountId, room.raw?.createdBy, room.raw?.hostId, room.raw?.userId, room.roomId].some(value => value && wanted.has(String(value))));
+            if (ownedRoom) setSelectedRoom(ownedRoom);
+          }
+        }
       } catch (error) {
         console.error('Owner Manage Rooms load failed:', error);
         if (active) setRooms([]);
@@ -222,7 +229,7 @@ export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: 
     };
     void loadRooms();
     return () => { active = false; };
-  }, []);
+  }, [embedded, initialOwnerIds?.join('|')]);
 
   const filteredRooms = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -321,7 +328,7 @@ export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: 
             </div>
           </div>
 
-          <div className="mt-4">
+          {!embedded && <div className="mt-4">
             <button
               type="button"
               onClick={() => setSelectedRoom(null)}
@@ -329,7 +336,7 @@ export default function ManageRooms({ ownerSessionToken }: { ownerSessionToken: 
             >
               Back to Rooms
             </button>
-          </div>
+          </div>}
         </div>
 
         <div className="px-6 pb-8 pt-2 flex-1 overflow-y-auto space-y-5">
