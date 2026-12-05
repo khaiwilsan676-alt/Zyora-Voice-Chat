@@ -37,6 +37,7 @@ import FeedbackTab from '@/components/owner/FeedbackTab';
 import OfficialMsgTab from '@/components/owner/OfficialMsgTab';
 import DiscoverPostsTab from '@/components/owner/DiscoverPostsTab';
 import BannerTab from '@/components/owner/BannerTab';
+import AnalysisTab from '@/components/owner/AnalysisTab';
 import OwnerUserModals from '@/components/owner/OwnerUserModals';
 import { apiUrl } from '@/src/lib/api';
 
@@ -1307,7 +1308,6 @@ export default function StaffPanel() {
             setIsSidebarOpen={setIsSidebarOpen}
             items={[
               { id: 'analytics', label: 'Analytics', icon: '📊' },
-              { id: 'agency', label: 'Agency Mgmt', icon: '🏢' },
             ]}
           />
 
@@ -1440,6 +1440,20 @@ export default function StaffPanel() {
         {activeTab === 'posts' && <DiscoverPostsTab />}
 
         {activeTab === 'banners' && <BannerTab ownerSessionToken={ownerSessionToken} />}
+
+        {activeTab === 'analytics' && (
+          <AnalysisTab
+            users={users}
+            feedbacks={feedbacks}
+            supportChats={supportChats}
+            privateMessages={privateMessages}
+            masterWalletHistory={masterWalletHistory}
+            luckyBagHistory={[]}
+            officialHistory={officialHistory}
+            loadingUsers={loadingUsers}
+            apiBase={ROOM_API_BASE}
+          />
+        )}
 
         {activeTab !== 'wallet' &&
           activeTab !== 'manage_users' &&
