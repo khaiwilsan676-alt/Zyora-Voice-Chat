@@ -146,15 +146,18 @@ fun RoomInfo(
                     fun valid(v:String)=v.trim().takeIf { it.isNotBlank() && it!="null" && !it.equals("undefined",true) && !it.equals("User",true) && !it.endsWith("/default-avatar.png",true) }.orEmpty()
                     val cn=valid(p?.optString("name").orEmpty())
                     val ci=valid(p?.optString("image").orEmpty()).ifBlank { valid(p?.optString("avatar").orEmpty()) }
-                    val remote=if(valid(row.name).isBlank()||valid(row.image).isBlank()) runCatching {
+                    // Fetch the full profile when gender is missing too; having a cached
+                    // name/avatar must not suppress the gender lookup.
+                    val remote=if(valid(row.name).isBlank()||valid(row.image).isBlank()||valid(row.gender).isBlank()) runCatching {
                         ProfilePersistence.load(TargetUser(id=row.accountId,uid=row.accountId,accountId=row.accountId,name=cn,image=ci))
                     }.getOrNull() else null
-                    fun rv(vararg keys:String)=keys.asSequence().map { valid(remote?.optString(it,"").orEmpty()) }.firstOrNull { it.isNotBlank() }.orEmpty()
+                    val remoteNested = remote?.optJSONObject("profile") ?: remote?.optJSONObject("userData") ?: remote?.optJSONObject("user")
+                    fun rv(vararg keys:String)=keys.asSequence().map { valid(remote?.optString(it,"").orEmpty()).ifBlank { valid(remoteNested?.optString(it,"").orEmpty()) } }.firstOrNull { it.isNotBlank() }.orEmpty()
                     val resolved=row.copy(
                         name=valid(row.name).ifBlank { cn }.ifBlank { rv("name","displayName","userName","nickname") },
                         image=valid(row.image).ifBlank { ci }.ifBlank { rv("image","avatar","profileImageUrl","dp","photo","photoURL","avatarUrl") },
                         country=row.country.ifBlank { p?.optString("country").orEmpty() }.ifBlank { remote?.optString("country").orEmpty() },
-                        gender=row.gender.ifBlank { p?.optString("gender").orEmpty() }.ifBlank { remote?.optString("gender").orEmpty() })
+                        gender=valid(row.gender).ifBlank { valid(p?.optString("gender").orEmpty()) }.ifBlank { valid(p?.optString("sex").orEmpty()) }.ifBlank { rv("gender","sex") })
                     if(resolved.name.isNotBlank()||resolved.image.isNotBlank()) {
                         runCatching {
                             val saved=db.loadProfile("room_info_member:${row.accountId}")?:org.json.JSONObject()
@@ -352,9 +355,10 @@ fun RoomInfo(
                         id = ownerId, uid = ownerId, accountId = ownerId,
                         name = roomOwner.name, image = roomOwner.image
                     )
-                    // Match PublicProfile: read level from the dedicated MongoDB level endpoint.
-                    ProfilePersistence.loadLevelProfile(ownerTarget)
-                        ?: ProfilePersistence.load(ownerTarget)
+                    // Fetch the full profile first because the dedicated level endpoint
+                    // may omit gender and other public-profile metadata.
+                    ProfilePersistence.load(ownerTarget)
+                        ?: ProfilePersistence.loadLevelProfile(ownerTarget)
                 }.getOrNull()
             }
             val countryTask = async(kotlinx.coroutines.Dispatchers.IO) {
