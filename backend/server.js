@@ -1058,6 +1058,63 @@ app.delete("/api/room-follows", async (req, res) => {
   }
 });
 
+// The Android Level page and every public surface share this MongoDB-backed snapshot.
+// Keep this endpoint separate from generic /api/users so missing optional profile
+// fields can never silently turn a real level into Lv.1.
+app.get("/api/level/profile", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: "Database unavailable" });
+    const uid = String(req.query.uid || "").trim();
+    const accountId = String(req.query.accountId || "").trim();
+    if (!uid && !accountId) return res.status(400).json({ error: "Missing uid or accountId" });
+
+    const identifiers = [...new Set([uid, accountId].filter(Boolean))];
+    const conditions = identifiers.flatMap((value) => {
+      const numeric = /^\\d+$/.test(value) ? Number(value) : null;
+      const fields = [
+        "uid", "id", "appLongId", "userId",
+        "accountId", "accountNumber", "displayAccountNumber", "displayUserNumber",
+        "Account Number", "Account ID"
+      ];
+      return fields.flatMap((field) => [
+        { [field]: value },
+        ...(numeric !== null ? [{ [field]: numeric }] : [])
+      ]);
+    });
+
+    const user = await db.collection("users").findOne({ $or: conditions });
+    if (!user) {
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const levelExpValue = user.levelExp ?? user.exp ?? user.profile?.levelExp ?? user.profile?.exp
+      ?? user.userData?.levelExp ?? user.userData?.exp;
+    const levelExp = Number.isFinite(Number(levelExpValue)) && levelExpValue !== null && levelExpValue !== ""
+      ? Math.max(0, Number(levelExpValue))
+      : null;
+    const level = roomLevelFromProfile(user, 1);
+    const publicUser = {
+      uid: String(user.uid || user.id || user.appLongId || ""),
+      id: String(user.id || user.uid || user.appLongId || ""),
+      appLongId: String(user.appLongId || user.uid || user.id || ""),
+      accountId: String(user.accountId || user.accountNumber || user.displayAccountNumber || user.displayUserNumber || ""),
+      name: String(user.name || user.displayName || user.userName || user.nickname || user.profile?.name || ""),
+      image: String(user.image || user.avatar || user.photoURL || user.profile?.image || user.profile?.avatar || ""),
+      level,
+      ...(levelExp !== null ? { levelExp, exp: levelExp } : {}),
+      ...(user.profile && typeof user.profile === "object" ? { profile: user.profile } : {}),
+      ...(user.userData && typeof user.userData === "object" ? { userData: user.userData } : {})
+    };
+
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    return res.json({ success: true, user: publicUser });
+  } catch (error) {
+    console.error("GET /api/level/profile error:", error);
+    return res.status(500).json({ error: "Failed to load level profile" });
+  }
+});
+
 app.get("/api/users", async (req, res) => {
   try {
     if (!db) {
