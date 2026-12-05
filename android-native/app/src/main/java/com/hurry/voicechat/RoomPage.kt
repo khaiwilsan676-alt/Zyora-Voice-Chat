@@ -1226,7 +1226,9 @@ fun RoomPage(
                             name=user.optString("name","User").ifBlank{"User"},
                             image=sequenceOf("image", "dp", "photo", "photoURL", "photoUrl", "avatar", "avatarUrl", "profileImage", "profileImageUrl", "profile_image", "imageUrl", "picture").map { user.optString(it, "").trim() }.firstOrNull { it.isNotBlank() && it != "null" && it != "undefined" }.orEmpty(),
                             country=roomCountry,
-                            level=liveLevel
+                            level=liveLevel,
+                            gender=sequenceOf("gender", "sex").map { user.optString(it, "").trim() }
+                                .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }.orEmpty()
                         ))
                     }
                 }
