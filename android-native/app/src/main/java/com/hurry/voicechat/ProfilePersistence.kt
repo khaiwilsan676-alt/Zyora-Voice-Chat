@@ -13,6 +13,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import org.json.JSONArray
 import org.json.JSONObject
+import com.hurry.voicechat.transport.GetLevelProfileResponse
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -169,19 +170,62 @@ internal object ProfilePersistence {
         }.getOrNull()
     }
 
+    private fun decodeLevelProfileProtobuf(bytes: ByteArray): JSONObject? = runCatching {
+        val response = GetLevelProfileResponse.parseFrom(bytes)
+        if (!response.success || !response.hasUser()) return null
+        val user = response.user
+        JSONObject()
+            .put("uid", user.uid)
+            .put("id", user.id)
+            .put("appLongId", user.appLongId)
+            .put("accountId", user.accountId)
+            .put("name", user.name)
+            .put("image", user.image)
+            .put("level", user.level)
+            .apply {
+                if (user.hasLevelExp()) put("levelExp", user.levelExp)
+                if (user.hasExp()) put("exp", user.exp)
+                if (user.profileJson.isNotBlank()) put("profile", JSONObject(user.profileJson))
+                if (user.userDataJson.isNotBlank()) put("userData", JSONObject(user.userDataJson))
+            }
+    }.getOrNull()
+
     suspend fun loadLevelProfile(target: TargetUser?): JSONObject? = withContext(Dispatchers.IO) {
         val uid = listOf(target?.uid, target?.id).firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty().trim()
         val accountId = listOf(target?.accountId, target?.displayAccountNumber).firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty().trim()
         if (uid.isBlank() && accountId.isBlank()) return@withContext null
+        val query = buildList {
+            if (uid.isNotBlank()) add("uid=" + URLEncoder.encode(uid, "UTF-8"))
+            if (accountId.isNotBlank()) add("accountId=" + URLEncoder.encode(accountId, "UTF-8"))
+        }.joinToString("&")
+
+        // Prefer the compact Protobuf snapshot. If the server has not deployed this
+        // endpoint yet, or decoding fails, retain the established JSON compatibility path.
+        val protobufUser = runCatching {
+            val connection = (URL("$API/api/protobuf/v1/level/profile?$query").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6000
+                readTimeout = 6000
+                useCaches = false
+                setRequestProperty("Accept", "application/x-protobuf")
+                setRequestProperty("Cache-Control", "no-store")
+            }
+            try {
+                if (connection.responseCode !in 200..299) return@runCatching null
+                val bytes = connection.inputStream.use { it.readBytes() }
+                decodeLevelProfileProtobuf(bytes)
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+        if (protobufUser != null) return@withContext protobufUser
+
         runCatching {
-            val query = buildList {
-                if (uid.isNotBlank()) add("uid=" + URLEncoder.encode(uid, "UTF-8"))
-                if (accountId.isNotBlank()) add("accountId=" + URLEncoder.encode(accountId, "UTF-8"))
-            }.joinToString("&")
             val connection = (URL("$API/api/level/profile?$query").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 6000
                 readTimeout = 6000
+                useCaches = false
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Cache-Control", "no-store")
             }
