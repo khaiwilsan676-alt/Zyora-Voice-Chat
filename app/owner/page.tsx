@@ -393,7 +393,7 @@ export default function StaffPanel() {
   const [loadingPrivateMessages, setLoadingPrivateMessages] = useState(false);
   const [officialHistory, setOfficialHistory] = useState<any[]>([]);
   const [masterWalletHistory, setMasterWalletHistory] = useState<any[]>([]);
-  const [, setLuckyBagHistory] = useState<any[]>([]);
+  const [luckyBagHistory, setLuckyBagHistory] = useState<any[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1448,7 +1448,7 @@ export default function StaffPanel() {
             supportChats={supportChats}
             privateMessages={privateMessages}
             masterWalletHistory={masterWalletHistory}
-            luckyBagHistory={[]}
+            luckyBagHistory={luckyBagHistory}
             officialHistory={officialHistory}
             loadingUsers={loadingUsers}
             apiBase={ROOM_API_BASE}
