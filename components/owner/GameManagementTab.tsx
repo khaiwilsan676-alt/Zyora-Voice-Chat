@@ -66,12 +66,10 @@ export default function GameManagementTab({
     };
 
     const handleConnect = () => authenticateAndRequest();
-    const handleDisconnect = () => {};
 
     // Subscribe before requesting results so the initial server response is not missed.
     socket.on('owner_game_round_result', handleRoundResult);
     socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
     if (socket.connected) authenticateAndRequest();
     else socket.connect();
 
@@ -79,7 +77,6 @@ export default function GameManagementTab({
       active = false;
       socket.off('owner_game_round_result', handleRoundResult);
       socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
     };
   }, [isLoggedIn, ownerSessionToken]);
 
