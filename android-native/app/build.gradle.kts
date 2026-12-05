@@ -147,7 +147,9 @@ protobuf {
     generateProtoTasks {
         all().configureEach {
             builtins {
-                named("java") {
+                // Register the Java builtin explicitly for every Android variant,
+                // including androidTest. It is not pre-created by the Android plugin.
+                create("java") {
                     option("lite")
                 }
             }
