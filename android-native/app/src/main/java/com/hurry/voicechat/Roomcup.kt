@@ -163,7 +163,21 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
             try {
                 if(c.responseCode !in 200..299) null else {
                     val j=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
-                    fun parse(o:JSONObject)=CupEntry(o.optString("userId"),o.optString("name","User"),o.optString("image"),o.optLong("coins"),o.optInt("rank"),o.optInt("level",1),o.optString("gender", ""),o.optLong("giftCount", o.optLong("count", 0L)))
+                    fun parse(o:JSONObject): CupEntry {
+                        fun firstNonBlank(vararg keys: String): String =
+                            keys.asSequence().map { o.optString(it, "").trim() }
+                                .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }.orEmpty()
+                        return CupEntry(
+                            firstNonBlank("userId", "accountId", "uid", "id"),
+                            firstNonBlank("name", "displayName", "userName").ifBlank { "User" },
+                            firstNonBlank("image", "dp", "avatar", "avatarUrl", "photoURL", "photoUrl", "profileImage", "imageUrl"),
+                            o.optLong("coins", o.optLong("amount", 0L)),
+                            o.optInt("rank"),
+                            o.optInt("level", o.optInt("userLevel", o.optInt("lv", 1))).coerceAtLeast(1),
+                            firstNonBlank("gender", "sex"),
+                            o.optLong("giftCount", o.optLong("count", o.optLong("quantity", 0L)))
+                        )
+                    }
                     val a=j.optJSONArray("leaderboard")
                     (0 until (a?.length()?:0)).mapNotNull{a?.optJSONObject(it)?.let(::parse)} to j.optJSONObject("currentUser")?.let(::parse)
                 }
