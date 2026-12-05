@@ -21,6 +21,7 @@ message GetBannersResponse {
 }
 
 
+// Typed profile snapshot fields used by the Android profile/level refresh path.
 message LevelProfileUser {
   string uid = 1;
   string id = 2;
