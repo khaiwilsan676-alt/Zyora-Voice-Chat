@@ -1103,26 +1103,16 @@ async function findCanonicalLevelUser(uid, accountId) {
   // Legacy migrations can leave duplicate MongoDB rows for one account.
   // Collect all exact matches so a blank Lv.1 duplicate cannot mask the
   // canonical row that contains the member's actual EXP/level.
-  const matches = [];
-  const seen = new Set();
+  const conditions = [];
   for (const [field, raw] of candidates) {
     const value = String(raw || "").trim();
     if (!value) continue;
-    const variants = [value];
-    if (/^\\d+$/.test(value)) variants.push(Number(value));
-    for (const variant of variants) {
-      const rows = await users.find({ [field]: variant }).limit(25).toArray();
-      for (const row of rows) {
-        const identity = row?._id != null
-          ? String(row._id)
-          : [row?.uid, row?.id, row?.appLongId, row?.accountId].map((part) => String(part || "")).join("|");
-        if (!seen.has(identity)) {
-          seen.add(identity);
-          matches.push(row);
-        }
-      }
-    }
+    conditions.push({ [field]: value });
+    if (/^\d+$/.test(value)) conditions.push({ [field]: Number(value) });
   }
+  const matches = conditions.length
+    ? await users.find({ $or: conditions }).limit(100).toArray()
+    : [];
   if (!matches.length) return null;
   const readStoredExp = (value) => {
     if (!value || typeof value !== "object") return 0;
