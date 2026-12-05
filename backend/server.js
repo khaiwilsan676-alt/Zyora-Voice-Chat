@@ -5,7 +5,7 @@ const http = require("http");
 const cors = require("cors");
 const { Server } = require("socket.io");
 const { createRateLimiter } = require("./request-guard");
-const { encodeGetBannersResponse } = require("./protobuf-banners");
+const { encodeGetBannersResponse, encodeGetLevelProfileResponse } = require("./protobuf-banners");
 const { MongoClient } = require("mongodb");
 const { GitHubClient } = require("./github-document-db");
 const { redis, checkRedisConnection, setOnlineStatus, removeOnlineStatus, setSecondaryStatus, removeSecondaryStatus } = require("./redis");
@@ -1131,6 +1131,68 @@ app.get("/api/level/profile", async (req, res) => {
   } catch (error) {
     console.error("GET /api/level/profile error:", error);
     return res.status(500).json({ error: "Failed to load level profile" });
+  }
+});
+
+// Binary Protobuf counterpart of the canonical profile-level snapshot.
+// The JSON route remains available for older app versions and fallback clients.
+app.get("/api/protobuf/v1/level/profile", async (req, res) => {
+  res.set("Content-Type", "application/x-protobuf");
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  try {
+    if (!db) {
+      return res.status(503).send(encodeGetLevelProfileResponse(null, "Database unavailable"));
+    }
+    const uid = String(req.query.uid || "").trim();
+    const accountId = String(req.query.accountId || "").trim();
+    if (!uid && !accountId) {
+      return res.status(400).send(encodeGetLevelProfileResponse(null, "Missing uid or accountId"));
+    }
+    const identifiers = [...new Set([uid, accountId].filter(Boolean))];
+    const conditions = identifiers.flatMap((value) => {
+      const numeric = /^\\d+$/.test(value) ? Number(value) : null;
+      const fields = [
+        "uid", "id", "appLongId", "userId",
+        "accountId", "accountNumber", "displayAccountNumber", "displayUserNumber",
+        "Account Number", "Account ID"
+      ];
+      return fields.flatMap((field) => [
+        { [field]: value },
+        ...(numeric !== null ? [{ [field]: numeric }] : [])
+      ]);
+    });
+    const user = await db.collection("users").findOne({ $or: conditions });
+    if (!user) {
+      return res.status(404).send(encodeGetLevelProfileResponse(null, "User not found"));
+    }
+    const levelExpValue = user.levelExp ?? user.exp ?? user.profile?.levelExp ?? user.profile?.exp
+      ?? user.userData?.levelExp ?? user.userData?.exp;
+    const levelExp = Number.isFinite(Number(levelExpValue)) && levelExpValue !== null && levelExpValue !== ""
+      ? Math.max(0, Number(levelExpValue))
+      : null;
+    const level = roomLevelFromProfile(user, 1);
+    const publicUser = {
+      uid: String(user.uid || user.id || user.appLongId || ""),
+      id: String(user.id || user.uid || user.appLongId || ""),
+      appLongId: String(user.appLongId || user.uid || user.id || ""),
+      accountId: String(user.accountId || user.accountNumber || user.displayAccountNumber || user.displayUserNumber || ""),
+      name: String(user.name || user.displayName || user.userName || user.nickname || user.profile?.name || ""),
+      image: String(user.image || user.avatar || user.photoURL || user.profile?.image || user.profile?.avatar || ""),
+      level,
+      ...(levelExp !== null ? { levelExp, exp: levelExp } : {}),
+      ...(user.profile && typeof user.profile === "object" ? {
+        profile: Object.fromEntries(["name", "image", "avatar", "level", "userLevel", "lv", "levelExp", "exp"]
+          .filter((key) => user.profile[key] !== undefined).map((key) => [key, user.profile[key]]))
+      } : {}),
+      ...(user.userData && typeof user.userData === "object" ? {
+        userData: Object.fromEntries(["name", "image", "avatar", "level", "userLevel", "lv", "levelExp", "exp"]
+          .filter((key) => user.userData[key] !== undefined).map((key) => [key, user.userData[key]]))
+      } : {})
+    };
+    return res.status(200).send(encodeGetLevelProfileResponse(publicUser));
+  } catch (error) {
+    console.error("GET /api/protobuf/v1/level/profile error:", error);
+    return res.status(500).send(encodeGetLevelProfileResponse(null, "Failed to load level profile"));
   }
 });
 
