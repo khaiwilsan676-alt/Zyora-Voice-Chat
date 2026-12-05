@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -229,7 +230,7 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                         val limiter = kotlinx.coroutines.sync.Semaphore(4)
                         kotlinx.coroutines.coroutineScope {
                             visibleUsers.map { user ->
-                                kotlinx.coroutines.async {
+                                async {
                                     limiter.withPermit {
                                         fun validGender(value: String): String = value.trim().takeIf {
                                             it.isNotBlank() && it != "null" && !it.equals("undefined", true)
