@@ -493,14 +493,14 @@ fun PublicProfileScreen(
                         "coverPhotos" to org.json.JSONArray(coverPhotos).toString(),
                         "coverPhoto" to (coverPhotos.firstOrNull() ?: "")
                     )
-                    ProfilePersistence.save(targetUser, fields)
+                    ProfilePersistence.save(profileRequestTarget, fields)
                 }
             }
         }
     }
 
     val albumPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { picked -> if (albumImages.size < 4) { val saved = ProfilePersistence.imageDataUri(context, picked) ?: picked.toString(); albumImages = albumImages + saved; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("albumImages" to org.json.JSONArray(albumImages).toString()); ProfilePersistence.save(targetUser, fields); } } }
+        uri?.let { picked -> if (albumImages.size < 4) { val saved = ProfilePersistence.imageDataUri(context, picked) ?: picked.toString(); albumImages = albumImages + saved; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("albumImages" to org.json.JSONArray(albumImages).toString()); ProfilePersistence.save(profileRequestTarget, fields); } } }
     }
     
     val followers = followersCount
@@ -1858,7 +1858,7 @@ fun PublicProfileScreen(
                                                 coverPhotos = coverPhotos - photo
                                                 if (!isOtherUser) coroutineScope.launch { 
                                                     val fields = mapOf("coverPhotos" to org.json.JSONArray(coverPhotos).toString(), "coverPhoto" to (coverPhotos.firstOrNull() ?: ""))
-                                                    ProfilePersistence.save(targetUser, fields)
+                                                    ProfilePersistence.save(profileRequestTarget, fields)
  
                                                 }
                                             },
@@ -1920,7 +1920,7 @@ fun PublicProfileScreen(
                                                 albumImages = albumImages - image
                                                 if (!isOtherUser) coroutineScope.launch { 
                                                     val fields = mapOf("albumImages" to org.json.JSONArray(albumImages).toString())
-                                                    ProfilePersistence.save(targetUser, fields)
+                                                    ProfilePersistence.save(profileRequestTarget, fields)
  
                                                 }
                                             },
@@ -1983,7 +1983,7 @@ fun PublicProfileScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
-                    onClick = { userName = tempName; showNameScreen = false; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("name" to tempName, "displayName" to tempName, "userName" to tempName); ProfilePersistence.save(targetUser, fields); } },
+                    onClick = { userName = tempName; showNameScreen = false; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("name" to tempName, "displayName" to tempName, "userName" to tempName); ProfilePersistence.save(profileRequestTarget, fields); } },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1DC4E9)),
                     shape = RoundedCornerShape(12.dp)
@@ -2035,7 +2035,7 @@ fun PublicProfileScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Button(
-                    onClick = { userBio = tempBio; showBioScreen = false; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("bio" to tempBio); ProfilePersistence.save(targetUser, fields); } },
+                    onClick = { userBio = tempBio; showBioScreen = false; if (!isOtherUser) coroutineScope.launch { val fields = mapOf("bio" to tempBio); ProfilePersistence.save(profileRequestTarget, fields); } },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1DC4E9)),
                     shape = RoundedCornerShape(12.dp)
@@ -2081,7 +2081,7 @@ fun PublicProfileScreen(
                                 if (today.get(java.util.Calendar.MONTH) < birth.get(java.util.Calendar.MONTH) ||
                                     (today.get(java.util.Calendar.MONTH) == birth.get(java.util.Calendar.MONTH) &&
                                         today.get(java.util.Calendar.DAY_OF_MONTH) < selectedDay)) 1 else 0).coerceIn(0, 120)
-                            if (!isOtherUser) coroutineScope.launch { val fields = mapOf("age" to userAge.toString()); ProfilePersistence.save(targetUser, fields); }
+                            if (!isOtherUser) coroutineScope.launch { val fields = mapOf("age" to userAge.toString()); ProfilePersistence.save(profileRequestTarget, fields); }
                             showAgeScreen = false
                         }
                     )
