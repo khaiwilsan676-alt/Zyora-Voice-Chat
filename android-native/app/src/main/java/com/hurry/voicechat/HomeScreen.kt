@@ -586,7 +586,8 @@ fun HomeScreen(
         HomeBanner("https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e44c8211a42bb300082ad413.png", ""),
         HomeBanner(RAW + "file_0000000033348246b73ea85588488c24.png", "")
     )
-    val banners = if (remoteBanners.isNotEmpty()) remoteBanners else fallbackBanners
+    // Keep repository homepage banners visible; owner-uploaded banners are additional slides.
+    val banners = fallbackBanners + remoteBanners
     val pager = rememberPagerState(pageCount = { banners.size })
     LaunchedEffect(pager, banners.size, selectedTab) {
         if (selectedTab != HurryTab.HOME) return@LaunchedEffect
