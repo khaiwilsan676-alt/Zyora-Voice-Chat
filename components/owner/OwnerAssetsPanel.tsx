@@ -121,25 +121,65 @@ const ASSETS: Asset[] = [
 ];
 
 function StoreChatBubblePreview({ itemId, className = 'h-12 w-28' }: { itemId: string; className?: string }) {
+  const asset = (file: string) => ASSET_BASE + file;
   if (itemId === 'c2') {
-    return <div className={`relative flex ${className} items-center justify-center overflow-visible`}>
-      <div className="absolute inset-x-[7%] top-[17%] bottom-[15%] rounded-[18px] border-[3px] border-[#FCD34D] bg-gradient-to-b from-[#390501] via-[#520902] to-[#7D1605] shadow-[0_0_10px_rgba(245,158,11,.35)]">
-        <div className="absolute inset-[3px] rounded-[13px] border border-[#FFF0A6]/70" />
-        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-semibold text-[#FFF2C2]">Hi~ Welcome</span>
-      </div>
-      <span className="absolute right-[2%] top-0 text-lg leading-none text-[#FDE68A]">♛</span>
-    </div>;
+    return (
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className={className} role="img" aria-label="Royal Trophy chat bubble">
+        <defs>
+          <linearGradient id="royalBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#390501"/><stop offset=".35" stopColor="#520902"/><stop offset=".72" stopColor="#6B1003"/><stop offset="1" stopColor="#7D1605"/>
+          </linearGradient>
+          <linearGradient id="royalGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFF0A6"/><stop offset=".18" stopColor="#FCD34D"/><stop offset=".5" stopColor="#D98718"/><stop offset=".82" stopColor="#EFA826"/><stop offset="1" stopColor="#FDE68A"/>
+          </linearGradient>
+          <linearGradient id="royalShine" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFFCE0" stopOpacity=".78"/><stop offset=".25" stopColor="#FFFCE0" stopOpacity="0"/><stop offset=".78" stopColor="#FFFCE0" stopOpacity="0"/><stop offset="1" stopColor="#FFF5BA" stopOpacity=".52"/>
+          </linearGradient>
+          <radialGradient id="royalGlow"><stop stopColor="#9C1D07" stopOpacity=".34"/><stop offset="1" stopColor="#9C1D07" stopOpacity="0"/></radialGradient>
+        </defs>
+        <rect x="7.5" y="6.8" width="85" height="27.2" rx="7.62" fill="none" stroke="#F59E0B" strokeOpacity=".22" strokeWidth="4.5"/>
+        <rect x="7.5" y="6.8" width="85" height="27.2" rx="7.62" fill="url(#royalBody)"/>
+        <rect x="7.5" y="6.8" width="85" height="27.2" rx="7.62" fill="url(#royalGlow)"/>
+        <rect x="8.8" y="8.1" width="82.4" height="24.6" rx="6.6" fill="none" stroke="#180200" strokeOpacity=".33" strokeWidth="1.2"/>
+        <rect x="7.5" y="6.8" width="85" height="27.2" rx="7.62" fill="none" stroke="url(#royalGold)" strokeWidth="1.31"/>
+        <rect x="8.2" y="7.5" width="83.6" height="25.8" rx="6.9" fill="none" stroke="url(#royalShine)" strokeWidth=".42"/>
+        <text x="50" y="23.4" textAnchor="middle" fill="white" fontSize="7.5" fontWeight="400" style={{filter:'drop-shadow(0 1px 1.5px #000)'}}>Hi~ Welcome</text>
+        <image href={asset('IMG_20261130_221446.png')} x="0" y="0" width="28" height="18" preserveAspectRatio="xMidYMid meet"/>
+        <image href={asset('IMG_20261130_221503.png')} x="0" y="24" width="31" height="16" preserveAspectRatio="xMidYMid meet"/>
+        <image href={asset('IMG_20261130_221544.png')} x="77" y="2" width="19" height="17" preserveAspectRatio="xMidYMid meet"/>
+        <image href={asset('IMG_20261130_221524.png')} x="70" y="18" width="25" height="22" preserveAspectRatio="xMidYMid meet"/>
+      </svg>
+    );
   }
-  return <div className={`relative flex ${className} items-center justify-center overflow-visible`}>
-    <div className="absolute left-[3%] right-[11%] top-[19%] bottom-[13%] rounded-full border border-[#FFF2F6]/90 bg-gradient-to-b from-[#F393A7] via-[#D73A64] to-[#B0113A] shadow-[0_5px_8px_rgba(201,24,74,.28)]">
-      <div className="absolute inset-x-[4%] top-[5%] h-[43%] rounded-full bg-gradient-to-b from-white/45 to-transparent" />
-      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-medium text-white drop-shadow">Hi~ Welcome</span>
-    </div>
-    <span className="absolute right-[3%] top-[2%] rotate-12 text-[17px] leading-none text-[#FF8FAB] drop-shadow">♥</span>
-    <span className="absolute right-0 bottom-[3%] rotate-[-8deg] text-[26px] leading-none text-[#EA4270] drop-shadow">♥</span>
-    <span className="absolute right-[14%] top-[3%] text-[10px] leading-none text-[#FFC2D1]">♥</span>
-    <span className="absolute right-[2%] top-[27%] text-[12px] leading-none text-[#FF9EBA]">♥</span>
-  </div>;
+  return (
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" className={className} role="img" aria-label="Hi Welcome pink heart chat bubble">
+      <defs>
+        <linearGradient id="pinkPill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#F393A7"/><stop offset=".16" stopColor="#E76B88"/><stop offset=".5" stopColor="#D73A64"/><stop offset=".82" stopColor="#C41B47"/><stop offset="1" stopColor="#B0113A"/>
+        </linearGradient>
+        <linearGradient id="pinkRim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFF2F6" stopOpacity=".92"/><stop offset=".35" stopColor="#FFB5C8" stopOpacity=".68"/><stop offset=".75" stopColor="#E84C73" stopOpacity=".5"/><stop offset="1" stopColor="#FF8FAB" stopOpacity=".62"/>
+        </linearGradient>
+        <linearGradient id="pinkGloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="white" stopOpacity=".42"/><stop offset=".45" stopColor="white" stopOpacity=".12"/><stop offset="1" stopColor="white" stopOpacity="0"/>
+        </linearGradient>
+        <linearGradient id="heartGloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFF0F5"/><stop offset=".42" stopColor="#FF8FAB"/><stop offset="1" stopColor="#C9184A"/>
+        </linearGradient>
+        <filter id="pinkShadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="1.2"/></filter>
+      </defs>
+      <rect x="4" y="8.1" width="85" height="27.2" rx="13.6" fill="#C9184A" opacity=".22" filter="url(#pinkShadow)"/>
+      <rect x="3.5" y="7.6" width="85" height="27.2" rx="13.6" fill="url(#pinkPill)"/>
+      <rect x="3.5" y="7.6" width="85" height="27.2" rx="13.6" fill="none" stroke="url(#pinkRim)" strokeWidth=".9"/>
+      <rect x="8" y="8.6" width="76" height="12.5" rx="6" fill="url(#pinkGloss)"/>
+      <rect x="8" y="27" width="76" height="5.5" rx="3" fill="#FF99B4" opacity=".22"/>
+      <text x="46" y="24.1" textAnchor="middle" fill="white" fontSize="7.5" fontWeight="400" style={{filter:'drop-shadow(0 1px 1.5px #800F2F)'}}>Hi~ Welcome</text>
+      <path d="M83 3 C78 -1 72 3 74 8 C75 11 81 15 84 17 C87 14 93 9 92 5 C91 1 86 0 83 3Z" fill="url(#heartGloss)" stroke="#FFE2EA" strokeWidth=".55"/>
+      <path d="M88 19 C83 14 76 18 78 24 C79 28 86 33 90 35 C94 31 99 25 97 21 C96 17 91 16 88 19Z" fill="url(#heartGloss)" stroke="#FFD0DE" strokeWidth=".55"/>
+      <path d="M76 6 C73 4 70 6 71 9 C72 11 75 13 77 14 C79 12 82 9 81 7 C80 5 78 5 76 6Z" fill="url(#heartGloss)"/>
+      <path d="M91 11 C88 9 85 11 86 14 C87 16 90 18 92 19 C94 17 97 14 96 12 C95 10 93 10 91 11Z" fill="url(#heartGloss)"/>
+    </svg>
+  );
 }
 
 function StoreVoiceWavePreview({ className = 'h-12 w-12' }: { className?: string }) {
