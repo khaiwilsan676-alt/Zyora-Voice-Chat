@@ -273,8 +273,14 @@ fun RoomInfo(
                                 loadRoomProfileCountry(context, member.accountId, base.name, base.image, base.country)
                             }.getOrNull()?.takeIf { it.isNotBlank() }.orEmpty()
                         } else base.country
+                        val remoteNestedProfile = remoteProfile?.optJSONObject("profile")
+                            ?: remoteProfile?.optJSONObject("userData")
+                            ?: remoteProfile?.optJSONObject("user")
                         val roomProfileGender = sequenceOf(
                             remoteProfile?.optString("gender", "").orEmpty(),
+                            remoteProfile?.optString("sex", "").orEmpty(),
+                            remoteNestedProfile?.optString("gender", "").orEmpty(),
+                            remoteNestedProfile?.optString("sex", "").orEmpty(),
                             base.gender
                         ).map { it.trim() }.firstOrNull {
                             it.isNotBlank() && it != "null" && !it.equals("undefined", true)
@@ -378,8 +384,16 @@ fun RoomInfo(
                 .map { p.optString(it, "").trim() }
                 .firstOrNull { it.isNotBlank() && it != "null" && !it.endsWith("/default-avatar.png", true) }
         }.orEmpty()
-        val gender = sequenceOf(profile?.optString("gender", "").orEmpty(), cachedGender)
-            .map { it.trim() }
+        val ownerNestedProfile = profile?.optJSONObject("profile")
+            ?: profile?.optJSONObject("userData")
+            ?: profile?.optJSONObject("user")
+        val gender = sequenceOf(
+            profile?.optString("gender", "").orEmpty(),
+            profile?.optString("sex", "").orEmpty(),
+            ownerNestedProfile?.optString("gender", "").orEmpty(),
+            ownerNestedProfile?.optString("sex", "").orEmpty(),
+            cachedGender
+        ).map { it.trim() }
             .firstOrNull { it.isNotBlank() && it != "null" && !it.equals("undefined", true) }
             .orEmpty()
         val resolvedCountry = country.ifBlank { cachedCountry }
