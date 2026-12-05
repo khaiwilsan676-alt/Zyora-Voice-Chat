@@ -3644,7 +3644,10 @@ io.on("connection", (socket) => {
           const profileConditions = [
             { accountId: accId },
             { accountNumber: accId },
+            { displayAccountNumber: accId },
             { displayUserNumber: accId },
+            { "Account Number": accId },
+            { "Account ID": accId },
             ...(profileIdentity ? [
               { uid: profileIdentity },
               { id: profileIdentity },
@@ -4111,7 +4114,7 @@ io.on("connection", (socket) => {
         const senderProfile = senderUser?.profile || await db.collection("users").findOne({
           $or: [
             { uid: sender }, { id: sender }, { userId: sender }, { appLongId: sender },
-            { accountId: sender }, { accountNumber: sender }, { displayUserNumber: sender }
+            { accountId: sender }, { accountNumber: sender }, { displayAccountNumber: sender }, { displayUserNumber: sender }, { "Account Number": sender }, { "Account ID": sender }
           ]
         });
         const canonicalSenderId = String(senderUser?.accountId || senderUser?.userId || sender);
