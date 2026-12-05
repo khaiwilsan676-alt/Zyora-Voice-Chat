@@ -1261,7 +1261,11 @@ fun RoomPage(
                 }
                 val mentionJson = payload.optJSONArray("mentions") ?: JSONArray()
                 val parsedMentions = (0 until mentionJson.length()).mapNotNull { index -> mentionJson.optJSONObject(index)?.let { mention -> val targetId = mention.optString("accountId").trim(); val targetName = mention.optString("name").trim(); if (targetId.isNotBlank() && targetName.isNotBlank()) NativeMention(targetId, targetName) else null } }
-                val message=NativeRoomMessage(id,payload.optString("text",""),sender,image,senderId,payload.optLong("createdAt",System.currentTimeMillis()),type,parsedMentions,payload.optString("imageUrl"), senderLevel = payload.optInt("senderLevel", backendRoomUsers.firstOrNull { it.accountId == senderId }?.level ?: 1).coerceIn(1, 100))
+                val rosterSenderLevel = backendRoomUsers.firstOrNull { it.accountId == senderId }?.level ?: 1
+                val payloadSenderLevel = payload.optInt("senderLevel", 1).coerceIn(1, 100)
+                // A stale senderLevel=1 in a chat event must not hide a newer
+                // canonical room-roster level already loaded for this member.
+                val message=NativeRoomMessage(id,payload.optString("text",""),sender,image,senderId,payload.optLong("createdAt",System.currentTimeMillis()),type,parsedMentions,payload.optString("imageUrl"), senderLevel = maxOf(payloadSenderLevel, rosterSenderLevel).coerceIn(1, 100))
                 // Resolve missing/default chat levels from the canonical MongoDB profile endpoint.
                 // Keep the Socket.IO callback and room-entry rendering non-blocking.
                 if (message.senderLevel <= 1 && senderId.isNotBlank()) {
