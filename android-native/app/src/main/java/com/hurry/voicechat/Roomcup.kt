@@ -65,7 +65,10 @@ fun RoomDailyCupTotal(roomId: String, roomSocket: Socket? = null) {
     var refresh by remember(roomId) { mutableIntStateOf(0) }
     LaunchedEffect(roomId) {
         while (true) {
-            kotlinx.coroutines.delay(5_000)
+            // Keep the polling interval longer than the 18s HTTP timeout.
+            // A 5s keyed refresh canceled the in-flight request repeatedly,
+            // preventing slow Room Cup responses from ever completing.
+            kotlinx.coroutines.delay(25_000)
             refresh++
         }
     }
@@ -141,7 +144,9 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
     // Swipe state handle karne ke liye
     var swipeOffset by remember { mutableFloatStateOf(0f) }
     
-    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(5_000); refreshTick++ } }
+    // Poll sequentially slower than the 18s HTTP timeout. The keyed fetch
+    // effect must not cancel its own in-flight request every five seconds.
+    LaunchedEffect(roomId,period) { while (true) { kotlinx.coroutines.delay(25_000); refreshTick++ } }
     DisposableEffect(roomSocket, roomId) {
         val listener = Emitter.Listener { args ->
             val payload = args.firstOrNull() as? JSONObject
