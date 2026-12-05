@@ -55,6 +55,26 @@ internal fun zyoraLevelExp(profile: JSONObject?): Long {
     return 0L
 }
 
+/** Prefer MongoDB's explicit level for legacy profiles whose EXP field is absent. */
+internal fun zyoraPublicLevel(profile: JSONObject?): Int {
+    if (profile == null) return 1
+    val calculated = zyoraLevelProgress(zyoraLevelExp(profile)).level
+    fun explicitLevel(source: JSONObject): Int? {
+        for (key in listOf("level", "userLevel", "lv")) {
+            if (!source.has(key) || source.isNull(key)) continue
+            val value = source.optString(key, "").trim().toIntOrNull()
+            if (value != null && value in 1..100) return value
+        }
+        return null
+    }
+    explicitLevel(profile)?.let { return maxOf(calculated, it) }
+    for (key in listOf("profile", "userData", "stats")) {
+        val nested = profile.optJSONObject(key) ?: continue
+        explicitLevel(nested)?.let { return maxOf(calculated, it) }
+    }
+    return calculated
+}
+
 internal fun zyoraLevelProgress(totalExp: Long): ZyoraLevelProgress {
     var remaining = totalExp.coerceAtLeast(0L)
     var level = 1
