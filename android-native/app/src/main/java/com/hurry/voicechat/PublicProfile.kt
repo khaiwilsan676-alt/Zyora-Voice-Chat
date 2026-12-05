@@ -118,53 +118,6 @@ fun LucidePublicProfileIcon(
 }
 
 
-private fun cropPublicProfileAvatar(
-    context: Context,
-    source: String,
-    scale: Float,
-    offsetX: Float,
-    offsetY: Float,
-    viewportWidth: Float,
-    viewportHeight: Float,
-    cropSize: Float
-): String? {
-    if (viewportWidth <= 0f || viewportHeight <= 0f || cropSize <= 0f) return null
-    val sourceBitmap = runCatching {
-        if (source.startsWith("data:image/", ignoreCase = true)) {
-            val encoded = source.substringAfter(',', "")
-            val bytes = Base64.decode(encoded, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } else {
-            context.contentResolver.openInputStream(Uri.parse(source))?.use { BitmapFactory.decodeStream(it) }
-        }
-    }.getOrNull() ?: return null
-    return try {
-        val baseScale = max(viewportWidth / sourceBitmap.width, viewportHeight / sourceBitmap.height)
-        val drawScale = baseScale * scale.coerceAtLeast(1f)
-        val imageLeft = (viewportWidth - sourceBitmap.width * drawScale) / 2f + offsetX
-        val imageTop = (viewportHeight - sourceBitmap.height * drawScale) / 2f + offsetY
-        val cropLeft = (viewportWidth - cropSize) / 2f
-        val cropTop = (viewportHeight - cropSize) / 2f
-        val left = ((cropLeft - imageLeft) / drawScale).roundToInt().coerceIn(0, sourceBitmap.width - 1)
-        val top = ((cropTop - imageTop) / drawScale).roundToInt().coerceIn(0, sourceBitmap.height - 1)
-        val right = ((cropLeft + cropSize - imageLeft) / drawScale).roundToInt().coerceIn(left + 1, sourceBitmap.width)
-        val bottom = ((cropTop + cropSize - imageTop) / drawScale).roundToInt().coerceIn(top + 1, sourceBitmap.height)
-        val cropped = Bitmap.createBitmap(sourceBitmap, left, top, right - left, bottom - top)
-        try {
-            ByteArrayOutputStream().use { output ->
-                if (!cropped.compress(Bitmap.CompressFormat.JPEG, 92, output)) return null
-                "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-            }
-        } finally {
-            if (cropped !== sourceBitmap) cropped.recycle()
-        }
-    } catch (_: Throwable) {
-        null
-    } finally {
-        sourceBitmap.recycle()
-    }
-}
-
 private const val PUBLIC_PROFILE_FAMILY_IMAGE_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_000000008c708246ba734e7cd0278c4f.png"
 
 // --- DATA CLASSES ---
@@ -436,8 +389,6 @@ fun PublicProfileScreen(
     
     var uriToCrop by remember { mutableStateOf<String?>(null) }
     var avatarSaving by remember { mutableStateOf(false) }
-    var cropViewportWidthPx by remember { mutableFloatStateOf(0f) }
-    var cropViewportHeightPx by remember { mutableFloatStateOf(0f) }
 
     var userName by remember(profileCacheKey, cachedProfile) { mutableStateOf(cachedProfile?.optString("name")?.takeIf { it.isNotBlank() && it != "null" } ?: targetUser?.name?.takeIf { it.isNotBlank() } ?: "User") }
     var userBio by remember(profileCacheKey, cachedProfile, targetUser?.bio) { mutableStateOf(cachedProfile?.optString("bio")?.takeIf { it != "null" } ?: targetUser?.bio ?: "") }
@@ -1571,13 +1522,10 @@ fun PublicProfileScreen(
                                 avatarSaving = true
                                 coroutineScope.launch {
                                     try {
-                                        val croppedData = withContext(Dispatchers.Default) {
-                                            cropPublicProfileAvatar(
-                                                context, sourceUri, scale, offset.x, offset.y,
-                                                cropViewportWidthPx, cropViewportHeightPx,
-                                                250f * context.resources.displayMetrics.density
-                                            )
-                                        } ?: error("Could not crop this image. Please reposition it and try again.")
+                                        // Preserve the original image bytes and aspect ratio; never destructively crop profile photos.
+                                        val originalImageData = withContext(Dispatchers.IO) {
+                                            ProfilePersistence.imageDataUri(context, Uri.parse(sourceUri))
+                                        } ?: error("Could not read this image. Please choose it again.")
                                         val ownerId = authPrefs.getString("uid", "").orEmpty().ifBlank {
                                             listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber)
                                                 .firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty()
@@ -1586,7 +1534,7 @@ fun PublicProfileScreen(
                                         val ownerAccountId = authPrefs.getString("accountId", "").orEmpty()
                                             .ifBlank { targetUser?.accountId.orEmpty() }
                                         val hostedUrl = withContext(Dispatchers.IO) {
-                                            ProfilePersistence.uploadImageToMongoDB(croppedData, ownerId)
+                                            ProfilePersistence.uploadImageToMongoDB(originalImageData, ownerId)
                                         } ?: error("Photo upload failed. Check MongoDB image storage and try again.")
                                         val fields = mapOf(
                                             "image" to hostedUrl, "photo" to hostedUrl,
@@ -1628,10 +1576,6 @@ fun PublicProfileScreen(
                         .weight(1f)
                         .clipToBounds()
                 ) {
-                    SideEffect {
-                        cropViewportWidthPx = constraints.maxWidth.toFloat()
-                        cropViewportHeightPx = constraints.maxHeight.toFloat()
-                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1661,13 +1605,8 @@ fun PublicProfileScreen(
                                     translationX = offset.x,
                                     translationY = offset.y
                                 ),
-                            contentScale = ContentScale.Crop
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(250.dp)
-                                .border(2.dp, Color.Black.copy(alpha = 0.8f))
-                                .background(Color.Transparent)
+                            // Show the complete image; preserve its original proportions.
+                            contentScale = ContentScale.Fit
                         )
                     }
                 }
