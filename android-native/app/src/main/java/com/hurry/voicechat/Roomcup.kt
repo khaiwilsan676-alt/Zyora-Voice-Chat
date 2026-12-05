@@ -243,11 +243,13 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                         val cachedGender = validGender(cached?.optString("gender", "").orEmpty())
                                             .ifBlank { validGender(cached?.optString("sex", "").orEmpty()) }
                                         val liveGender = validGender(user.gender)
-                                        val remote = if (cachedGender.isBlank() && liveGender.isBlank()) runCatching {
+                                        // Always refresh from MongoDB when the Online Users tab opens;
+                                        // local snapshots are fallback-only and never mask current profile data.
+                                        val remote = runCatching {
                                             ProfilePersistence.load(
                                                 TargetUser(id = user.accountId, uid = user.accountId, accountId = user.accountId)
                                             )
-                                        }.getOrNull() else null
+                                        }.getOrNull()
                                         val nested = remote?.optJSONObject("profile")
                                             ?: remote?.optJSONObject("userData")
                                             ?: remote?.optJSONObject("user")
@@ -259,12 +261,6 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                                             liveGender,
                                             cachedGender
                                         ).map(::validGender).firstOrNull { it.isNotBlank() }.orEmpty()
-                                        if (gender.isNotBlank()) runCatching {
-                                            val saved = db.loadProfile("room_info_member:${user.accountId}") ?: org.json.JSONObject()
-                                            db.saveProfile("room_info_member:${user.accountId}", saved.put("gender", gender))
-                                            val accountSaved = db.loadProfile(user.accountId) ?: org.json.JSONObject()
-                                            db.saveProfile(user.accountId, accountSaved.put("gender", gender))
-                                        }
                                         user.accountId to gender
                                     }
                                 }
