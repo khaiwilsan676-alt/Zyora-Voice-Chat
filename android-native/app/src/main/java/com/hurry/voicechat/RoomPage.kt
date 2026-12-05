@@ -1286,7 +1286,18 @@ fun RoomPage(
                     }
                 }
                 mainHandler.post {
-                    if(messages.none{it.id==message.id}) messages.add(message)
+                    // The sender's optimistic local row may already exist with
+                    // cached Lv.1. Replace it with the authoritative server echo;
+                    // a simple "add if absent" leaves that stale level forever.
+                    val existingMessageIndex = messages.indexOfFirst { it.id == message.id }
+                    if (existingMessageIndex >= 0) {
+                        val existingMessage = messages[existingMessageIndex]
+                        messages[existingMessageIndex] = existingMessage.copy(
+                            senderLevel = maxOf(existingMessage.senderLevel, message.senderLevel).coerceIn(1, 100)
+                        )
+                    } else {
+                        messages.add(message)
+                    }
                     if(type=="join" && entryToasts.none{it.id==id}) {
                         entryToasts.add(NativeEntryToast(id,sender,image,accountId=senderId))
                         mainHandler.postDelayed({entryToasts.removeAll{it.id==id}},4000)
@@ -2573,7 +2584,10 @@ Column(Modifier.fillMaxSize()) { // REMOVED imePadding() FROM HERE TO PREVENT TO
                                         val createdAt=System.currentTimeMillis()
                                         val messageId="$accountId-$createdAt"
                                         val mentions=pendingMentions.filter { text.contains("@${it.name}") }
-                                        val outgoing=NativeRoomMessage(messageId,text,roomDisplayName,roomDisplayImage,accountId,createdAt,"message",mentions,senderLevel = appContext.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).getInt("level", 1))
+                                        val liveOwnLevel = backendRoomUsers.firstOrNull { it.accountId == accountId }?.level ?: 1
+                                        val cachedOwnLevel = appContext.getSharedPreferences("hurry_auth", android.content.Context.MODE_PRIVATE).getInt("level", 1)
+                                        val outgoingLevel = maxOf(liveOwnLevel, cachedOwnLevel).coerceIn(1, 100)
+                                        val outgoing=NativeRoomMessage(messageId,text,roomDisplayName,roomDisplayImage,accountId,createdAt,"message",mentions,senderLevel = outgoingLevel)
                                         messages.add(outgoing)
                                         val mentionsJson=JSONArray().apply { mentions.forEach { put(JSONObject().put("accountId",it.accountId).put("name",it.name)) } }
                                         roomSocketRef.value?.takeIf{it.connected()}?.emit(
