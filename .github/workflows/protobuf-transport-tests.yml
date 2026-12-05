@@ -8,6 +8,7 @@ on:
       - 'backend/protobuf-banners.js'
       - 'backend/test/**'
       - 'android-native/**'
+      - 'android/gradle/**'
       - '.github/workflows/protobuf-transport-tests.yml'
   push:
     branches: [feature/protobuf-transport-v1, feature/protobuf-profile-transport-v1]
@@ -16,6 +17,7 @@ on:
       - 'backend/protobuf-banners.js'
       - 'backend/test/**'
       - 'android-native/**'
+      - 'android/gradle/**'
 
 permissions:
   contents: read
