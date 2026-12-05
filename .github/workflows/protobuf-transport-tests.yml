@@ -1,0 +1,36 @@
+name: Protobuf transport regression checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/server.js'
+      - 'backend/protobuf-banners.js'
+      - 'backend/test/**'
+      - 'android-native/**'
+      - '.github/workflows/protobuf-transport-tests.yml'
+  push:
+    branches: [feature/protobuf-transport-v1]
+    paths:
+      - 'backend/server.js'
+      - 'backend/protobuf-banners.js'
+      - 'backend/test/**'
+      - 'android-native/**'
+
+permissions:
+  contents: read
+
+jobs:
+  protobuf-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check backend JavaScript syntax
+        run: |
+          node --check backend/server.js
+          node --check backend/protobuf-banners.js
+      - name: Run Protobuf wire-format tests
+        run: node --test backend/test/protobuf-banners.test.js
