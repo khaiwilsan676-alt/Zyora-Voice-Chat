@@ -147,6 +147,18 @@ const io = new Server(server, {
     origin: "*",
     methods: ["GET", "POST"],
   },
+  // Compress larger Socket.IO polling responses and browser WebSocket frames.
+  // A low compression level limits CPU cost on the small Render instance;
+  // tiny realtime events remain uncompressed to avoid adding latency.
+  httpCompression: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 3 },
+  },
+  perMessageDeflate: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 3 },
+    concurrencyLimit: 10,
+  },
   // Keep long-lived room voice sockets healthy on mobile networks.
   pingInterval: 20000,
   pingTimeout: 60000,
