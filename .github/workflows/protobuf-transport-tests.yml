@@ -47,4 +47,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile native Android app and generated Protobuf classes
         working-directory: android-native
-        run: ./gradlew :app:compileDebugKotlin
+        run: ../android/gradlew :app:compileDebugKotlin
