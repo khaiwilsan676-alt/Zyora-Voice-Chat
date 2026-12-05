@@ -5,6 +5,7 @@ const http = require("http");
 const cors = require("cors");
 const { Server } = require("socket.io");
 const { createRateLimiter } = require("./request-guard");
+const { encodeGetBannersResponse } = require("./protobuf-banners");
 const { MongoClient } = require("mongodb");
 const { GitHubClient } = require("./github-document-db");
 const { redis, checkRedisConnection, setOnlineStatus, removeOnlineStatus, setSecondaryStatus, removeSecondaryStatus } = require("./redis");
@@ -146,6 +147,18 @@ const io = new Server(server, {
   cors: {
     origin: "*",
     methods: ["GET", "POST"],
+  },
+  // Compress larger Socket.IO polling responses and browser WebSocket frames.
+  // A low compression level limits CPU cost on the small Render instance;
+  // tiny realtime events remain uncompressed to avoid adding latency.
+  httpCompression: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 3 },
+  },
+  perMessageDeflate: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 3 },
+    concurrencyLimit: 10,
   },
   // Keep long-lived room voice sockets healthy on mobile networks.
   pingInterval: 20000,
@@ -1638,6 +1651,23 @@ app.get("/api/banners", async (_req, res) => {
   } catch (error) {
     console.error("GET /api/banners error:", error.message);
     return res.status(503).json({ banners: [], error: "Could not load banners" });
+  }
+});
+// Binary Protobuf twin of the existing public banner endpoint.
+// Keep the JSON endpoint unchanged for old APKs and web clients.
+app.get("/api/protobuf/v1/banners", async (_req, res) => {
+  res.set("Content-Type", "application/x-protobuf");
+  res.set("Cache-Control", "no-store");
+  try {
+    const mongo = mediaDb || await connectMediaMongo();
+    if (!mongo) {
+      return res.status(503).send(encodeGetBannersResponse([], "Banner storage unavailable"));
+    }
+    const rows = await loadActiveOwnerBanners(mongo);
+    return res.status(200).send(encodeGetBannersResponse(rows));
+  } catch (error) {
+    console.error("GET /api/protobuf/v1/banners error:", error.message);
+    return res.status(503).send(encodeGetBannersResponse([], "Could not load banners"));
   }
 });
 app.get("/api/owner/banners", async (req, res) => {
