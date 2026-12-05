@@ -164,6 +164,7 @@ export default function ManageRooms({ ownerSessionToken, initialOwnerIds, embedd
 
   useEffect(() => {
     let active = true;
+    if (embedded) setSelectedRoom(null);
     const loadRooms = async () => {
       try {
         const [response, usersResponse] = await Promise.all([
@@ -551,6 +552,11 @@ export default function ManageRooms({ ownerSessionToken, initialOwnerIds, embedd
         </div>
       </div>
     );
+  }
+
+  // Embedded User Detail view must never fall back to the complete room list.
+  if (embedded) {
+    return <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">{loading ? 'Loading room details...' : 'No room found for this user.'}</div>;
   }
 
   // List View: Voice Rooms Table (S.No added, Square DP 12dp curve, Owner removed)
