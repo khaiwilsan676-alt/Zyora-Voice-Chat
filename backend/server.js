@@ -1070,7 +1070,7 @@ app.get("/api/level/profile", async (req, res) => {
 
     const identifiers = [...new Set([uid, accountId].filter(Boolean))];
     const conditions = identifiers.flatMap((value) => {
-      const numeric = /^\\d+$/.test(value) ? Number(value) : null;
+      const numeric = /^\d+$/.test(value) ? Number(value) : null;
       const fields = [
         "uid", "id", "appLongId", "userId",
         "accountId", "accountNumber", "displayAccountNumber", "displayUserNumber",
@@ -1103,8 +1103,14 @@ app.get("/api/level/profile", async (req, res) => {
       image: String(user.image || user.avatar || user.photoURL || user.profile?.image || user.profile?.avatar || ""),
       level,
       ...(levelExp !== null ? { levelExp, exp: levelExp } : {}),
-      ...(user.profile && typeof user.profile === "object" ? { profile: user.profile } : {}),
-      ...(user.userData && typeof user.userData === "object" ? { userData: user.userData } : {})
+      ...(user.profile && typeof user.profile === "object" ? {
+        profile: Object.fromEntries(["name", "image", "avatar", "level", "userLevel", "lv", "levelExp", "exp"]
+          .filter((key) => user.profile[key] !== undefined).map((key) => [key, user.profile[key]]))
+      } : {}),
+      ...(user.userData && typeof user.userData === "object" ? {
+        userData: Object.fromEntries(["name", "image", "avatar", "level", "userLevel", "lv", "levelExp", "exp"]
+          .filter((key) => user.userData[key] !== undefined).map((key) => [key, user.userData[key]]))
+      } : {})
     };
 
     res.set("Cache-Control", "no-store, no-cache, must-revalidate");
