@@ -1,6 +1,7 @@
 name: Protobuf transport regression checks
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
