@@ -1827,28 +1827,19 @@ private fun PaymentSheet(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Box(
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF0044FF))
+                    .clickable { onRecharge() },
+                contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Cancel",
-                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF3F4F6)).clickable { onClose() }
-                        .padding(vertical = 14.dp),
-                    textAlign = TextAlign.Center,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF374151)
-                )
-                Text(
-                    "Continue",
-                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF2563EB)).clickable { onRecharge() }
-                        .padding(vertical = 14.dp),
-                    textAlign = TextAlign.Center,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    "Recharge",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
             }
