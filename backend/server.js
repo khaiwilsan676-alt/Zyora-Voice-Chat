@@ -451,9 +451,24 @@ function roomLevelFromProfile(profile, fallback = 1) {
     return null;
   };
   const totalExp = readExp(profile);
+  // Keep the explicit MongoDB level as a floor for legacy/migrated accounts.
+  // Some accounts have level=16 but levelExp=0 or an older partial EXP value;
+  // treating EXP as the sole truth incorrectly downgrades them to Lv.1.
+  const explicitLevel = (value) => {
+    if (!value || typeof value !== "object") return 0;
+    for (const key of ["level", "userLevel", "lv"]) {
+      const level = Number(value[key]);
+      if (Number.isFinite(level) && level >= 1) return Math.min(100, Math.floor(level));
+    }
+    for (const key of ["profile", "userData", "stats"]) {
+      const nested = explicitLevel(value[key]);
+      if (nested > 0) return nested;
+    }
+    return 0;
+  };
+  const legacy = explicitLevel(profile);
   if (totalExp === null) {
-    const legacy = Number(profile?.level);
-    return Number.isFinite(legacy) && legacy >= 1 ? Math.min(100, Math.floor(legacy)) : Math.min(100, Math.max(1, Number(fallback) || 1));
+    return Math.max(legacy, Math.min(100, Math.max(1, Number(fallback) || 1)));
   }
   const requiredAtLevel = (level) => {
     if (level === 1) return 20000;
@@ -482,7 +497,7 @@ function roomLevelFromProfile(profile, fallback = 1) {
     remaining -= requiredAtLevel(level);
     level += 1;
   }
-  return level;
+  return Math.max(level, legacy, Math.min(100, Math.max(1, Number(fallback) || 1)));
 }
 
 function getRoomUsers(roomId) {
@@ -2973,7 +2988,7 @@ app.get("/api/rooms/:roomId/contributions", async (req, res) => {
       const name = roomCupProfileValue(profile, ["name", "displayName", "userName", "nickname", "profile.name"], entry.name || "User");
       const image = roomCupProfileValue(profile, ["image", "avatar", "photoURL", "photo", "profileImageUrl", "dp", "profile.image"], entry.image || "");
       const gender = roomCupProfileValue(profile, ["gender", "sex", "profile.gender"], entry.gender);
-      const level = Math.max(1, Math.min(100, Number(profile?.level ?? profile?.userLevel ?? entry.level) || 1));
+      const level = profile ? roomLevelFromProfile(profile, entry.level) : Math.max(1, Math.min(100, Number(entry.level) || 1));
       return { userId: entry.userId, name, image, coins: entry.coins, giftCount: entry.giftCount, count: entry.giftCount, gender, level, aliases: [...entry.aliases] };
     }).sort((a, b) => b.coins - a.coins || b.giftCount - a.giftCount || a.userId.localeCompare(b.userId));
     publicEntries.forEach((entry, index) => { entry.rank = index + 1; });
@@ -4112,7 +4127,7 @@ io.on("connection", (socket) => {
               senderAliases: [...new Set([...senderAliases, canonicalSenderId])],
               senderName: canonicalName, senderImage: canonicalImage,
               gender: String(senderProfile?.gender || senderProfile?.sex || senderUser?.gender || ""),
-              level: Math.max(1, Number(senderProfile?.level || senderProfile?.userLevel || senderUser?.level) || 1),
+              level: senderProfile ? roomLevelFromProfile(senderProfile, senderUser?.level || 1) : Math.max(1, Number(senderUser?.level) || 1),
               giftName: String(giftName || "Gift").trim().slice(0, 100),
               giftImage: String(giftImage || "").trim().slice(0, 2048),
               giftType: String(giftType || "").slice(0, 40),
