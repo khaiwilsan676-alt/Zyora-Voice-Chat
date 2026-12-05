@@ -1598,14 +1598,15 @@ fun PublicProfileScreen(
                             model = uriToCrop,
                             contentDescription = "Image to Crop",
                             modifier = Modifier
-                                .fillMaxSize()
+                                // Keep the preview at the image's natural aspect ratio and a
+                                // modest maximum size; do not stretch it across the screen.
+                                .sizeIn(maxWidth = 320.dp, maxHeight = 420.dp)
                                 .graphicsLayer(
                                     scaleX = scale,
                                     scaleY = scale,
                                     translationX = offset.x,
                                     translationY = offset.y
                                 ),
-                            // Show the complete image; preserve its original proportions.
                             contentScale = ContentScale.Fit
                         )
                     }
