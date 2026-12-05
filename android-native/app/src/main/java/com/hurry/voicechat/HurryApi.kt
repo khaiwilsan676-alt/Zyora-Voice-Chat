@@ -11,8 +11,36 @@ private const val API_BASE = "https://zyora-server-emo9.onrender.com"
 private const val ROOM_API_BASE = "https://zyora-server-emo9.onrender.com"
 
 data class RoomSyncResult(val rooms: List<HurryRoom>, val serverTime: Long)
+data class HomeBanner(val imageUrl: String, val link: String)
 
 object HurryApi {
+    suspend fun fetchHomeBanners(): List<HomeBanner>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL("$API_BASE/api/banners").openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
+            try {
+                if (connection.responseCode !in 200..299) throw java.io.IOException("Banner request failed")
+                val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val rows = root.optJSONArray("banners") ?: JSONArray()
+                buildList {
+                    for (index in 0 until rows.length()) {
+                        val item = rows.optJSONObject(index) ?: continue
+                        val image = item.optString("imageUrl").trim()
+                        if (image.startsWith("https://")) {
+                            add(HomeBanner(image, item.optString("link").trim()))
+                        }
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+    }
+
     suspend fun bindInvite(inviterId: String, targetId: String, idToken: String, source: String = "link"): JSONObject? = inviteRequest("/api/invites/bind", JSONObject().put("inviterId", inviterId).put("targetId", targetId).put("source", source), idToken)
     suspend fun claimInvite(userId: String, idToken: String): JSONObject? = inviteRequest("/api/invites/claim", JSONObject().put("userId", userId), idToken)
     suspend fun recordInviteShare(userId: String, idToken: String, platform: String): JSONObject? = inviteRequest("/api/invites/share", JSONObject().put("userId", userId).put("platform", platform), idToken)
