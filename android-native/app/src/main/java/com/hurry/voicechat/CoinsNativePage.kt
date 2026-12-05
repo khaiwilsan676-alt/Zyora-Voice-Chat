@@ -1852,30 +1852,70 @@ private fun PaySheet(
     onClose: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().clickable { onClose() }, contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .clickable(enabled = false) {}
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(Color.White)
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(bottom = 8.dp)
         ) {
-            Text("Choose payment method", fontSize = 17.sp,
-                fontWeight = FontWeight.Bold, color = Color(0xFF111827))
-            listOf("Google Pay", "PhonePe", "Paytm").forEach { method ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onSelect(method) }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(method, Modifier.weight(1f), fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium, color = Color(0xFF1F2937))
-                    Text("Select", fontSize = 13.sp, color = Color(0xFF2563EB),
-                        fontWeight = FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.weight(1f))
+                Text("Choose payment method", Modifier.weight(2f),
+                    textAlign = TextAlign.Center, fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Text("×", Modifier.size(28.dp).clickable { onClose() },
+                        fontSize = 24.sp, color = Color(0xFF111827), textAlign = TextAlign.Center)
                 }
             }
-            Text("Cancel", Modifier.fillMaxWidth().clickable { onClose() }
-                .padding(vertical = 12.dp), textAlign = TextAlign.Center,
-                fontSize = 14.sp, color = Color(0xFF6B7280))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect("Google Pay") }.padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(GPAY_LOGO, null, Modifier.size(44.dp).clip(RoundedCornerShape(50)),
+                        contentScale = ContentScale.Crop)
+                    Text("Google Pay", Modifier.padding(start = 16.dp),
+                        fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
+                }
+                HorizontalDivider(color = Color(0xFFF9FAFB))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect("PhonePe") }.padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(PHONEPE_LOGO, null, Modifier.size(44.dp).clip(RoundedCornerShape(50)),
+                        contentScale = ContentScale.Crop)
+                    Text("PhonePe", Modifier.padding(start = 16.dp),
+                        fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
+                }
+                HorizontalDivider(color = Color(0xFFF9FAFB))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect("Paytm") }.padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(PAYTM_LOGO, null, Modifier.size(44.dp).clip(RoundedCornerShape(50)),
+                        contentScale = ContentScale.Crop)
+                    Text("Paytm", Modifier.padding(start = 16.dp),
+                        fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
+                }
+                HorizontalDivider(color = Color(0xFFF9FAFB))
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSelect("Other") }.padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(Color(0xFFF3F4F6)),
+                        contentAlignment = Alignment.Center) {
+                        Text("...", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color(0xFF9CA3AF))
+                    }
+                    Text("Other", Modifier.padding(start = 16.dp),
+                        fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111827))
+                }
+            }
         }
     }
 }
