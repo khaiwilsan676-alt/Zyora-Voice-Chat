@@ -63,7 +63,7 @@ async function saveLocalPosts(posts: DiscoverPost[]) {
 }
 
 async function cacheImageLocally(src: string): Promise<string> {
-  if (!/^https?:\\/\\//i.test(src)) return src;
+  if (!/^https?:\/\//i.test(src)) return src;
   try {
     const response = await fetch(src, { mode: 'cors', cache: 'force-cache' });
     if (!response.ok) return src;
@@ -98,7 +98,7 @@ export default function DiscoverPostsTab() {
         const old = cached.get(id);
         const rawImages = Array.isArray(post.images) ? post.images.filter((url: unknown) =>
           typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://') ||
-            /^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
+            /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url))
         ) : [];
         const images = await Promise.all(rawImages.map(async (src: string, index: number) => {
           const oldImage = old?.images?.[index];
