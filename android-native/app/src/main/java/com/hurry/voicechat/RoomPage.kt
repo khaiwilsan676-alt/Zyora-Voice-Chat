@@ -1260,6 +1260,20 @@ fun RoomPage(
                 val mentionJson = payload.optJSONArray("mentions") ?: JSONArray()
                 val parsedMentions = (0 until mentionJson.length()).mapNotNull { index -> mentionJson.optJSONObject(index)?.let { mention -> val targetId = mention.optString("accountId").trim(); val targetName = mention.optString("name").trim(); if (targetId.isNotBlank() && targetName.isNotBlank()) NativeMention(targetId, targetName) else null } }
                 val message=NativeRoomMessage(id,payload.optString("text",""),sender,image,senderId,payload.optLong("createdAt",System.currentTimeMillis()),type,parsedMentions,payload.optString("imageUrl"), senderLevel = payload.optInt("senderLevel", backendRoomUsers.firstOrNull { it.accountId == senderId }?.level ?: 1).coerceIn(1, 100))
+                // Resolve missing/default chat levels from the canonical MongoDB profile endpoint.
+                // Keep the Socket.IO callback and room-entry rendering non-blocking.
+                if (message.senderLevel <= 1 && senderId.isNotBlank()) {
+                    roomIoScope.launch {
+                        val levelProfile = ProfilePersistence.loadLevelProfile(
+                            TargetUser(id = senderId, uid = senderId, accountId = senderId)
+                        )
+                        val resolvedLevel = levelProfile?.let { zyoraPublicLevel(it) } ?: 1
+                        if (resolvedLevel > 1) mainHandler.post {
+                            val rowIndex = messages.indexOfFirst { it.id == id }
+                            if (rowIndex >= 0) messages[rowIndex] = messages[rowIndex].copy(senderLevel = resolvedLevel)
+                        }
+                    }
+                }
                 mainHandler.post {
                     if(messages.none{it.id==message.id}) messages.add(message)
                     if(type=="join" && entryToasts.none{it.id==id}) {
@@ -4122,7 +4136,7 @@ private fun RoomChatMessages(
                                             
                                             Box(modifier = Modifier.height(16.dp).width(36.dp), contentAlignment = Alignment.CenterEnd) {
                                                 AsyncImage(model = "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/" + zyoraLevelBadgeAsset(message.senderLevel), contentDescription = "Level", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
-                                                Text("Lv." + message.senderLevel, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 2.dp, y = (-3).dp).padding(end = 5.dp))
+                                                Text("Lv." + message.senderLevel, color = Color.White, fontSize = if (message.senderLevel >= 10) 7.sp else 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 2.dp, y = (-3).dp).padding(end = 5.dp))
                                             }
                                         }
                                         Text("Enter the room",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold, modifier=Modifier.padding(start=2.dp).clickable { onSelectMessage(message) })
