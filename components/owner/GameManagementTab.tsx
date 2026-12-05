@@ -50,7 +50,7 @@ export default function GameManagementTab({
     let active = true;
     const handleRoundResult = (result: any) => {
       if (!active || !result || !['wildparty', 'fruitparty', 'dragonbattle', 'lucky777'].includes(result.game)) return;
-      const round = Number(result.round);
+      const round = Number(result.round ?? result.roundId ?? result.roundID ?? result.currentRound);
       if (!Number.isSafeInteger(round) || round <= 0) return;
       setRounds(previous => ({ ...previous, [result.game as GameKey]: round }));
     };
