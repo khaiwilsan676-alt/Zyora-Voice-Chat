@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { socket } from '@/src/lib/socket';
 
 type GameTab = 'game_wild_party' | 'game_fruit_rottle' | 'game_dragon_battle' | 'game_lucky_777';
 type GameKey = 'wildparty' | 'fruitparty' | 'dragonbattle' | 'lucky777';
-type GameResult = { game: GameKey; round: number; winnerKey?: string; winnerMode?: string; winnerImages?: string[]; winnerImage?: string; timestamp?: number };
 
 type GameManagementTabProps = {
   activeTab: GameTab;
@@ -47,7 +46,6 @@ export default function GameManagementTab({
           return;
         }
         setConnectionState('live');
-        socket.emit('owner_game_round_results_request');
       });
     };
 
@@ -88,7 +86,7 @@ export default function GameManagementTab({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             ['Total Users', '—'],
-            ['Round No.', latestRound ? latestRound.toLocaleString() : '—'],
+            ['Round No.', '—'],
             ['Total Win Coins', '—'],
             ['Total Loss Coins', '—'],
           ].map(([title, value]) => (
