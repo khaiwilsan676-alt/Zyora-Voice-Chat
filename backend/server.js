@@ -1604,6 +1604,113 @@ app.get("/api/profile-image", async (req, res) => {
   } catch (error) { console.error("GET /api/profile-image MongoDB error:", error.message); return res.status(500).end(); }
 });
 
+
+const OWNER_BANNER_MAX_BYTES = 5 * 1024 * 1024;
+function ownerTokenFromRequest(req) {
+  const header = String(req.headers.authorization || "");
+  return header.replace(/^Bearer\\s+/i, "").trim();
+}
+async function loadActiveOwnerBanners(mongo) {
+  const now = Date.now();
+  const collection = mongo.collection("ownerBanners");
+  const expired = await collection.find({ expiresAt: { $lte: now } }, { projection: { mediaId: 1 } }).toArray();
+  if (expired.length) {
+    await collection.deleteMany({ _id: { $in: expired.map((item) => item._id) } });
+    const mediaIds = expired.map((item) => item.mediaId).filter(Boolean);
+    if (mediaIds.length) await mongo.collection("profileMedia").deleteMany({ _id: { $in: mediaIds } });
+  }
+  return collection.find({ expiresAt: { $gt: now } })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .project({ _id: 1, name: 1, days: 1, link: 1, imageUrl: 1, expiresAt: 1 })
+    .toArray();
+}
+function publicBannerShape(item) {
+  return { id: String(item._id), name: item.name, days: item.days, link: item.link || "", imageUrl: item.imageUrl, expiresAt: item.expiresAt };
+}
+app.get("/api/banners", async (_req, res) => {
+  try {
+    const mongo = mediaDb || await connectMediaMongo();
+    if (!mongo) return res.status(503).json({ banners: [], error: "Banner storage unavailable" });
+    const rows = await loadActiveOwnerBanners(mongo);
+    res.set("Cache-Control", "no-store");
+    return res.json({ banners: rows.map(publicBannerShape) });
+  } catch (error) {
+    console.error("GET /api/banners error:", error.message);
+    return res.status(503).json({ banners: [], error: "Could not load banners" });
+  }
+});
+app.get("/api/owner/banners", async (req, res) => {
+  if (!verifyOwnerPanelToken(ownerTokenFromRequest(req))) return res.status(401).json({ error: "Owner session expired" });
+  try {
+    const mongo = mediaDb || await connectMediaMongo();
+    if (!mongo) return res.status(503).json({ error: "Banner storage unavailable" });
+    const rows = await loadActiveOwnerBanners(mongo);
+    res.set("Cache-Control", "no-store");
+    return res.json({ banners: rows.map(publicBannerShape) });
+  } catch (error) {
+    console.error("GET /api/owner/banners error:", error.message);
+    return res.status(503).json({ error: "Could not load banners" });
+  }
+});
+app.post("/api/owner/banners", async (req, res) => {
+  if (!verifyOwnerPanelToken(ownerTokenFromRequest(req))) return res.status(401).json({ error: "Owner session expired" });
+  try {
+    const name = String(req.body?.name || "").trim().slice(0, 80);
+    const days = Number(req.body?.days);
+    const link = String(req.body?.link || "").trim().slice(0, 2048);
+    const imageData = String(req.body?.imageData || "");
+    const match = /^data:(image\\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(imageData);
+    if (!name) return res.status(400).json({ error: "Banner name is required" });
+    if (![1, 7].includes(days)) return res.status(400).json({ error: "Banner duration must be 24 hours or 7 days" });
+    if (link && !/^https?:\\/\\//i.test(link)) return res.status(400).json({ error: "Banner link must use http or https" });
+    if (!match) return res.status(400).json({ error: "A valid banner image is required" });
+    const bytes = Buffer.from(match[2], "base64");
+    if (!bytes.length || bytes.length > OWNER_BANNER_MAX_BYTES) return res.status(413).json({ error: "Banner image must be 5 MB or smaller" });
+    const mongo = mediaDb || await connectMediaMongo();
+    if (!mongo) return res.status(503).json({ error: "Banner image storage unavailable" });
+    const id = crypto.randomUUID();
+    const mediaId = "owner-banner-" + id;
+    const now = Date.now();
+    const expiresAt = now + days * 24 * 60 * 60 * 1000;
+    await mongo.collection("profileMedia").insertOne({
+      _id: mediaId, ownerId: "owner-panel", folder: "owner-banners",
+      contentType: match[1], data: bytes.toString("base64"), size: bytes.length,
+      createdAt: now, updatedAt: now
+    });
+    const imageUrl = "https://zyora-server-emo9.onrender.com/api/profile-image?id=" + encodeURIComponent(mediaId);
+    try {
+      await mongo.collection("ownerBanners").insertOne({
+        _id: id, name, days, link, mediaId, imageUrl, createdAt: now, expiresAt
+      });
+    } catch (error) {
+      await mongo.collection("profileMedia").deleteOne({ _id: mediaId });
+      throw error;
+    }
+    return res.status(201).json({ success: true, banner: publicBannerShape({ _id: id, name, days, link, imageUrl, expiresAt }) });
+  } catch (error) {
+    console.error("POST /api/owner/banners error:", error.message);
+    return res.status(500).json({ error: "Could not save banner" });
+  }
+});
+app.delete("/api/owner/banners/:id", async (req, res) => {
+  if (!verifyOwnerPanelToken(ownerTokenFromRequest(req))) return res.status(401).json({ error: "Owner session expired" });
+  try {
+    const mongo = mediaDb || await connectMediaMongo();
+    if (!mongo) return res.status(503).json({ error: "Banner storage unavailable" });
+    const id = String(req.params.id || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: "Invalid banner ID" });
+    const result = await mongo.collection("ownerBanners").findOneAndDelete({ _id: id });
+    const banner = result?.value || result;
+    if (!banner) return res.status(404).json({ error: "Banner not found" });
+    if (banner.mediaId) await mongo.collection("profileMedia").deleteOne({ _id: banner.mediaId });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/owner/banners error:", error.message);
+    return res.status(500).json({ error: "Could not remove banner" });
+  }
+});
+
 app.put("/api/users", async (req, res) => {
   try {
     if (!db) {
