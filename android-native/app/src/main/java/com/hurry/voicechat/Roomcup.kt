@@ -224,14 +224,50 @@ fun RoomCupSheet(roomId:String,userId:String,userName:String,userImage:String,on
                 val visibleUsers = remember(roomUsers,roomOwnerId) { roomUsers.filter { it.accountId.isNotBlank() }.distinctBy { it.accountId }.sortedWith(compareBy<ActiveUserNative> { if(it.accountId==roomOwnerId) 0 else 1 }.thenBy { it.name.lowercase() }) }
                 var genderByUser by remember(roomId) { mutableStateOf<Map<String,String>>(emptyMap()) }
                 LaunchedEffect(roomId, visibleUsers) {
-                    genderByUser = withContext(Dispatchers.IO) {
+                    val resolved = withContext(Dispatchers.IO) {
                         val db = NativeIndexDatabase(context)
-                        visibleUsers.mapNotNull { user ->
-                            runCatching { db.loadProfile(user.accountId)?.optString("gender", "").orEmpty()
-                                .takeIf { it.isNotBlank() && it != "null" }?.let { user.accountId to it }
-                            }.getOrNull()
-                        }.toMap()
+                        val limiter = kotlinx.coroutines.sync.Semaphore(4)
+                        kotlinx.coroutines.coroutineScope {
+                            visibleUsers.map { user ->
+                                kotlinx.coroutines.async {
+                                    limiter.withPermit {
+                                        fun validGender(value: String): String = value.trim().takeIf {
+                                            it.isNotBlank() && it != "null" && !it.equals("undefined", true)
+                                        }.orEmpty()
+                                        val cached = runCatching {
+                                            db.loadProfile("room_info_member:${user.accountId}")
+                                                ?: db.loadProfile(user.accountId)
+                                        }.getOrNull()
+                                        val cachedGender = validGender(cached?.optString("gender", "").orEmpty())
+                                            .ifBlank { validGender(cached?.optString("sex", "").orEmpty()) }
+                                        val remote = if (cachedGender.isBlank()) runCatching {
+                                            ProfilePersistence.load(
+                                                TargetUser(id = user.accountId, uid = user.accountId, accountId = user.accountId)
+                                            )
+                                        }.getOrNull() else null
+                                        val nested = remote?.optJSONObject("profile")
+                                            ?: remote?.optJSONObject("userData")
+                                            ?: remote?.optJSONObject("user")
+                                        val gender = sequenceOf(
+                                            remote?.optString("gender", "").orEmpty(),
+                                            remote?.optString("sex", "").orEmpty(),
+                                            nested?.optString("gender", "").orEmpty(),
+                                            nested?.optString("sex", "").orEmpty(),
+                                            cachedGender
+                                        ).map(::validGender).firstOrNull { it.isNotBlank() }.orEmpty()
+                                        if (gender.isNotBlank()) runCatching {
+                                            val saved = db.loadProfile("room_info_member:${user.accountId}") ?: org.json.JSONObject()
+                                            db.saveProfile("room_info_member:${user.accountId}", saved.put("gender", gender))
+                                            val accountSaved = db.loadProfile(user.accountId) ?: org.json.JSONObject()
+                                            db.saveProfile(user.accountId, accountSaved.put("gender", gender))
+                                        }
+                                        user.accountId to gender
+                                    }
+                                }
+                            }.map { it.await() }.toMap()
+                        }
                     }
+                    genderByUser = resolved.filterValues { it.isNotBlank() }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(visibleUsers,key={_,u->u.accountId}) { _,u ->
