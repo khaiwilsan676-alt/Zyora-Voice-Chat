@@ -40,6 +40,8 @@ const ASSETS: Asset[] = [
   { id: 'tag-service', name: 'Service', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_102207.png', source: 'zyora' },
   { id: 'tag-host', name: 'Host', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261028_154914.png', source: 'zyora' },
   { id: 'tag-seller', name: 'Coin Seller', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_105359.png', source: 'zyora' },
+  { id: 'tag-vip', name: 'VIP', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_102250.png', source: 'zyora' },
+  { id: 'tag-premium', name: 'Premium', tab: 'Public Profile Tags', type: 'Profile Tag', image: 'IMG_20261027_102250.png', source: 'zyora' },
   { id: 'vw1', name: 'Emerald Wave', tab: 'Voice', type: 'Voice', image: '' },
   { id: 't1', name: 'Seafood', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0004.jpg' },
   { id: 't2', name: 'Night Sky', tab: 'Theme', type: 'Theme', image: 'IMG-20260904-WA0005.jpg' },
@@ -547,8 +549,9 @@ export default function OwnerAssetsPanel({ ownerSessionToken, users = [] }: { ow
           {selectedTags.length > 0 && (
             <div className="flex max-w-md flex-wrap items-center gap-2 pt-1">
               {selectedTags.map((tag) => {
-                const tagAsset = ASSETS.find((asset) => asset.type === 'Profile Tag' && asset.name.toLowerCase() === tag.toLowerCase());
-                return tagAsset ? <ProfileTagPreview key={tag} image={tagAsset.image} name={tagAsset.name} /> : <span key={tag} className="inline-flex items-center rounded-full border border-[#197477]/20 bg-[#197477]/10 px-2.5 py-1 text-[10px] font-bold text-[#197477]">{tag}</span>;
+                const normalizedTag = tag.trim().toLowerCase().replace(/\s*\/\s*cs$/, '');
+                const tagAsset = ASSETS.find((asset) => asset.type === 'Profile Tag' && asset.name.toLowerCase() === normalizedTag);
+                return tagAsset ? <ProfileTagPreview key={tag} image={tagAsset.image} name={tagAsset.name} /> : null;
               })}
             </div>
           )}
