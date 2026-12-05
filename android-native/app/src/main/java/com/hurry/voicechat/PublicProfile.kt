@@ -3,6 +3,13 @@ package com.hurry.voicechat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
@@ -107,6 +114,54 @@ fun LucidePublicProfileIcon(
             drawPath(pencil, tint, style = stroke)
         }
         drawContext.transform.scale(1f / sx, 1f / sy, Offset.Zero)
+    }
+}
+
+
+private fun cropPublicProfileAvatar(
+    context: Context,
+    source: String,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+    viewportWidth: Float,
+    viewportHeight: Float,
+    cropSize: Float
+): String? {
+    if (viewportWidth <= 0f || viewportHeight <= 0f || cropSize <= 0f) return null
+    val sourceBitmap = runCatching {
+        if (source.startsWith("data:image/", ignoreCase = true)) {
+            val encoded = source.substringAfter(',', "")
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } else {
+            context.contentResolver.openInputStream(Uri.parse(source))?.use { BitmapFactory.decodeStream(it) }
+        }
+    }.getOrNull() ?: return null
+    return try {
+        val baseScale = max(viewportWidth / sourceBitmap.width, viewportHeight / sourceBitmap.height)
+        val drawScale = baseScale * scale.coerceAtLeast(1f)
+        val imageLeft = (viewportWidth - sourceBitmap.width * drawScale) / 2f + offsetX
+        val imageTop = (viewportHeight - sourceBitmap.height * drawScale) / 2f + offsetY
+        val cropLeft = (viewportWidth - cropSize) / 2f
+        val cropTop = (viewportHeight - cropSize) / 2f
+        val left = ((cropLeft - imageLeft) / drawScale).roundToInt().coerceIn(0, sourceBitmap.width - 1)
+        val top = ((cropTop - imageTop) / drawScale).roundToInt().coerceIn(0, sourceBitmap.height - 1)
+        val right = ((cropLeft + cropSize - imageLeft) / drawScale).roundToInt().coerceIn(left + 1, sourceBitmap.width)
+        val bottom = ((cropTop + cropSize - imageTop) / drawScale).roundToInt().coerceIn(top + 1, sourceBitmap.height)
+        val cropped = Bitmap.createBitmap(sourceBitmap, left, top, right - left, bottom - top)
+        try {
+            ByteArrayOutputStream().use { output ->
+                if (!cropped.compress(Bitmap.CompressFormat.JPEG, 92, output)) return null
+                "data:image/jpeg;base64," + Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            }
+        } finally {
+            if (cropped !== sourceBitmap) cropped.recycle()
+        }
+    } catch (_: Throwable) {
+        null
+    } finally {
+        sourceBitmap.recycle()
     }
 }
 
@@ -381,6 +436,8 @@ fun PublicProfileScreen(
     
     var uriToCrop by remember { mutableStateOf<String?>(null) }
     var avatarSaving by remember { mutableStateOf(false) }
+    var cropViewportWidthPx by remember { mutableFloatStateOf(0f) }
+    var cropViewportHeightPx by remember { mutableFloatStateOf(0f) }
 
     var userName by remember(profileCacheKey, cachedProfile) { mutableStateOf(cachedProfile?.optString("name")?.takeIf { it.isNotBlank() && it != "null" } ?: targetUser?.name?.takeIf { it.isNotBlank() } ?: "User") }
     var userBio by remember(profileCacheKey, cachedProfile, targetUser?.bio) { mutableStateOf(cachedProfile?.optString("bio")?.takeIf { it != "null" } ?: targetUser?.bio ?: "") }
@@ -1479,41 +1536,48 @@ fun PublicProfileScreen(
         )
     }
 
-    // Avatar Crop Dialog
+    // Avatar Crop Dialog: true edge-to-edge surface; save the exact visible crop, not the source.
     if (uriToCrop != null) {
-        Dialog(onDismissRequest = { uriToCrop = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            var scale by remember { mutableFloatStateOf(1f) }
-            var offset by remember { mutableStateOf(Offset.Zero) }
+        Dialog(
+            onDismissRequest = { if (!avatarSaving) uriToCrop = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            var scale by remember(uriToCrop) { mutableFloatStateOf(1f) }
+            var offset by remember(uriToCrop) { mutableStateOf(Offset.Zero) }
 
             Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp)
-                        .windowInsetsPadding(WindowInsets.statusBars),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Cancel", 
-                        color = Color.Black, 
-                        fontSize = 16.sp, 
+                        text = "Cancel",
+                        color = Color.Black,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable { uriToCrop = null }.padding(8.dp)
+                        modifier = Modifier.clickable(enabled = !avatarSaving) { uriToCrop = null }.padding(8.dp)
                     )
                     Text(
-                        text = "Save", 
-                        color = Color(0xFF1DC4E9), 
-                        fontSize = 16.sp, 
+                        text = if (avatarSaving) "Saving…" else "Save",
+                        color = Color(0xFF1DC4E9),
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable(enabled = !avatarSaving) {
-                            val savedUri = uriToCrop
-                            if (savedUri != null && !isOtherUser) {
+                            val sourceUri = uriToCrop
+                            if (sourceUri != null && !isOtherUser) {
                                 avatarSaving = true
                                 coroutineScope.launch {
                                     try {
-                                        // Always save the avatar against the authenticated canonical UID.
-                                        // accountId is a public number and must not be used as the MongoDB UID.
+                                        val croppedData = withContext(Dispatchers.Default) {
+                                            cropPublicProfileAvatar(
+                                                context, sourceUri, scale, offset.x, offset.y,
+                                                cropViewportWidthPx, cropViewportHeightPx,
+                                                250f * context.resources.displayMetrics.density
+                                            )
+                                        } ?: error("Could not crop this image. Please reposition it and try again.")
                                         val ownerId = authPrefs.getString("uid", "").orEmpty().ifBlank {
                                             listOf(targetUser?.uid, targetUser?.id, targetUser?.accountId, targetUser?.displayAccountNumber)
                                                 .firstOrNull { !it.isNullOrBlank() && it != "—" }.orEmpty()
@@ -1521,8 +1585,9 @@ fun PublicProfileScreen(
                                         if (ownerId.isBlank()) error("Account ID is missing. Please sign in again.")
                                         val ownerAccountId = authPrefs.getString("accountId", "").orEmpty()
                                             .ifBlank { targetUser?.accountId.orEmpty() }
-                                        val hostedUrl = ProfilePersistence.uploadImageToMongoDB(savedUri, ownerId)
-                                            ?: error("Photo upload failed. Check MongoDB image storage and try again.")
+                                        val hostedUrl = withContext(Dispatchers.IO) {
+                                            ProfilePersistence.uploadImageToMongoDB(croppedData, ownerId)
+                                        } ?: error("Photo upload failed. Check MongoDB image storage and try again.")
                                         val fields = mapOf(
                                             "image" to hostedUrl, "photo" to hostedUrl,
                                             "photoURL" to hostedUrl, "avatar" to hostedUrl,
@@ -1557,38 +1622,54 @@ fun PublicProfileScreen(
                     )
                 }
 
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f)
                         .clipToBounds()
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 5f)
-                                offset += pan
-                            }
-                        },
-                    contentAlignment = Alignment.Center
                 ) {
-                    AsyncImage(
-                        model = uriToCrop,
-                        contentDescription = "Image to Crop",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(
-                                scaleX = scale,
-                                scaleY = scale,
-                                translationX = offset.x,
-                                translationY = offset.y
-                            ),
-                        contentScale = ContentScale.Fit
-                    )
+                    SideEffect {
+                        cropViewportWidthPx = constraints.maxWidth.toFloat()
+                        cropViewportHeightPx = constraints.maxHeight.toFloat()
+                    }
                     Box(
                         modifier = Modifier
-                            .size(250.dp)
-                            .border(2.dp, Color.Black.copy(alpha = 0.8f))
-                            .background(Color.Transparent)
-                    )
+                            .fillMaxSize()
+                            .pointerInput(uriToCrop) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val nextScale = (scale * zoom).coerceIn(1f, 5f)
+                                    val nextOffset = offset + pan
+                                    val maxX = (size.width * (nextScale - 1f)) / 2f
+                                    val maxY = (size.height * (nextScale - 1f)) / 2f
+                                    scale = nextScale
+                                    offset = Offset(
+                                        nextOffset.x.coerceIn(-maxX, maxX),
+                                        nextOffset.y.coerceIn(-maxY, maxY)
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = uriToCrop,
+                            contentDescription = "Image to Crop",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = scale,
+                                    scaleY = scale,
+                                    translationX = offset.x,
+                                    translationY = offset.y
+                                ),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(250.dp)
+                                .border(2.dp, Color.Black.copy(alpha = 0.8f))
+                                .background(Color.Transparent)
+                        )
+                    }
                 }
             }
         }
