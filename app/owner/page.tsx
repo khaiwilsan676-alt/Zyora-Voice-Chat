@@ -1467,6 +1467,7 @@ export default function StaffPanel() {
           activeTab !== 'banners' &&
           activeTab !== 'reports' &&
           activeTab !== 'bans' &&
+          activeTab !== 'analytics' &&
           activeTab !== 'dashboard' && (
             <div className="p-8 max-w-5xl mx-auto w-full">
               <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
